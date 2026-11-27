@@ -1,0 +1,223 @@
+{
+  "source": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23",
+  "clips": {
+    "Guard_Low": {
+      "take": "Subject 2_IDL-01",
+      "kind": "loop",
+      "guard_frames": [
+        331,
+        840
+      ],
+      "fight_dir_deg": -94.5999984741211,
+      "turned_deg": 94.69999694824219,
+      "gaps_filled": {
+        "LUPA": 1,
+        "RBHD": 7
+      },
+      "frames": [
+        431,
+        805
+      ],
+      "seconds": 3.117,
+      "seam_pose_mm": 16.2,
+      "seam_velocity": 4.699999809265137,
+      "drift_removed": 45.599998474121094,
+      "right_ankle_ahead_mm": 668.5,
+      "feet_centre_offset_mm": [
+        27.6,
+        -113.8
+      ],
+      "pelvis_centre_offset_mm": [
+        -8.6,
+        11.4
+      ]
+    },
+    "Guard_High": {
+      "take": "Subject 2_IDL-04",
+      "kind": "loop",
+      "guard_frames": [
+        231,
+        961
+      ],
+      "fight_dir_deg": -100.5999984741211,
+      "turned_deg": 100.5999984741211,
+      "gaps_filled": {},
+      "frames": [
+        495,
+        895
+      ],
+      "seconds": 3.333,
+      "seam_pose_mm": 12.5,
+      "seam_velocity": 7.900000095367432,
+      "drift_removed": 23.700000762939453,
+      "right_ankle_ahead_mm": 740.1,
+      "feet_centre_offset_mm": [
+        16.8,
+        -115.8
+      ],
+      "pelvis_centre_offset_mm": [
+        -11.6,
+        3.3
+      ]
+    },
+    "Guard_Cross": {
+      "take": "Subject 2_IDL-05",
+      "kind": "loop",
+      "guard_frames": [
+        290,
+        988
+      ],
+      "fight_dir_deg": -94.30000305175781,
+      "turned_deg": 94.4000015258789,
+      "gaps_filled": {},
+      "frames": [
+        516,
+        876
+      ],
+      "seconds": 3.0,
+      "seam_pose_mm": 13.8,
+      "seam_velocity": 6.099999904632568,
+      "drift_removed": 38.0,
+      "right_ankle_ahead_mm": 707.0,
+      "feet_centre_offset_mm": [
+        25.7,
+        -137.8
+      ],
+      "pelvis_centre_offset_mm": [
+        -4.1,
+        -19.6
+      ]
+    },
+    "Guard_Mixed": {
+      "take": "Subject 2_IDL-06",
+      "kind": "loop",
+      "guard_frames": [
+        278,
+        1248
+      ],
+      "fight_dir_deg": -99.30000305175781,
+      "turned_deg": 99.4000015258789,
+      "gaps_filled": {
+        "RHIP": 9,
+        "RTHI": 13
+      },
+      "frames": [
+        500,
+        994
+      ],
+      "seconds": 4.117,
+      "seam_pose_mm": 13.3,
+      "seam_velocity": 9.800000190734863,
+      "drift_removed": 10.199999809265137,
+      "right_ankle_ahead_mm": 702.2,
+      "feet_centre_offset_mm": [
+        49.0,
+        -122.1
+      ],
+      "pelvis_centre_offset_mm": [
+        -5.6,
+        0.3
+      ]
+    },
+    "Guard_FlatFooted": {
+      "take": "Subject 2_IDL-07",
+      "kind": "loop",
+      "guard_frames": [
+        269,
+        1032
+      ],
+      "fight_dir_deg": -97.0999984741211,
+      "turned_deg": 97.19999694824219,
+      "gaps_filled": {
+        "RHIP": 4
+      },
+      "frames": [
+        611,
+        1009
+      ],
+      "seconds": 3.317,
+      "seam_pose_mm": 5.3,
+      "seam_velocity": 2.5999999046325684,
+      "drift_removed": 3.700000047683716,
+      "right_ankle_ahead_mm": 556.8,
+      "feet_centre_offset_mm": [
+        -13.0,
+        -76.0
+      ],
+      "pelvis_centre_offset_mm": [
+        1.1,
+        6.5
+      ]
+    },
+    "GuardChange_LowToHigh": {
+      "take": "Subject 2_IDL-08_1",
+      "kind": "change",
+      "guard_frames": [
+        273,
+        806
+      ],
+      "fight_dir_deg": -100.0,
+      "turned_deg": 100.0999984741211,
+      "gaps_filled": {},
+      "frames": [
+        381,
+        495
+      ],
+      "seconds": 0.95,
+      "change_frames": [
+        417,
+        459
+      ],
+      "right_ankle_ahead_mm": 590.0,
+      "feet_centre_offset_mm": [
+        4.1,
+        -72.1
+      ],
+      "pelvis_centre_offset_mm": [
+        4.7,
+        3.9
+      ]
+    },
+    "GuardChange_LowToCross": {
+      "take": "Subject 2_IDL-09_1",
+      "kind": "change",
+      "guard_frames": [
+        365,
+        999
+      ],
+      "fight_dir_deg": -98.19999694824219,
+      "turned_deg": 98.30000305175781,
+      "gaps_filled": {},
+      "frames": [
+        458,
+        574
+      ],
+      "seconds": 0.967,
+      "change_frames": [
+        494,
+        539
+      ],
+      "right_ankle_ahead_mm": 609.4,
+      "feet_centre_offset_mm": [
+        -11.3,
+        -82.7
+      ],
+      "pelvis_centre_offset_mm": [
+        -2.2,
+        1.7
+      ]
+    }
+  },
+  "calibration": {
+    "forward_deg": 0.1,
+    "head_marker_bias_deg": 9.5,
+    "hip_centre_mm": [
+      180.39999389648438,
+      1017.5999755859375,
+      907.0
+    ],
+    "filled": {
+      "RFRM": 1
+    }
+  }
+}
