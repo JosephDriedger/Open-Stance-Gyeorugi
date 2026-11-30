@@ -14,6 +14,9 @@
 #include "Engine/Canvas.h"
 #include "Debug/DebugDrawService.h"
 #include "Components/SceneComponent.h"
+#include "Components/BoxComponent.h"
+#include "Animation/AnimSequence.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -624,6 +627,15 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 		GuardLoops[Guard] = LoadMocapClip(GuardLoopNames[Guard]);
 	}
 	FlatFootedLoop = LoadMocapClip(TEXT("Guard_FlatFooted"));
+	{
+		static const TCHAR* GetUps[6] = { TEXT("Back"), TEXT("Front"), TEXT("Side"), TEXT("Back_Mirror"), TEXT("Front_Mirror"), TEXT("Side_Mirror") };
+		for (int32 i = 0; i < 6; ++i)
+		{
+			GetUpClips[i] = LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Animation/GetUps/AS_GetUp_%s.AS_GetUp_%s"), GetUps[i], GetUps[i]),
+				nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
+		FallView[0] = FallView[1] = FFallView();
+	}
 	GuardChangeLowToHigh = LoadMocapClip(TEXT("GuardChange_LowToHigh"));
 	GuardChangeLowToCross = LoadMocapClip(TEXT("GuardChange_LowToCross"));
 	for (FGuardView& View : GuardView)
@@ -1019,6 +1031,292 @@ UAnimSequenceBase* UOpenStanceCombatDebugSubsystem::PickMotionClip(int32 Index, 
 	return nullptr;
 }
 
+void UOpenStanceCombatDebugSubsystem::PushFighterPoses()
+{
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		FOpenStanceFighterPose Pose;
+		const USkeletalMeshComponent* Body = FighterBodies.IsValidIndex(Index) ? FighterBodies[Index].Get() : nullptr;
+		if (Body && Body->IsVisible() && Body->GetSkeletalMeshAsset() && Body->GetNumBones() > 0)
+		{
+			// The last evaluated pose, in the match's space (the arena origin taken off): one frame behind at most.
+			const auto At = [Body, this](const TCHAR* Bone)
+			{
+				const FName Name(Bone);
+				return Body->GetBoneIndex(Name) == INDEX_NONE ? FVector(NAN) : Body->GetBoneLocation(Name, EBoneSpaces::WorldSpace) - Origin;
+			};
+			const FVector Head = At(TEXT("head")), Neck = At(TEXT("neck_01"));
+			const FVector Spine3 = At(TEXT("spine_03")), Spine4 = At(TEXT("spine_04")), Spine5 = At(TEXT("spine_05"));
+			const FVector ClavL = At(TEXT("clavicle_l")), ClavR = At(TEXT("clavicle_r"));
+			const FVector FootL = At(TEXT("foot_l")), BallL = At(TEXT("ball_l")), FootR = At(TEXT("foot_r")), BallR = At(TEXT("ball_r"));
+			const FVector HandL = At(TEXT("hand_l")), KnuckleL = At(TEXT("middle_01_l")), HandR = At(TEXT("hand_r")), KnuckleR = At(TEXT("middle_01_r"));
+			const FVector UpperL = At(TEXT("upperarm_l")), ElbowL = At(TEXT("lowerarm_l")), UpperR = At(TEXT("upperarm_r")), ElbowR = At(TEXT("lowerarm_r"));
+			const bool bAll = !(Head.ContainsNaN() || Neck.ContainsNaN() || Spine3.ContainsNaN() || Spine4.ContainsNaN() || Spine5.ContainsNaN()
+				|| ClavL.ContainsNaN() || ClavR.ContainsNaN() || FootL.ContainsNaN() || BallL.ContainsNaN() || FootR.ContainsNaN() || BallR.ContainsNaN()
+				|| HandL.ContainsNaN() || HandR.ContainsNaN() || KnuckleL.ContainsNaN() || KnuckleR.ContainsNaN()
+				|| UpperL.ContainsNaN() || ElbowL.ContainsNaN() || UpperR.ContainsNaN() || ElbowR.ContainsNaN());
+			if (bAll)
+			{
+				const float H = Sim.Fighters[Index].Motion.HeightCm;
+				// The head bone pivots at the skull's base: the head's middle is a little up the neck-to-head line.
+				Pose.HeadCentre = Head + (Head - Neck).GetSafeNormal() * (0.055f * H);
+				Pose.TorsoOrigin = Spine4;
+				Pose.TorsoUp = (Spine5 - Spine3).GetSafeNormal();
+				FVector Lateral = ClavR - ClavL;
+				Lateral = (Lateral - Pose.TorsoUp * (Lateral | Pose.TorsoUp)).GetSafeNormal();
+				// Facing the opponent: the forward that points along the fighter's facing (the mesh may be mirrored).
+				FVector Forward = FVector::CrossProduct(Pose.TorsoUp, Lateral).GetSafeNormal();
+				const FVector2D Facing = Sim.Fighters[Index].Motion.Facing;
+				if ((Forward | FVector(Facing.X, Facing.Y, 0.0)) < 0.0)
+				{
+					Forward = -Forward;
+				}
+				Pose.TorsoLateral = Lateral;
+				Pose.TorsoForward = Forward;
+				Pose.FootLeft = (FootL + BallL) * 0.5;
+				Pose.FootRight = (FootR + BallR) * 0.5;
+				Pose.GloveLeft = KnuckleL;
+				Pose.GloveRight = KnuckleR;
+				Pose.Shoulder[0] = UpperL;
+				Pose.Shoulder[1] = UpperR;
+				Pose.Elbow[0] = ElbowL;
+				Pose.Elbow[1] = ElbowR;
+				Pose.Wrist[0] = HandL;
+				Pose.Wrist[1] = HandR;
+				Pose.bValid = true;
+			}
+		}
+		Sim.SetFighterPose(Index, Pose);
+	}
+}
+
+namespace
+{
+	/** Component-space position of Bone in Clip at Time (the mesh's skeleton, the reference pose for untracked bones). */
+	FVector ClipBoneCS(const UAnimSequence* Clip, const USkeletalMesh* Mesh, const TCHAR* BoneName, float Time)
+	{
+		const USkeleton* Skeleton = Mesh ? Mesh->GetSkeleton() : nullptr;
+		if (!Clip || !Skeleton)
+		{
+			return FVector::ZeroVector;
+		}
+		const FReferenceSkeleton& Ref = Skeleton->GetReferenceSkeleton();
+		FTransform Accum = FTransform::Identity;
+		for (int32 Bone = Ref.FindBoneIndex(FName(BoneName)); Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
+		{
+			FTransform Local;
+			Clip->GetBoneTransform(Local, FSkeletonPoseBoneIndex(Bone), FAnimExtractContext(static_cast<double>(Time)), false);
+			Accum = Accum * Local;
+		}
+		return Accum.GetLocation();
+	}
+
+	float Smooth01Fall(float X)
+	{
+		X = FMath::Clamp(X, 0.0f, 1.0f);
+		return X * X * (3.0f - 2.0f * X);
+	}
+}
+
+bool UOpenStanceCombatDebugSubsystem::StartRagdoll(int32 Index, const FOpenStanceFighterSim& Fighter)
+{
+	USkeletalMeshComponent* Body = FighterBodies[Index];
+	USkeletalMesh* Mesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
+	if (!Mesh)
+	{
+		return false;
+	}
+	UPhysicsAsset* Ragdoll = LoadObject<UPhysicsAsset>(nullptr, *FString::Printf(TEXT("/Game/Characters/Fighters/Ragdoll/PHYS_%s.PHYS_%s"), *Mesh->GetName(), *Mesh->GetName()),
+		nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Ragdoll)
+	{
+		Ragdoll = LoadObject<UPhysicsAsset>(nullptr, TEXT("/Game/Characters/Fighters/Ragdoll/PHYS_MH_FighterBase_Body.PHYS_MH_FighterBase_Body"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+	UWorld* World = GetWorld();
+	if (!Ragdoll || !World)
+	{
+		return false;
+	}
+	// The mat to land on.
+	if (!FallFloor)
+	{
+		FActorSpawnParameters Params;
+		Params.ObjectFlags |= RF_Transient;
+		FallFloor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Origin), Params);
+		UBoxComponent* Floor = NewObject<UBoxComponent>(FallFloor, TEXT("FallFloor"));
+		Floor->SetBoxExtent(FVector(3000.0, 3000.0, 10.0));
+		Floor->SetCollisionProfileName(TEXT("BlockAll"));
+		Floor->SetHiddenInGame(true);
+		FallFloor->SetRootComponent(Floor);
+		Floor->RegisterComponent();
+		Floor->SetWorldLocation(Origin - FVector(0.0, 0.0, 10.0));
+	}
+	// Mirrored clips, not a -1 scale, are what a ragdoll can take.
+	Body->SetRelativeScale3D(FVector::OneVector);
+	Body->SetPhysicsAsset(Ragdoll, true);
+	Body->SetCollisionProfileName(TEXT("Ragdoll"));
+	Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Body->SetSimulatePhysics(true);
+	Body->WakeAllRigidBodies();
+
+	// The push: away from the attacker, at the head for a head kick or the chest for a body kick; a failed landing only
+	// lets the body go (a small push back off its own facing).
+	const FOpenStanceFighterSim& Other = Sim.Fighters[1 - Index];
+	FVector Away(Fighter.Motion.Position - Other.Motion.Position, 0.0);
+	Away = Away.IsNearlyZero() ? -FVector(Fighter.Motion.Facing, 0.0) : Away.GetSafeNormal();
+	const bool bHit = Fighter.Machine.GetKnockdownCause() == EOpenStanceKnockdownCause::Hit;
+	if (bHit)
+	{
+		const bool bHead = Other.LastTarget == TEXT("Head");
+		Body->AddImpulse((Away + FVector(0.0, 0.0, 0.10)) * (bHead ? 330.0 : 260.0), bHead ? FName(TEXT("head")) : FName(TEXT("spine_03")), true);
+		Body->AddImpulse(Away * 120.0, FName(TEXT("pelvis")), true);
+	}
+	else
+	{
+		Body->AddImpulse(-FVector(Fighter.Motion.Facing, 0.0).GetSafeNormal() * 70.0, FName(TEXT("spine_03")), true);
+	}
+	FallView[Index] = FFallView();
+	FallView[Index].bRagdoll = true;
+	return true;
+}
+
+void UOpenStanceCombatDebugSubsystem::StartGetUp(int32 Index, const FOpenStanceFighterSim& Fighter, float SecondsLeft)
+{
+	USkeletalMeshComponent* Body = FighterBodies[Index];
+	USceneComponent* Pivot = FighterPivots[Index];
+	USkeletalMesh* Mesh = Body->GetSkeletalMeshAsset();
+	FFallView& Fall = FallView[Index];
+
+	// How the body lies: face up, face down, or on a side (and which).
+	const FVector Pelvis = Body->GetBoneLocation(TEXT("pelvis"));
+	const FVector Neck = Body->GetBoneLocation(TEXT("neck_01"));
+	const FVector Lateral = (Body->GetBoneLocation(TEXT("clavicle_r")) - Body->GetBoneLocation(TEXT("clavicle_l"))).GetSafeNormal();
+	const FVector Up = (Neck - Pelvis).GetSafeNormal();
+	const FVector Front = FVector::CrossProduct(Lateral, Up).GetSafeNormal();
+	const bool bRightLead = Fighter.State.Stance == EOpenStanceStance::RightLead;
+	int32 Which = Front.Z > 0.55 ? 0 : Front.Z < -0.55 ? 1 : 2;
+	const bool bMirror = Which == 2 ? Lateral.Z > 0.0 : bRightLead;   // on the left side: the mirrored side get-up
+	UAnimSequenceBase* GetUp = GetUpClips[Which + (bMirror ? 3 : 0)];
+
+	// The landed pose, held to blend from.
+	const TArray<FTransform>& CS = Body->GetComponentSpaceTransforms();
+	const FTransform OldC2W = Body->GetComponentTransform();
+	const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+
+	Body->SetSimulatePhysics(false);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Body->AttachToComponent(Pivot, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator(0.0, -90.0, 0.0));
+	Body->SetRelativeScale3D(FVector::OneVector);
+
+	// Lay the get-up on the body: its lying pelvis on the landed pelvis, its pelvis-to-neck line along the landed one.
+	const FVector2D Landed(Pelvis.X, Pelvis.Y);
+	float Yaw = Pivot->GetComponentRotation().Yaw;
+	if (UAnimSequence* Clip = Cast<UAnimSequence>(GetUp))
+	{
+		Pivot->SetWorldLocationAndRotation(FVector(Landed.X, Landed.Y, Origin.Z), FRotator(0.0, Yaw, 0.0));
+		const FTransform C2W = Body->GetComponentTransform();
+		const FVector ClipPelvis = C2W.TransformPosition(ClipBoneCS(Clip, Mesh, TEXT("pelvis"), 0.0f));
+		const FVector ClipNeck = C2W.TransformPosition(ClipBoneCS(Clip, Mesh, TEXT("neck_01"), 0.0f));
+		const FVector2D Want(Neck.X - Pelvis.X, Neck.Y - Pelvis.Y), Have(ClipNeck.X - ClipPelvis.X, ClipNeck.Y - ClipPelvis.Y);
+		if (!Want.IsNearlyZero() && !Have.IsNearlyZero())
+		{
+			Yaw += FMath::RadiansToDegrees(FMath::Atan2(Want.Y, Want.X) - FMath::Atan2(Have.Y, Have.X));
+		}
+		Pivot->SetWorldLocationAndRotation(FVector(Landed.X, Landed.Y, Origin.Z), FRotator(0.0, Yaw, 0.0));
+		const FVector Off = Body->GetComponentTransform().TransformPosition(ClipBoneCS(Clip, Mesh, TEXT("pelvis"), 0.0f)) - FVector(Landed.X, Landed.Y, 0.0);
+		Pivot->AddWorldOffset(FVector(-Off.X, -Off.Y, 0.0));
+	}
+	const FTransform NewC2W = Body->GetComponentTransform();
+	TArray<FTransform> Local;
+	Local.SetNum(CS.Num());
+	for (int32 Bone = 0; Bone < CS.Num(); ++Bone)
+	{
+		const int32 Parent = Ref.GetParentIndex(Bone);
+		Local[Bone] = Parent == INDEX_NONE ? (CS[Bone] * OldC2W).GetRelativeTransform(NewC2W) : CS[Bone].GetRelativeTransform(CS[Parent]);
+	}
+	if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
+	{
+		Anim->SetPoseSnapshot(Local, 0.45f);
+		Anim->ShowClip(GetUp, 0.0f, 0.0f);
+	}
+	// The fighter stands up where it fell.
+	const FVector PivotAt = Pivot->GetComponentLocation();
+	Sim.Fighters[Index].Motion.Position = FVector2D(PivotAt.X - Origin.X, PivotAt.Y - Origin.Y);
+
+	Fall.bRagdoll = false;
+	Fall.bGettingUp = GetUp != nullptr;
+	Fall.GetUp = GetUp;
+	Fall.StartYaw = Pivot->GetComponentRotation().Yaw;
+	Fall.GetUpStart = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	Fall.GetUpRate = GetUp ? GetUp->GetPlayLength() / FMath::Max(SecondsLeft, 0.5f) : 1.0f;
+}
+
+void UOpenStanceCombatDebugSubsystem::EndFall(int32 Index)
+{
+	FFallView& Fall = FallView[Index];
+	USkeletalMeshComponent* Body = FighterBodies.IsValidIndex(Index) ? FighterBodies[Index].Get() : nullptr;
+	if (Fall.bRagdoll && Body)
+	{
+		Body->SetSimulatePhysics(false);
+		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Body->AttachToComponent(FighterPivots[Index], FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator(0.0, -90.0, 0.0));
+	}
+	Fall = FFallView();
+}
+
+bool UOpenStanceCombatDebugSubsystem::UpdateFall(int32 Index, const FOpenStanceFighterSim& Fighter)
+{
+	FFallView& Fall = FallView[Index];
+	const EOpenStanceCombatState State = Fighter.State.CombatState;
+	const bool bDown = State == EOpenStanceCombatState::KnockedDown || State == EOpenStanceCombatState::Recovering;
+	if (!bDown)
+	{
+		if (Fall.bRagdoll || Fall.bGettingUp)
+		{
+			EndFall(Index);   // up (or the round reset them): the normal view takes over
+		}
+		return false;
+	}
+	if (!Fall.bRagdoll && !Fall.bGettingUp && !StartRagdoll(Index, Fighter))
+	{
+		return false;
+	}
+	const FOpenStanceCombatTuning& Tuning = Fighter.Machine.Tuning;
+	const float Total = Tuning.KnockdownSeconds + Tuning.GetUpSeconds;
+	const float Elapsed = State == EOpenStanceCombatState::KnockedDown ? Fighter.Machine.GetStateElapsed() : Tuning.KnockdownSeconds + Fighter.Machine.GetStateElapsed();
+	if (Fall.bRagdoll)
+	{
+		// Down until the get-up has just time to finish as the match stands the fighter up (at least a moment on the mat).
+		const float Length = GetUpClips[0] ? GetUpClips[0]->GetPlayLength() : 2.0f;
+		if (Elapsed >= FMath::Max(1.2f, Total - Length))
+		{
+			StartGetUp(Index, Fighter, Total - Elapsed);
+		}
+		return true;
+	}
+	if (Fall.bGettingUp && Fall.GetUp)
+	{
+		USkeletalMeshComponent* Body = FighterBodies[Index];
+		const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+		const float Length = Fall.GetUp->GetPlayLength();
+		const float T = FMath::Min(static_cast<float>(Now - Fall.GetUpStart) * Fall.GetUpRate, Length);
+		if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
+		{
+			Anim->ShowClip(Fall.GetUp, T, 0.0f);
+		}
+		// Rising, the fighter turns back to the opponent.
+		const FVector2D Facing = Fighter.Motion.Facing;
+		const float Want = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
+		const float Turn = Smooth01Fall((T / FMath::Max(Length, 0.01f) - 0.55f) / 0.45f);
+		const float Yaw = Fall.StartYaw + FMath::FindDeltaAngleDegrees(Fall.StartYaw, Want) * Turn;
+		FighterPivots[Index]->SetWorldRotation(FRotator(0.0, Yaw, 0.0));
+		return true;
+	}
+	return true;
+}
+
 void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVector& Base, const FQuat& BodyRotation, const FOpenStanceFighterSim& Fighter,
 	const FOpenStanceAttackRequest* Attack, float Overall)
 {
@@ -1027,6 +1325,11 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 		return;
 	}
 	USkeletalMeshComponent* Body = FighterBodies[Index];
+	if (UpdateFall(Index, Fighter))
+	{
+		ShownAnimation[Index] = nullptr;
+		return;
+	}
 	FighterPivots[Index]->SetWorldLocationAndRotation(Base, BodyRotation);
 	const bool bRightLead = Fighter.State.Stance == EOpenStanceStance::RightLead;
 	// A technique clip (not the placeholder stance) was showing: the guard comes back in a little slower.
@@ -1040,7 +1343,9 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	bool bKick = false;
 	if (Attack)
 	{
-		UAnimMontage* Montage = Attack->Row.ResolveMontage(Attack->Leg, true).LoadSynchronous();
+		// The lead leg (the default throw; RT throws the back leg) plays the row's lead-leg capture where it has one.
+		const bool bLeadLeg = Attack->Leg == Fighter.State.GetLeadLeg();
+		UAnimMontage* Montage = Attack->Row.ResolveMontage(Attack->Leg, bLeadLeg, true).LoadSynchronous();
 		Clip = MontageClip(Montage);
 		if (Clip)
 		{
@@ -1050,7 +1355,8 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 			// The placeholder clips are authored right-leg from a left-lead stance, so a left-leg throw plays them mirrored.
 			// A row's captured montage for the throwing leg is already that leg's (AM_<Row>_Left is the capture's
 			// mirror, Tools/Unreal/import_mocap_takes.py) and plays as it is.
-			const bool bCapturedForLeg = !(Attack->Leg == EOpenStanceLegSide::Left ? Attack->Row.LeftLegMontage : Attack->Row.RightLegMontage).IsNull();
+			const bool bCapturedForLeg = !(Attack->Leg == EOpenStanceLegSide::Left ? Attack->Row.LeftLegMontage : Attack->Row.RightLegMontage).IsNull()
+				|| !(Attack->Leg == EOpenStanceLegSide::Left ? Attack->Row.LeftLegLeadMontage : Attack->Row.RightLegLeadMontage).IsNull();
 			bMirror = Attack->Leg == EOpenStanceLegSide::Left && !bCapturedForLeg;
 			Blend = BlendIntoTechnique;
 			bKick = Attack->Row.Limb == EOpenStanceStrikeLimb::FootGuard;
@@ -1102,6 +1408,22 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
 	{
 		Anim->ShowClip(Clip, Time, Blend);
+		// A head kick reaches the height the match gives it: the defender's real head, plus what this fighter's
+		// Flexibility allows (FOpenStanceHitRegistry::HeadKickHeightCm). The kicking leg bends to it around the impact,
+		// which the clip (retimed to the row's phases) puts in the middle of the active phase. Not for a feint.
+		UAnimSequenceBase* ReachClip = nullptr;
+		bool bReachLeft = false;
+		float ReachImpact = 0.0f, ReachTarget = 0.0f;
+		if (Attack && bKick && !Attack->bFake && Attack->Row.Target == EOpenStanceTarget::Head)
+		{
+			const FOpenStanceMoveRow& Row = Attack->Row;
+			ReachClip = Clip;
+			ReachImpact = Clip->GetPlayLength() * (Row.StartupSeconds + 0.5f * Row.ActiveSeconds) / FMath::Max(Row.GetTotalSeconds(), 0.01f);
+			// Under a -1 scale (no mirrored clip) the skeleton's legs show the other way round.
+			bReachLeft = (Attack->Leg == EOpenStanceLegSide::Left) != (bMirror && !Mirrored);
+			ReachTarget = Fighter.HeadKickHeightCm / FMath::Max(static_cast<float>(FMath::Abs(Body->GetComponentScale().Z)), 0.01f);
+		}
+		Anim->SetKickReach(ReachClip, bReachLeft, ReachImpact, ReachTarget);
 		// A kick is thrown from whatever guard the fighter holds, and holds it: the arms keep the guard loop (in the
 		// fighter's stance) that would show without the kick, on its own clock, so they run on unbroken in and out.
 		// Not with a -1 scale (no mirrored clip): the guard would be mirrored with the kick.
@@ -1427,7 +1749,7 @@ void UOpenStanceCombatDebugSubsystem::UpdateBodies()
 		// The throwing limb reaches for the trace's tip.
 		if (Attack && Blend > 0.0f)
 		{
-			const FVector Tip = FOpenStanceHitRegistry::SyntheticTip(F.GetBody(), Facing0, Attack->Row, 1.0f, Sim.Hits, Attack->Leg) + Origin + Up * Lift;
+			const FVector Tip = FOpenStanceHitRegistry::SyntheticTip(F.GetBody(), Facing0, Attack->Row, 1.0f, Sim.Hits, Attack->Leg, F.HeadKickHeightCm) + Origin + Up * Lift;
 			const bool bRightSide = Attack->Leg == EOpenStanceLegSide::Right;
 			if (Attack->Row.Limb == EOpenStanceStrikeLimb::Glove)
 			{
@@ -2638,6 +2960,7 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 		bQuitAfterShowcase = false;
 		FPlatformMisc::RequestExit(false);
 	}
+	PushFighterPoses();
 	while (Accumulator >= CombatDebugFixedStepSeconds)
 	{
 		// os.PlayProof: the recorded script drives Chung, one entry per step, and Hong stands still.

@@ -19,9 +19,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_09": {
+  "left_as_gaps": {},
   "frames": 1160,
   "given_samples": 35456,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 2,
   "grown_fragments": 133,
   "pruned_samples": 733,
@@ -71,6 +77,7 @@
   "open_gaps": {}
  },
  "Subject 2_CHM_07_02": {
+  "left_as_gaps": {},
   "frames": 1464,
   "given_samples": 0,
   "bootstrap": {
@@ -78,8 +85,13 @@
    "matched": 31,
    "mean_mm": 29.4
   },
+  "own_calibration": {
+   "frame": 114,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
-  "grown_fragments": 363,
+  "grown_fragments": 365,
   "pruned_samples": 1643,
   "own_bone_lengths": 0,
   "unswapped": [],
@@ -88,7 +100,6 @@
    "STRN": 14,
    "RASI": 21,
    "LASI": 20,
-   "RKNE": 9,
    "RTIB": 4,
    "LHIP": 16,
    "LTHI": 3,
@@ -97,7 +108,7 @@
    "LANK": 2
   },
   "labelled_coverage": 0.904,
-  "unused_fragment_frames": 24717,
+  "unused_fragment_frames": 24714,
   "unused_fragments_over_60_frames": 61,
   "filled": {
    "LFHD": 1,
@@ -117,7 +128,7 @@
    "LPSI": 15,
    "RHIP": 5,
    "RTHI": 23,
-   "RKNE": 452,
+   "RKNE": 461,
    "RTIB": 999,
    "RHEE": 13,
    "RTOE": 3,
@@ -133,78 +144,86 @@
   "open_gaps": {}
  },
  "Subject 2_CHM_09": {
+  "left_as_gaps": {},
   "frames": 1366,
-  "given_samples": 0,
-  "bootstrap": {
-   "frame": 234,
-   "matched": 37,
-   "mean_mm": 21.6
+  "given_samples": 33903,
+  "bootstrap": null,
+  "own_calibration": {
+   "frame": 122,
+   "labelled": {}
   },
-  "dropped_given": 1,
-  "grown_fragments": 551,
-  "pruned_samples": 130,
-  "own_bone_lengths": 0,
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 516,
+  "pruned_samples": 26,
+  "own_bone_lengths": 35,
   "unswapped": [],
   "despiked_samples": 0,
   "cubic_closed": {
    "CLAV": 13,
-   "STRN": 16,
+   "STRN": 18,
    "LUPA": 4,
    "LFRM": 5,
    "LWRB": 5,
    "RASI": 24,
    "LASI": 28,
-   "RTIB": 41,
    "RHEE": 25,
    "LHIP": 3,
-   "LKNE": 20
+   "LTHI": 3,
+   "LKNE": 20,
+   "LTOE": 28
   },
-  "labelled_coverage": 0.8483,
-  "unused_fragment_frames": 22410,
-  "unused_fragments_over_60_frames": 40,
+  "labelled_coverage": 0.8546,
+  "unused_fragment_frames": 22154,
+  "unused_fragments_over_60_frames": 43,
   "filled": {
    "RFHD": 122,
    "CLAV": 230,
-   "STRN": 1266,
+   "STRN": 1287,
    "T10": 14,
    "LSHO": 124,
    "LUPA": 122,
-   "LELB": 83,
-   "LFRM": 420,
-   "LWRA": 122,
-   "LWRB": 518,
+   "LELB": 61,
+   "LFRM": 363,
+   "LWRA": 76,
+   "LWRB": 485,
    "RUPA": 12,
    "RSHO": 4,
    "RELB": 1,
    "RFRM": 8,
    "RWRA": 2,
-   "RWRB": 701,
+   "RWRB": 698,
    "RFIN": 1,
    "RASI": 688,
    "LASI": 708,
    "LPSI": 6,
    "RHIP": 137,
-   "RTHI": 54,
-   "RKNE": 45,
-   "RTIB": 1325,
-   "RANK": 41,
-   "RHEE": 844,
-   "RMT5": 9,
-   "RTOE": 111,
+   "RTHI": 57,
+   "RKNE": 42,
+   "RTIB": 1,
+   "RHEE": 805,
+   "RMT5": 16,
+   "RTOE": 26,
    "LHIP": 205,
-   "LTHI": 178,
+   "LTHI": 180,
    "LKNE": 160,
    "LTIB": 90,
    "LANK": 80,
    "LHEE": 17,
-   "LMT5": 70
+   "LTOE": 1338
   },
   "open_gaps": {}
  },
  "Subject 2_FTW_01": {
+  "left_as_gaps": {},
   "frames": 1776,
   "given_samples": 74592,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": 300,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 0,
   "pruned_samples": 0,
@@ -219,9 +238,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_02": {
+  "left_as_gaps": {},
   "frames": 1074,
   "given_samples": 45108,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": 127,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 0,
   "pruned_samples": 0,
@@ -236,9 +261,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_03": {
+  "left_as_gaps": {},
   "frames": 2188,
   "given_samples": 91856,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": 300,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 0,
   "pruned_samples": 0,
@@ -256,9 +287,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_04": {
+  "left_as_gaps": {},
   "frames": 1061,
   "given_samples": 44562,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 0,
   "pruned_samples": 0,
@@ -273,9 +310,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_05": {
+  "left_as_gaps": {},
   "frames": 849,
   "given_samples": 35648,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 0,
   "pruned_samples": 0,
@@ -293,9 +336,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_06": {
+  "left_as_gaps": {},
   "frames": 795,
   "given_samples": 32192,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 0,
   "pruned_samples": 0,
@@ -313,9 +362,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_07": {
+  "left_as_gaps": {},
   "frames": 755,
   "given_samples": 30232,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 0,
   "pruned_samples": 0,
@@ -335,9 +390,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_08": {
+  "left_as_gaps": {},
   "frames": 1163,
   "given_samples": 42313,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 2,
   "grown_fragments": 72,
   "pruned_samples": 0,
@@ -377,9 +438,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_10": {
+  "left_as_gaps": {},
   "frames": 1188,
   "given_samples": 41604,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 95,
   "pruned_samples": 0,
@@ -427,9 +494,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_11": {
+  "left_as_gaps": {},
   "frames": 1156,
   "given_samples": 36940,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 3,
   "grown_fragments": 95,
   "pruned_samples": 0,
@@ -481,9 +554,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_12": {
+  "left_as_gaps": {},
   "frames": 1138,
   "given_samples": 38697,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 83,
   "pruned_samples": 0,
@@ -531,9 +610,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_13_1": {
+  "left_as_gaps": {},
   "frames": 902,
   "given_samples": 33022,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 3,
   "grown_fragments": 95,
   "pruned_samples": 0,
@@ -569,9 +654,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_13_2": {
+  "left_as_gaps": {},
   "frames": 1032,
   "given_samples": 36852,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 2,
   "grown_fragments": 76,
   "pruned_samples": 0,
@@ -608,13 +699,24 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_14_1": {
+  "left_as_gaps": {},
   "frames": 920,
   "given_samples": 29983,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": 106,
+   "labelled": {
+    "RANK": {
+     "mm_from_session_calibration": 86.0,
+     "frames": 480
+    }
+   }
+  },
+  "rematched": {},
   "dropped_given": 5,
-  "grown_fragments": 41,
-  "pruned_samples": 264,
-  "own_bone_lengths": 42,
+  "grown_fragments": 42,
+  "pruned_samples": 265,
+  "own_bone_lengths": 101,
   "unswapped": [],
   "despiked_samples": 0,
   "cubic_closed": {
@@ -622,14 +724,14 @@
    "LWRB": 1,
    "LANK": 13
   },
-  "labelled_coverage": 0.8483,
-  "unused_fragment_frames": 17647,
-  "unused_fragments_over_60_frames": 44,
+  "labelled_coverage": 0.872,
+  "unused_fragment_frames": 16728,
+  "unused_fragments_over_60_frames": 42,
   "filled": {
    "STRN": 900,
    "C7": 920,
    "LELB": 210,
-   "LFRM": 449,
+   "LFRM": 450,
    "LWRA": 21,
    "LWRB": 133,
    "RFRM": 3,
@@ -640,7 +742,7 @@
    "RTHI": 3,
    "RKNE": 1,
    "RTIB": 1,
-   "RANK": 920,
+   "RANK": 1,
    "RHEE": 920,
    "LHIP": 2,
    "LTHI": 3,
@@ -652,9 +754,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_14_2": {
+  "left_as_gaps": {},
   "frames": 896,
   "given_samples": 34509,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": 170,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 23,
   "pruned_samples": 0,
@@ -686,9 +794,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_20_1": {
+  "left_as_gaps": {},
   "frames": 912,
   "given_samples": 24807,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 108,
   "pruned_samples": 0,
@@ -724,9 +838,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_20_2": {
+  "left_as_gaps": {},
   "frames": 934,
   "given_samples": 34742,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 40,
   "pruned_samples": 0,
@@ -758,9 +878,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_21_1": {
+  "left_as_gaps": {},
   "frames": 950,
   "given_samples": 34816,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 1,
   "grown_fragments": 37,
   "pruned_samples": 0,
@@ -794,9 +920,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_21_2": {
+  "left_as_gaps": {},
   "frames": 958,
   "given_samples": 34938,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 10,
   "pruned_samples": 0,
@@ -825,9 +957,15 @@
   "open_gaps": {}
  },
  "Subject 2_FTW_22_1": {
+  "left_as_gaps": {},
   "frames": 922,
   "given_samples": 25182,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 21,
   "grown_fragments": 225,
   "pruned_samples": 2188,
@@ -877,9 +1015,15 @@
   "open_gaps": {}
  },
  "Subject 2_HIT_09": {
+  "left_as_gaps": {},
   "frames": 908,
   "given_samples": 23640,
   "bootstrap": null,
+  "own_calibration": {
+   "frame": 106,
+   "labelled": {}
+  },
+  "rematched": {},
   "dropped_given": 0,
   "grown_fragments": 241,
   "pruned_samples": 6,
@@ -1315,6 +1459,5250 @@
   "unused_fragments_over_60_frames": 0,
   "filled": {
    "RFRM": 1
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_PNF_06": {
+  "left_as_gaps": {},
+  "frames": 732,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 222,
+   "matched": 32,
+   "mean_mm": 30.7
+  },
+  "own_calibration": {
+   "frame": 114,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 61.7,
+     "frames": 732
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 260,
+  "pruned_samples": 0,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 1,
+   "LTHI": 25,
+   "LTIB": 1,
+   "LANK": 1
+  },
+  "labelled_coverage": 0.9063,
+  "unused_fragment_frames": 10759,
+  "unused_fragments_over_60_frames": 40,
+  "filled": {
+   "RFHD": 1,
+   "CLAV": 1,
+   "STRN": 731,
+   "LELB": 22,
+   "LFRM": 3,
+   "LWRA": 6,
+   "LWRB": 43,
+   "RSHO": 1,
+   "RWRA": 1,
+   "RWRB": 440,
+   "RASI": 263,
+   "RHEE": 1,
+   "RMT5": 7,
+   "LHIP": 122,
+   "LTHI": 454,
+   "LKNE": 100,
+   "LTIB": 346,
+   "LANK": 219,
+   "LMT5": 93
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_CHM_08_02": {
+  "left_as_gaps": {},
+  "frames": 1176,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 216,
+   "matched": 34,
+   "mean_mm": 23.1
+  },
+  "own_calibration": {
+   "frame": 112,
+   "labelled": {}
+  },
+  "rematched": {
+   "RANK": 657
+  },
+  "dropped_given": 1,
+  "grown_fragments": 367,
+  "pruned_samples": 354,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 106,
+   "RWRB": 1,
+   "RASI": 14,
+   "LASI": 35,
+   "RKNE": 4,
+   "RTIB": 10,
+   "LTHI": 35,
+   "LKNE": 35,
+   "LTIB": 36,
+   "LANK": 36,
+   "LHEE": 25,
+   "LTOE": 36
+  },
+  "labelled_coverage": 0.8113,
+  "unused_fragment_frames": 20785,
+  "unused_fragments_over_60_frames": 51,
+  "filled": {
+   "RBHD": 4,
+   "RFHD": 2,
+   "CLAV": 51,
+   "STRN": 1055,
+   "T10": 57,
+   "LSHO": 4,
+   "LUPA": 9,
+   "LELB": 217,
+   "LFRM": 14,
+   "LWRA": 15,
+   "LWRB": 380,
+   "RSHO": 59,
+   "RFRM": 25,
+   "RWRA": 4,
+   "RWRB": 284,
+   "RFIN": 2,
+   "RASI": 329,
+   "LASI": 489,
+   "LPSI": 14,
+   "RHIP": 53,
+   "RTHI": 146,
+   "RKNE": 202,
+   "RTIB": 434,
+   "RANK": 8,
+   "RHEE": 59,
+   "RTOE": 8,
+   "LHIP": 100,
+   "LTHI": 553,
+   "LKNE": 1074,
+   "LTIB": 900,
+   "LANK": 912,
+   "LHEE": 585,
+   "LMT5": 246,
+   "LTOE": 652
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_04": {
+  "left_as_gaps": {},
+  "frames": 852,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 24,
+   "matched": 31,
+   "mean_mm": 31.0
+  },
+  "own_calibration": {
+   "frame": 100,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 65.4,
+     "frames": 852
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 252,
+  "pruned_samples": 0,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 3,
+   "RASI": 13,
+   "LTHI": 4,
+   "LTIB": 4,
+   "LANK": 4
+  },
+  "labelled_coverage": 0.9138,
+  "unused_fragment_frames": 14084,
+  "unused_fragments_over_60_frames": 41,
+  "filled": {
+   "CLAV": 9,
+   "STRN": 849,
+   "LUPA": 5,
+   "LELB": 3,
+   "LFRM": 9,
+   "LWRA": 31,
+   "LWRB": 50,
+   "LFIN": 1,
+   "RSHO": 3,
+   "RFRM": 1,
+   "RWRB": 599,
+   "RASI": 477,
+   "LASI": 92,
+   "LPSI": 2,
+   "LHIP": 81,
+   "LTHI": 266,
+   "LKNE": 17,
+   "LTIB": 226,
+   "LANK": 269,
+   "LMT5": 65
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_11": {
+  "left_as_gaps": {},
+  "frames": 1044,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 0,
+   "matched": 29,
+   "mean_mm": 33.4
+  },
+  "own_calibration": {
+   "frame": 114,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 68.4,
+     "frames": 1044
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 341,
+  "pruned_samples": 98,
+  "own_bone_lengths": 68,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "CLAV": 1,
+   "STRN": 1,
+   "LTHI": 9,
+   "LTIB": 9,
+   "LANK": 5
+  },
+  "labelled_coverage": 0.9054,
+  "unused_fragment_frames": 15785,
+  "unused_fragments_over_60_frames": 37,
+  "filled": {
+   "CLAV": 234,
+   "STRN": 442,
+   "LSHO": 97,
+   "LELB": 2,
+   "LFRM": 24,
+   "LWRA": 35,
+   "LWRB": 503,
+   "RSHO": 1,
+   "RWRA": 1,
+   "RWRB": 754,
+   "RASI": 331,
+   "LASI": 363,
+   "RHEE": 11,
+   "LTHI": 365,
+   "LKNE": 153,
+   "LTIB": 418,
+   "LANK": 246,
+   "LMT5": 145
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_FTW_30": {
+  "left_as_gaps": {},
+  "frames": 1132,
+  "given_samples": 19454,
+  "bootstrap": {
+   "frame": 234,
+   "matched": 8,
+   "mean_mm": 27.5
+  },
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 81,
+  "grown_fragments": 309,
+  "pruned_samples": 693,
+  "own_bone_lengths": 18,
+  "unswapped": [],
+  "despiked_samples": 20,
+  "cubic_closed": {
+   "CLAV": 14,
+   "STRN": 8,
+   "T10": 14,
+   "RASI": 168,
+   "LASI": 168,
+   "LHIP": 1,
+   "LANK": 168,
+   "LHEE": 168,
+   "LTOE": 168
+  },
+  "labelled_coverage": 0.6128,
+  "unused_fragment_frames": 32751,
+  "unused_fragments_over_60_frames": 104,
+  "filled": {
+   "RBHD": 3,
+   "CLAV": 1118,
+   "STRN": 656,
+   "T10": 1118,
+   "LELB": 1132,
+   "LFRM": 1132,
+   "RSHO": 14,
+   "RELB": 1132,
+   "RFRM": 1132,
+   "RWRA": 820,
+   "RWRB": 1132,
+   "RFIN": 1132,
+   "RASI": 964,
+   "RPSI": 17,
+   "LASI": 964,
+   "RHIP": 13,
+   "RTHI": 48,
+   "RKNE": 9,
+   "RTIB": 17,
+   "RANK": 6,
+   "RHEE": 450,
+   "LHIP": 150,
+   "LTHI": 375,
+   "LKNE": 684,
+   "LTIB": 22,
+   "LANK": 964,
+   "LHEE": 964,
+   "LMT5": 398,
+   "LTOE": 964
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_HIT_05": {
+  "left_as_gaps": {},
+  "frames": 830,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 198,
+   "matched": 33,
+   "mean_mm": 31.7
+  },
+  "own_calibration": {
+   "frame": 102,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 68.4,
+     "frames": 226
+    }
+   }
+  },
+  "rematched": {
+   "RWRB": 202
+  },
+  "dropped_given": 0,
+  "grown_fragments": 377,
+  "pruned_samples": 24,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 4,
+  "cubic_closed": {
+   "CLAV": 8,
+   "STRN": 28,
+   "LUPA": 1,
+   "LFRM": 1,
+   "LWRA": 1,
+   "LWRB": 1,
+   "LFIN": 1,
+   "RASI": 1
+  },
+  "labelled_coverage": 0.9025,
+  "unused_fragment_frames": 13238,
+  "unused_fragments_over_60_frames": 49,
+  "filled": {
+   "CLAV": 121,
+   "STRN": 341,
+   "T10": 12,
+   "LSHO": 49,
+   "LUPA": 83,
+   "LELB": 1,
+   "LFRM": 236,
+   "LWRA": 238,
+   "LWRB": 489,
+   "LFIN": 100,
+   "RSHO": 21,
+   "RFRM": 1,
+   "RWRA": 2,
+   "RWRB": 104,
+   "RFIN": 341,
+   "RASI": 265,
+   "LASI": 118,
+   "LPSI": 69,
+   "RHIP": 3,
+   "RTHI": 107,
+   "RTIB": 2,
+   "RHEE": 8,
+   "RMT5": 4,
+   "RTOE": 29,
+   "LHIP": 407,
+   "LTHI": 5,
+   "LKNE": 82,
+   "LTIB": 57,
+   "LANK": 24,
+   "LMT5": 39
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_HIT_13_02": {
+  "left_as_gaps": {},
+  "frames": 932,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 216,
+   "matched": 35,
+   "mean_mm": 28.4
+  },
+  "own_calibration": {
+   "frame": 115,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 69.2,
+     "frames": 512
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 368,
+  "pruned_samples": 15,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "CLAV": 4,
+   "STRN": 10,
+   "LASI": 4
+  },
+  "labelled_coverage": 0.916,
+  "unused_fragment_frames": 13161,
+  "unused_fragments_over_60_frames": 39,
+  "filled": {
+   "CLAV": 180,
+   "STRN": 880,
+   "T10": 1,
+   "LSHO": 36,
+   "LUPA": 25,
+   "LELB": 3,
+   "LFRM": 219,
+   "LWRA": 200,
+   "LWRB": 172,
+   "LFIN": 105,
+   "RUPA": 1,
+   "RSHO": 9,
+   "RFRM": 2,
+   "RWRA": 1,
+   "RWRB": 475,
+   "RASI": 190,
+   "LASI": 289,
+   "RTHI": 21,
+   "RKNE": 20,
+   "RTIB": 8,
+   "RHEE": 48,
+   "RMT5": 112,
+   "LHIP": 4,
+   "LTHI": 6,
+   "LKNE": 16,
+   "LTIB": 56,
+   "LANK": 109,
+   "LHEE": 48,
+   "LMT5": 30,
+   "LTOE": 5
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_06": {
+  "left_as_gaps": {},
+  "frames": 946,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 138,
+   "matched": 33,
+   "mean_mm": 28.5
+  },
+  "own_calibration": {
+   "frame": 112,
+   "labelled": {}
+  },
+  "rematched": {
+   "LANK": 37
+  },
+  "dropped_given": 0,
+  "grown_fragments": 356,
+  "pruned_samples": 933,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 23,
+  "cubic_closed": {
+   "STRN": 12,
+   "RWRB": 1,
+   "RASI": 1,
+   "RTIB": 1,
+   "LTHI": 37,
+   "LTIB": 33
+  },
+  "labelled_coverage": 0.8187,
+  "unused_fragment_frames": 19198,
+  "unused_fragments_over_60_frames": 47,
+  "filled": {
+   "CLAV": 14,
+   "STRN": 934,
+   "T10": 12,
+   "LSHO": 1,
+   "LUPA": 11,
+   "LELB": 489,
+   "LFRM": 515,
+   "LWRA": 498,
+   "LWRB": 504,
+   "LFIN": 472,
+   "RFRM": 1,
+   "RWRB": 476,
+   "RFIN": 1,
+   "RASI": 220,
+   "RPSI": 9,
+   "LASI": 246,
+   "LPSI": 1,
+   "RHIP": 68,
+   "RTHI": 94,
+   "RKNE": 105,
+   "RTIB": 819,
+   "RHEE": 21,
+   "RMT5": 3,
+   "LHIP": 403,
+   "LTHI": 637,
+   "LKNE": 47,
+   "LTIB": 237,
+   "LANK": 221,
+   "LHEE": 17,
+   "LMT5": 17,
+   "LTOE": 26
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_12_02": {
+  "left_as_gaps": {},
+  "frames": 854,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 0,
+   "matched": 30,
+   "mean_mm": 30.1
+  },
+  "own_calibration": {
+   "frame": 111,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 230,
+  "pruned_samples": 851,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 12,
+  "cubic_closed": {
+   "STRN": 4,
+   "LASI": 1,
+   "LKNE": 1,
+   "LTIB": 1
+  },
+  "labelled_coverage": 0.8951,
+  "unused_fragment_frames": 14764,
+  "unused_fragments_over_60_frames": 41,
+  "filled": {
+   "CLAV": 13,
+   "STRN": 819,
+   "T10": 1,
+   "C7": 2,
+   "LUPA": 64,
+   "LFRM": 31,
+   "LWRA": 14,
+   "LWRB": 202,
+   "RSHO": 1,
+   "RWRB": 119,
+   "RFIN": 1,
+   "RASI": 21,
+   "RPSI": 20,
+   "LASI": 190,
+   "RHIP": 6,
+   "RTHI": 2,
+   "RKNE": 415,
+   "RTIB": 426,
+   "RANK": 6,
+   "RTOE": 1,
+   "LHIP": 361,
+   "LTHI": 224,
+   "LKNE": 279,
+   "LTIB": 314,
+   "LANK": 214,
+   "LHEE": 5,
+   "LMT5": 3
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_13_04": {
+  "left_as_gaps": {},
+  "frames": 965,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 252,
+   "matched": 33,
+   "mean_mm": 27.6
+  },
+  "own_calibration": {
+   "frame": 132,
+   "labelled": {
+    "RKNE": {
+     "mm_from_session_calibration": 32.6,
+     "frames": 590
+    }
+   }
+  },
+  "rematched": {
+   "RWRB": 29
+  },
+  "dropped_given": 1,
+  "grown_fragments": 318,
+  "pruned_samples": 18,
+  "own_bone_lengths": 65,
+  "unswapped": [],
+  "despiked_samples": 35,
+  "cubic_closed": {
+   "CLAV": 6,
+   "STRN": 15,
+   "LTHI": 1,
+   "LTIB": 13
+  },
+  "labelled_coverage": 0.9145,
+  "unused_fragment_frames": 15458,
+  "unused_fragments_over_60_frames": 54,
+  "filled": {
+   "LBHD": 9,
+   "CLAV": 69,
+   "STRN": 947,
+   "T10": 14,
+   "C7": 6,
+   "LSHO": 24,
+   "LUPA": 125,
+   "LELB": 23,
+   "LFRM": 101,
+   "LWRA": 40,
+   "LWRB": 244,
+   "LFIN": 56,
+   "RWRA": 1,
+   "RWRB": 472,
+   "RFIN": 2,
+   "RASI": 242,
+   "RPSI": 8,
+   "LASI": 233,
+   "LPSI": 5,
+   "RHIP": 9,
+   "RTHI": 14,
+   "RKNE": 15,
+   "RTIB": 2,
+   "RANK": 22,
+   "RHEE": 9,
+   "RTOE": 5,
+   "LHIP": 53,
+   "LTHI": 362,
+   "LKNE": 2,
+   "LTIB": 292,
+   "LANK": 13,
+   "LHEE": 2,
+   "LMT5": 11
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_23_01": {
+  "left_as_gaps": {},
+  "frames": 912,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 0,
+   "matched": 33,
+   "mean_mm": 24.2
+  },
+  "own_calibration": {
+   "frame": 119,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 60.5,
+     "frames": 289
+    }
+   }
+  },
+  "rematched": {
+   "LWRB": 15,
+   "LFIN": 67,
+   "RWRB": 48,
+   "RFIN": 450
+  },
+  "dropped_given": 0,
+  "grown_fragments": 128,
+  "pruned_samples": 13,
+  "own_bone_lengths": 64,
+  "unswapped": [],
+  "despiked_samples": 17,
+  "cubic_closed": {
+   "STRN": 7,
+   "LSHO": 1,
+   "LUPA": 1,
+   "LELB": 1,
+   "LFRM": 1,
+   "LWRA": 1,
+   "LWRB": 1,
+   "LFIN": 1
+  },
+  "labelled_coverage": 0.8667,
+  "unused_fragment_frames": 17946,
+  "unused_fragments_over_60_frames": 52,
+  "filled": {
+   "RBHD": 2,
+   "CLAV": 34,
+   "STRN": 857,
+   "T10": 16,
+   "LSHO": 436,
+   "LUPA": 435,
+   "LELB": 435,
+   "LFRM": 435,
+   "LWRA": 511,
+   "LWRB": 602,
+   "LFIN": 378,
+   "RUPA": 1,
+   "RSHO": 1,
+   "RFRM": 1,
+   "RWRA": 3,
+   "RWRB": 457,
+   "RFIN": 1,
+   "RASI": 258,
+   "RPSI": 1,
+   "LASI": 36,
+   "RHIP": 21,
+   "RTHI": 19,
+   "RKNE": 16,
+   "RTIB": 5,
+   "RHEE": 29,
+   "RMT5": 4,
+   "RTOE": 8,
+   "LHIP": 42,
+   "LTHI": 14,
+   "LTIB": 6,
+   "LANK": 14,
+   "LHEE": 14
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_26_03": {
+  "left_as_gaps": {},
+  "frames": 1000,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 228,
+   "matched": 33,
+   "mean_mm": 27.8
+  },
+  "own_calibration": {
+   "frame": 121,
+   "labelled": {}
+  },
+  "rematched": {
+   "RANK": 467,
+   "RHEE": 384,
+   "RTOE": 420,
+   "RMT5": 423
+  },
+  "dropped_given": 1,
+  "grown_fragments": 413,
+  "pruned_samples": 527,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 20,
+  "cubic_closed": {
+   "STRN": 21,
+   "RASI": 47,
+   "LASI": 4,
+   "LPSI": 13,
+   "LTHI": 2,
+   "LTIB": 2
+  },
+  "labelled_coverage": 0.8914,
+  "unused_fragment_frames": 16890,
+  "unused_fragments_over_60_frames": 49,
+  "filled": {
+   "RFHD": 1,
+   "LFHD": 1,
+   "CLAV": 70,
+   "STRN": 657,
+   "T10": 18,
+   "LSHO": 4,
+   "LUPA": 56,
+   "LELB": 51,
+   "LFRM": 115,
+   "LWRA": 34,
+   "LWRB": 404,
+   "LFIN": 2,
+   "RSHO": 4,
+   "RFRM": 2,
+   "RWRA": 1,
+   "RWRB": 412,
+   "RASI": 388,
+   "RPSI": 6,
+   "LASI": 198,
+   "LPSI": 539,
+   "RHIP": 9,
+   "RKNE": 383,
+   "RTIB": 128,
+   "RANK": 22,
+   "RHEE": 51,
+   "RMT5": 8,
+   "RTOE": 15,
+   "LHIP": 105,
+   "LTHI": 360,
+   "LKNE": 42,
+   "LTIB": 350,
+   "LANK": 1,
+   "LHEE": 4,
+   "LMT5": 30
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_33_01": {
+  "left_as_gaps": {},
+  "frames": 868,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 192,
+   "matched": 32,
+   "mean_mm": 26.5
+  },
+  "own_calibration": {
+   "frame": 103,
+   "labelled": {}
+  },
+  "rematched": {
+   "RMT5": 80,
+   "RTOE": 415
+  },
+  "dropped_given": 1,
+  "grown_fragments": 373,
+  "pruned_samples": 929,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 14,
+  "cubic_closed": {
+   "STRN": 11,
+   "LFRM": 2,
+   "LTHI": 5,
+   "LTIB": 5,
+   "LANK": 4
+  },
+  "labelled_coverage": 0.8503,
+  "unused_fragment_frames": 14209,
+  "unused_fragments_over_60_frames": 42,
+  "filled": {
+   "CLAV": 7,
+   "STRN": 854,
+   "T10": 6,
+   "LSHO": 4,
+   "LUPA": 3,
+   "LELB": 94,
+   "LFRM": 335,
+   "LWRA": 4,
+   "LWRB": 207,
+   "RSHO": 5,
+   "RWRA": 1,
+   "RWRB": 471,
+   "RASI": 175,
+   "RPSI": 6,
+   "LASI": 110,
+   "LPSI": 12,
+   "RHIP": 1,
+   "RKNE": 279,
+   "RTIB": 594,
+   "RANK": 375,
+   "RHEE": 403,
+   "RMT5": 348,
+   "RTOE": 1,
+   "LHIP": 85,
+   "LTHI": 350,
+   "LKNE": 51,
+   "LTIB": 343,
+   "LANK": 214,
+   "LHEE": 4,
+   "LMT5": 90
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_PNF_02_01": {
+  "left_as_gaps": {},
+  "frames": 862,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 66,
+   "matched": 30,
+   "mean_mm": 30.7
+  },
+  "own_calibration": {
+   "frame": 129,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 62.5,
+     "frames": 862
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 187,
+  "pruned_samples": 0,
+  "own_bone_lengths": 64,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "LTHI": 8,
+   "LTIB": 8,
+   "LANK": 8
+  },
+  "labelled_coverage": 0.9195,
+  "unused_fragment_frames": 14860,
+  "unused_fragments_over_60_frames": 35,
+  "filled": {
+   "CLAV": 467,
+   "STRN": 862,
+   "LUPA": 1,
+   "LELB": 1,
+   "LFRM": 8,
+   "LWRB": 71,
+   "LFIN": 394,
+   "RWRB": 72,
+   "RFIN": 7,
+   "RASI": 2,
+   "LASI": 42,
+   "RHEE": 1,
+   "LHIP": 74,
+   "LTHI": 298,
+   "LKNE": 8,
+   "LTIB": 260,
+   "LANK": 321
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_PNF_10": {
+  "left_as_gaps": {},
+  "frames": 952,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 192,
+   "matched": 30,
+   "mean_mm": 30.9
+  },
+  "own_calibration": {
+   "frame": 101,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 65.5,
+     "frames": 952
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 278,
+  "pruned_samples": 0,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 5,
+   "RASI": 50,
+   "LTHI": 11,
+   "LTIB": 11
+  },
+  "labelled_coverage": 0.9206,
+  "unused_fragment_frames": 14991,
+  "unused_fragments_over_60_frames": 39,
+  "filled": {
+   "CLAV": 2,
+   "STRN": 947,
+   "T10": 5,
+   "LUPA": 3,
+   "LELB": 13,
+   "LFRM": 13,
+   "LWRA": 29,
+   "LWRB": 85,
+   "RWRA": 1,
+   "RWRB": 639,
+   "RASI": 340,
+   "LASI": 41,
+   "RHIP": 1,
+   "RHEE": 2,
+   "LHIP": 46,
+   "LTHI": 301,
+   "LKNE": 45,
+   "LTIB": 273,
+   "LANK": 269,
+   "LMT5": 44
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_CHM_01": {
+  "left_as_gaps": {},
+  "frames": 1171,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 252,
+   "matched": 35,
+   "mean_mm": 22.1
+  },
+  "own_calibration": {
+   "frame": 236,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 350,
+  "pruned_samples": 874,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 1,
+   "RASI": 1,
+   "RHEE": 1,
+   "LTHI": 19,
+   "LTIB": 4,
+   "LANK": 3
+  },
+  "labelled_coverage": 0.8823,
+  "unused_fragment_frames": 18376,
+  "unused_fragments_over_60_frames": 41,
+  "filled": {
+   "CLAV": 11,
+   "STRN": 961,
+   "LUPA": 15,
+   "LELB": 111,
+   "LFRM": 185,
+   "LWRA": 44,
+   "LWRB": 280,
+   "RSHO": 1,
+   "RWRA": 1,
+   "RWRB": 827,
+   "RASI": 544,
+   "LASI": 315,
+   "RKNE": 111,
+   "RTIB": 763,
+   "RHEE": 248,
+   "RMT5": 3,
+   "RTOE": 1,
+   "LHIP": 1,
+   "LTHI": 519,
+   "LKNE": 55,
+   "LTIB": 425,
+   "LANK": 261,
+   "LMT5": 78
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_05": {
+  "left_as_gaps": {},
+  "frames": 854,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 186,
+   "matched": 31,
+   "mean_mm": 27.8
+  },
+  "own_calibration": {
+   "frame": 101,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 66.0,
+     "frames": 854
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 287,
+  "pruned_samples": 0,
+  "own_bone_lengths": 68,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 1,
+   "RASI": 22,
+   "LTHI": 10,
+   "LTIB": 10,
+   "LANK": 8
+  },
+  "labelled_coverage": 0.913,
+  "unused_fragment_frames": 13456,
+  "unused_fragments_over_60_frames": 47,
+  "filled": {
+   "RFHD": 4,
+   "LFHD": 10,
+   "LBHD": 24,
+   "CLAV": 42,
+   "STRN": 628,
+   "LUPA": 38,
+   "LELB": 4,
+   "LFRM": 3,
+   "LWRA": 18,
+   "LWRB": 277,
+   "RSHO": 1,
+   "RWRA": 1,
+   "RWRB": 476,
+   "RASI": 377,
+   "LASI": 184,
+   "RHEE": 5,
+   "LHIP": 85,
+   "LTHI": 274,
+   "LKNE": 31,
+   "LTIB": 271,
+   "LANK": 251,
+   "LMT5": 65
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_12": {
+  "left_as_gaps": {},
+  "frames": 948,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 126,
+   "matched": 33,
+   "mean_mm": 30.9
+  },
+  "own_calibration": {
+   "frame": 117,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 69.6,
+     "frames": 948
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 179,
+  "pruned_samples": 0,
+  "own_bone_lengths": 69,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 22,
+   "LTHI": 10,
+   "LTIB": 10,
+   "LANK": 10,
+   "LMT5": 10
+  },
+  "labelled_coverage": 0.9225,
+  "unused_fragment_frames": 14772,
+  "unused_fragments_over_60_frames": 36,
+  "filled": {
+   "CLAV": 15,
+   "STRN": 720,
+   "LFRM": 29,
+   "LWRA": 40,
+   "LWRB": 214,
+   "LFIN": 11,
+   "RWRB": 602,
+   "RASI": 278,
+   "LASI": 36,
+   "RTHI": 2,
+   "RHEE": 11,
+   "RMT5": 3,
+   "LHIP": 35,
+   "LTHI": 253,
+   "LKNE": 23,
+   "LTIB": 281,
+   "LANK": 239,
+   "LMT5": 231
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_FTW_31": {
+  "left_as_gaps": {},
+  "frames": 1280,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 48,
+   "matched": 36,
+   "mean_mm": 14.5
+  },
+  "own_calibration": {
+   "frame": 132,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 261,
+  "pruned_samples": 1234,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "LELB": 35,
+   "RASI": 17,
+   "RTIB": 66
+  },
+  "labelled_coverage": 0.9,
+  "unused_fragment_frames": 20136,
+  "unused_fragments_over_60_frames": 50,
+  "filled": {
+   "CLAV": 6,
+   "STRN": 1207,
+   "LUPA": 2,
+   "LELB": 483,
+   "LFRM": 64,
+   "LWRA": 287,
+   "LWRB": 109,
+   "LFIN": 1,
+   "RWRB": 19,
+   "RASI": 435,
+   "LASI": 817,
+   "RHIP": 26,
+   "RTIB": 1168,
+   "RHEE": 66,
+   "RTOE": 2,
+   "LHIP": 28,
+   "LTHI": 34,
+   "LKNE": 3,
+   "LTIB": 39,
+   "LANK": 41,
+   "LMT5": 421
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_HIT_06": {
+  "left_as_gaps": {},
+  "frames": 822,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 180,
+   "matched": 33,
+   "mean_mm": 30.0
+  },
+  "own_calibration": {
+   "frame": 103,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 67.3,
+     "frames": 525
+    }
+   }
+  },
+  "rematched": {
+   "RTOE": 297,
+   "RANK": 245,
+   "RHEE": 169
+  },
+  "dropped_given": 1,
+  "grown_fragments": 522,
+  "pruned_samples": 42,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 6,
+  "cubic_closed": {
+   "RFHD": 7,
+   "STRN": 5,
+   "RASI": 18,
+   "RTIB": 1
+  },
+  "labelled_coverage": 0.9077,
+  "unused_fragment_frames": 12908,
+  "unused_fragments_over_60_frames": 47,
+  "filled": {
+   "RFHD": 114,
+   "LFHD": 9,
+   "CLAV": 117,
+   "STRN": 471,
+   "T10": 4,
+   "LSHO": 30,
+   "LUPA": 8,
+   "LELB": 9,
+   "LFRM": 74,
+   "LWRA": 19,
+   "LWRB": 270,
+   "LFIN": 11,
+   "RUPA": 16,
+   "RSHO": 4,
+   "RFRM": 25,
+   "RWRA": 18,
+   "RWRB": 390,
+   "RASI": 302,
+   "LASI": 61,
+   "LPSI": 64,
+   "RHIP": 111,
+   "RTHI": 164,
+   "RKNE": 86,
+   "RTIB": 146,
+   "RANK": 5,
+   "RHEE": 66,
+   "RMT5": 50,
+   "RTOE": 1,
+   "LHIP": 104,
+   "LTHI": 73,
+   "LKNE": 98,
+   "LTIB": 198,
+   "LHEE": 3,
+   "LMT5": 29,
+   "LTOE": 5
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_01_1": {
+  "left_as_gaps": {},
+  "frames": 1008,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 216,
+   "matched": 33,
+   "mean_mm": 24.2
+  },
+  "own_calibration": {
+   "frame": 115,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 229,
+  "pruned_samples": 1009,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 6,
+  "cubic_closed": {
+   "RASI": 29,
+   "LTHI": 19,
+   "LTIB": 18,
+   "LMT5": 16
+  },
+  "labelled_coverage": 0.8787,
+  "unused_fragment_frames": 15554,
+  "unused_fragments_over_60_frames": 39,
+  "filled": {
+   "CLAV": 9,
+   "STRN": 1008,
+   "LUPA": 31,
+   "LELB": 225,
+   "LFRM": 19,
+   "LWRA": 8,
+   "LWRB": 83,
+   "LFIN": 20,
+   "RWRB": 691,
+   "RASI": 635,
+   "LASI": 172,
+   "RHIP": 9,
+   "RTHI": 31,
+   "RKNE": 688,
+   "RTIB": 320,
+   "RHEE": 25,
+   "LHIP": 30,
+   "LTHI": 484,
+   "LKNE": 29,
+   "LTIB": 303,
+   "LANK": 26,
+   "LMT5": 206
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_09_01": {
+  "left_as_gaps": {},
+  "frames": 986,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 198,
+   "matched": 32,
+   "mean_mm": 26.9
+  },
+  "own_calibration": {
+   "frame": 97,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 60.2,
+     "frames": 872
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 224,
+  "pruned_samples": 0,
+  "own_bone_lengths": 64,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 1,
+   "RASI": 3,
+   "LTHI": 15,
+   "LTIB": 15
+  },
+  "labelled_coverage": 0.8923,
+  "unused_fragment_frames": 15617,
+  "unused_fragments_over_60_frames": 45,
+  "filled": {
+   "CLAV": 8,
+   "STRN": 985,
+   "LSHO": 1,
+   "LUPA": 11,
+   "LELB": 152,
+   "LFRM": 85,
+   "LWRA": 42,
+   "LWRB": 61,
+   "RSHO": 1,
+   "RWRB": 716,
+   "RASI": 438,
+   "LASI": 116,
+   "RHIP": 1,
+   "RTIB": 1,
+   "RHEE": 13,
+   "RMT5": 5,
+   "RTOE": 22,
+   "LTHI": 527,
+   "LKNE": 37,
+   "LTIB": 964,
+   "LANK": 199,
+   "LMT5": 41
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_12_03": {
+  "left_as_gaps": {},
+  "frames": 836,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 192,
+   "matched": 31,
+   "mean_mm": 25.6
+  },
+  "own_calibration": {
+   "frame": 105,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 61.1,
+     "frames": 836
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 178,
+  "pruned_samples": 0,
+  "own_bone_lengths": 65,
+  "unswapped": [],
+  "despiked_samples": 8,
+  "cubic_closed": {
+   "RWRB": 1,
+   "RASI": 12,
+   "LASI": 4,
+   "LTHI": 54,
+   "LTIB": 14,
+   "LANK": 14
+  },
+  "labelled_coverage": 0.9095,
+  "unused_fragment_frames": 14380,
+  "unused_fragments_over_60_frames": 41,
+  "filled": {
+   "CLAV": 9,
+   "STRN": 797,
+   "T10": 1,
+   "LUPA": 6,
+   "LELB": 8,
+   "LFRM": 11,
+   "LWRA": 22,
+   "LWRB": 259,
+   "RWRB": 158,
+   "RFIN": 2,
+   "RASI": 180,
+   "LASI": 91,
+   "RHIP": 10,
+   "RTHI": 3,
+   "RHEE": 38,
+   "LHIP": 344,
+   "LTHI": 602,
+   "LKNE": 55,
+   "LTIB": 240,
+   "LANK": 196,
+   "LHEE": 14,
+   "LMT5": 20,
+   "LTOE": 11
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_14": {
+  "left_as_gaps": {},
+  "frames": 834,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 204,
+   "matched": 32,
+   "mean_mm": 29.5
+  },
+  "own_calibration": {
+   "frame": 108,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 214,
+  "pruned_samples": 828,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 5,
+   "RASI": 16,
+   "LASI": 3,
+   "LTHI": 27,
+   "LTIB": 1
+  },
+  "labelled_coverage": 0.8705,
+  "unused_fragment_frames": 14081,
+  "unused_fragments_over_60_frames": 51,
+  "filled": {
+   "LFHD": 1,
+   "CLAV": 1,
+   "STRN": 766,
+   "T10": 5,
+   "LSHO": 6,
+   "LUPA": 3,
+   "LELB": 42,
+   "LFRM": 20,
+   "LWRA": 2,
+   "LWRB": 386,
+   "RSHO": 1,
+   "RELB": 1,
+   "RFRM": 2,
+   "RWRA": 3,
+   "RWRB": 468,
+   "RFIN": 1,
+   "RASI": 172,
+   "LASI": 108,
+   "RHIP": 3,
+   "RTHI": 51,
+   "RKNE": 500,
+   "RTIB": 328,
+   "LHIP": 339,
+   "LTHI": 740,
+   "LKNE": 24,
+   "LTIB": 266,
+   "LANK": 219,
+   "LHEE": 3,
+   "LMT5": 11,
+   "LTOE": 12
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_23_02": {
+  "left_as_gaps": {},
+  "frames": 888,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 54,
+   "matched": 34,
+   "mean_mm": 24.5
+  },
+  "own_calibration": {
+   "frame": 106,
+   "labelled": {}
+  },
+  "rematched": {
+   "LMT5": 415
+  },
+  "dropped_given": 2,
+  "grown_fragments": 167,
+  "pruned_samples": 492,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 14,
+  "cubic_closed": {},
+  "labelled_coverage": 0.9249,
+  "unused_fragment_frames": 15087,
+  "unused_fragments_over_60_frames": 47,
+  "filled": {
+   "LFHD": 1,
+   "CLAV": 16,
+   "STRN": 788,
+   "T10": 429,
+   "LSHO": 1,
+   "LUPA": 11,
+   "LELB": 9,
+   "LFRM": 63,
+   "LWRA": 23,
+   "LWRB": 108,
+   "LFIN": 12,
+   "RELB": 2,
+   "RFRM": 1,
+   "RWRA": 1,
+   "RWRB": 368,
+   "RASI": 176,
+   "LASI": 86,
+   "RHIP": 24,
+   "RTHI": 29,
+   "RKNE": 289,
+   "RTIB": 196,
+   "RHEE": 32,
+   "RMT5": 14,
+   "RTOE": 12,
+   "LHIP": 38,
+   "LTHI": 4,
+   "LKNE": 8,
+   "LTIB": 17,
+   "LANK": 7,
+   "LHEE": 27,
+   "LMT5": 9
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_26_04": {
+  "left_as_gaps": {},
+  "frames": 892,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 192,
+   "matched": 31,
+   "mean_mm": 29.0
+  },
+  "own_calibration": {
+   "frame": 113,
+   "labelled": {
+    "RKNE": {
+     "mm_from_session_calibration": 37.4,
+     "frames": 533
+    }
+   }
+  },
+  "rematched": {
+   "RHEE": 10,
+   "RTOE": 354,
+   "RMT5": 67
+  },
+  "dropped_given": 2,
+  "grown_fragments": 349,
+  "pruned_samples": 114,
+  "own_bone_lengths": 68,
+  "unswapped": [],
+  "despiked_samples": 30,
+  "cubic_closed": {
+   "STRN": 15,
+   "RASI": 15,
+   "RTIB": 7,
+   "RANK": 1,
+   "LTHI": 43
+  },
+  "labelled_coverage": 0.869,
+  "unused_fragment_frames": 15126,
+  "unused_fragments_over_60_frames": 50,
+  "filled": {
+   "CLAV": 77,
+   "STRN": 615,
+   "T10": 15,
+   "C7": 5,
+   "LSHO": 1,
+   "LUPA": 99,
+   "LELB": 113,
+   "LFRM": 177,
+   "LWRA": 90,
+   "LWRB": 434,
+   "LFIN": 35,
+   "RSHO": 3,
+   "RWRB": 353,
+   "RFIN": 3,
+   "RASI": 300,
+   "RPSI": 18,
+   "LASI": 168,
+   "LPSI": 75,
+   "RHIP": 11,
+   "RKNE": 4,
+   "RTIB": 341,
+   "RANK": 370,
+   "RHEE": 20,
+   "RMT5": 8,
+   "RTOE": 17,
+   "LHIP": 164,
+   "LTHI": 610,
+   "LKNE": 185,
+   "LTIB": 279,
+   "LANK": 207,
+   "LHEE": 5,
+   "LMT5": 24
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_33_02": {
+  "left_as_gaps": {},
+  "frames": 873,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 102,
+   "matched": 30,
+   "mean_mm": 31.6
+  },
+  "own_calibration": {
+   "frame": 107,
+   "labelled": {}
+  },
+  "rematched": {
+   "RTOE": 26,
+   "RFIN": 340
+  },
+  "dropped_given": 0,
+  "grown_fragments": 256,
+  "pruned_samples": 1127,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 18,
+  "cubic_closed": {
+   "STRN": 8,
+   "RASI": 3,
+   "LASI": 3,
+   "RTIB": 3,
+   "RHEE": 53,
+   "LTHI": 3,
+   "LTIB": 2
+  },
+  "labelled_coverage": 0.8607,
+  "unused_fragment_frames": 15312,
+  "unused_fragments_over_60_frames": 61,
+  "filled": {
+   "CLAV": 31,
+   "STRN": 865,
+   "T10": 8,
+   "LUPA": 98,
+   "LFRM": 99,
+   "LWRA": 84,
+   "LWRB": 190,
+   "LFIN": 1,
+   "RFRM": 4,
+   "RWRB": 304,
+   "RFIN": 3,
+   "RASI": 185,
+   "LASI": 281,
+   "LPSI": 13,
+   "RHIP": 12,
+   "RTHI": 1,
+   "RKNE": 570,
+   "RTIB": 225,
+   "RANK": 329,
+   "RHEE": 298,
+   "RMT5": 43,
+   "RTOE": 67,
+   "LHIP": 406,
+   "LTHI": 598,
+   "LKNE": 40,
+   "LTIB": 248,
+   "LANK": 6,
+   "LHEE": 11,
+   "LMT5": 14
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_PNF_02_02": {
+  "left_as_gaps": {},
+  "frames": 876,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 180,
+   "matched": 29,
+   "mean_mm": 32.4
+  },
+  "own_calibration": {
+   "frame": 118,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 63.3,
+     "frames": 876
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 138,
+  "pruned_samples": 0,
+  "own_bone_lengths": 61,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "CLAV": 5,
+   "STRN": 6,
+   "LTHI": 2,
+   "LTIB": 1,
+   "LANK": 16
+  },
+  "labelled_coverage": 0.8866,
+  "unused_fragment_frames": 14727,
+  "unused_fragments_over_60_frames": 35,
+  "filled": {
+   "CLAV": 423,
+   "STRN": 870,
+   "T10": 5,
+   "LUPA": 1,
+   "LELB": 2,
+   "LWRB": 565,
+   "LFIN": 379,
+   "RSHO": 1,
+   "RWRB": 80,
+   "RFIN": 1,
+   "RASI": 3,
+   "LASI": 71,
+   "RHEE": 268,
+   "LHIP": 41,
+   "LTHI": 310,
+   "LKNE": 2,
+   "LTIB": 244,
+   "LANK": 860,
+   "LMT5": 15
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_CHM_04": {
+  "left_as_gaps": {},
+  "frames": 1084,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 66,
+   "matched": 32,
+   "mean_mm": 30.5
+  },
+  "own_calibration": {
+   "frame": 102,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 246,
+  "pruned_samples": 1452,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 16,
+   "LASI": 13,
+   "LPSI": 4,
+   "LHIP": 6,
+   "LTHI": 16,
+   "LKNE": 6,
+   "LTIB": 16
+  },
+  "labelled_coverage": 0.8717,
+  "unused_fragment_frames": 18000,
+  "unused_fragments_over_60_frames": 40,
+  "filled": {
+   "CLAV": 2,
+   "STRN": 1073,
+   "T10": 176,
+   "LELB": 17,
+   "LFRM": 2,
+   "LWRA": 16,
+   "LWRB": 320,
+   "RWRB": 418,
+   "RASI": 174,
+   "RPSI": 1,
+   "LASI": 421,
+   "LPSI": 420,
+   "RHIP": 9,
+   "RTHI": 2,
+   "RKNE": 418,
+   "RTIB": 654,
+   "RHEE": 29,
+   "LHIP": 165,
+   "LTHI": 586,
+   "LKNE": 202,
+   "LTIB": 483,
+   "LANK": 139,
+   "LHEE": 20,
+   "LMT5": 6,
+   "LTOE": 11
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_CHM_14": {
+  "left_as_gaps": {},
+  "frames": 1260,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 96,
+   "matched": 33,
+   "mean_mm": 24.2
+  },
+  "own_calibration": {
+   "frame": 122,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 68.0,
+     "frames": 1260
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 440,
+  "pruned_samples": 179,
+  "own_bone_lengths": 65,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 29,
+   "LASI": 2,
+   "RHEE": 1,
+   "LHIP": 2,
+   "LANK": 2
+  },
+  "labelled_coverage": 0.8965,
+  "unused_fragment_frames": 20781,
+  "unused_fragments_over_60_frames": 56,
+  "filled": {
+   "LFHD": 1,
+   "CLAV": 56,
+   "STRN": 1196,
+   "T10": 624,
+   "C7": 4,
+   "LSHO": 1,
+   "LUPA": 49,
+   "LELB": 45,
+   "LFRM": 148,
+   "LWRA": 25,
+   "LWRB": 315,
+   "RUPA": 1,
+   "RSHO": 2,
+   "RFRM": 3,
+   "RWRB": 558,
+   "RASI": 491,
+   "RPSI": 6,
+   "LASI": 244,
+   "LPSI": 12,
+   "RHIP": 69,
+   "RTHI": 4,
+   "RKNE": 1,
+   "RANK": 48,
+   "RHEE": 154,
+   "RMT5": 7,
+   "LHIP": 302,
+   "LTHI": 301,
+   "LKNE": 61,
+   "LTIB": 314,
+   "LANK": 260,
+   "LHEE": 101,
+   "LMT5": 39
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_06": {
+  "left_as_gaps": {},
+  "frames": 734,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 186,
+   "matched": 30,
+   "mean_mm": 30.4
+  },
+  "own_calibration": {
+   "frame": 99,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 65.5,
+     "frames": 734
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 256,
+  "pruned_samples": 0,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "CLAV": 7,
+   "STRN": 7
+  },
+  "labelled_coverage": 0.9137,
+  "unused_fragment_frames": 11570,
+  "unused_fragments_over_60_frames": 35,
+  "filled": {
+   "CLAV": 61,
+   "STRN": 727,
+   "LWRB": 485,
+   "RSHO": 7,
+   "RWRB": 159,
+   "RFIN": 354,
+   "RASI": 50,
+   "LASI": 63,
+   "LHIP": 51,
+   "LTHI": 290,
+   "LKNE": 82,
+   "LTIB": 265,
+   "LANK": 8,
+   "LMT5": 44
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_16": {
+  "left_as_gaps": {},
+  "frames": 892,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 96,
+   "matched": 30,
+   "mean_mm": 30.1
+  },
+  "own_calibration": {
+   "frame": 100,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 69.6,
+     "frames": 892
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 353,
+  "pruned_samples": 1,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 4,
+  "cubic_closed": {
+   "LWRB": 9,
+   "RASI": 33
+  },
+  "labelled_coverage": 0.9115,
+  "unused_fragment_frames": 14238,
+  "unused_fragments_over_60_frames": 44,
+  "filled": {
+   "RFHD": 12,
+   "LFHD": 1,
+   "CLAV": 2,
+   "STRN": 616,
+   "T10": 45,
+   "LELB": 19,
+   "LFRM": 16,
+   "LWRA": 26,
+   "LWRB": 296,
+   "LFIN": 9,
+   "RUPA": 4,
+   "RSHO": 18,
+   "RWRB": 374,
+   "RASI": 347,
+   "LASI": 89,
+   "RHEE": 20,
+   "RMT5": 1,
+   "LHIP": 33,
+   "LTHI": 433,
+   "LKNE": 90,
+   "LTIB": 479,
+   "LANK": 246,
+   "LMT5": 96
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_HIT_01": {
+  "left_as_gaps": {},
+  "frames": 767,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 60,
+   "matched": 32,
+   "mean_mm": 30.7
+  },
+  "own_calibration": {
+   "frame": 102,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 68.9,
+     "frames": 767
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 229,
+  "pruned_samples": 0,
+  "own_bone_lengths": 69,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 3,
+   "RASI": 9
+  },
+  "labelled_coverage": 0.8914,
+  "unused_fragment_frames": 12569,
+  "unused_fragments_over_60_frames": 31,
+  "filled": {
+   "CLAV": 16,
+   "STRN": 534,
+   "LELB": 43,
+   "LWRA": 41,
+   "LWRB": 25,
+   "RSHO": 3,
+   "RWRB": 502,
+   "RASI": 216,
+   "LASI": 384,
+   "LHIP": 331,
+   "LTHI": 344,
+   "LKNE": 236,
+   "LTIB": 268,
+   "LANK": 265,
+   "LMT5": 277
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_HIT_08_01": {
+  "left_as_gaps": {},
+  "frames": 766,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 192,
+   "matched": 36,
+   "mean_mm": 26.4
+  },
+  "own_calibration": {
+   "frame": 101,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 69.4,
+     "frames": 766
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 174,
+  "pruned_samples": 0,
+  "own_bone_lengths": 69,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 3,
+   "LASI": 33
+  },
+  "labelled_coverage": 0.9429,
+  "unused_fragment_frames": 11617,
+  "unused_fragments_over_60_frames": 41,
+  "filled": {
+   "CLAV": 24,
+   "STRN": 406,
+   "LUPA": 5,
+   "LELB": 11,
+   "LFRM": 11,
+   "LWRB": 13,
+   "RSHO": 5,
+   "RFRM": 2,
+   "RWRB": 296,
+   "RASI": 187,
+   "LASI": 278,
+   "RHIP": 5,
+   "RTHI": 1,
+   "RKNE": 1,
+   "RHEE": 68,
+   "LHIP": 172,
+   "LTHI": 31,
+   "LTIB": 30,
+   "LANK": 4,
+   "LHEE": 4,
+   "LMT5": 247
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_01_2": {
+  "left_as_gaps": {},
+  "frames": 874,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 210,
+   "matched": 34,
+   "mean_mm": 24.8
+  },
+  "own_calibration": {
+   "frame": 111,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 146,
+  "pruned_samples": 874,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 1,
+   "RASI": 2,
+   "RTIB": 1,
+   "LTHI": 57
+  },
+  "labelled_coverage": 0.8511,
+  "unused_fragment_frames": 16251,
+  "unused_fragments_over_60_frames": 49,
+  "filled": {
+   "STRN": 873,
+   "T10": 1,
+   "LELB": 69,
+   "LFRM": 1,
+   "LWRA": 6,
+   "LWRB": 409,
+   "RWRB": 190,
+   "RASI": 183,
+   "RPSI": 423,
+   "LASI": 128,
+   "LPSI": 435,
+   "RHIP": 410,
+   "RKNE": 483,
+   "RTIB": 390,
+   "RHEE": 1,
+   "LHIP": 393,
+   "LTHI": 384,
+   "LKNE": 57,
+   "LTIB": 277,
+   "LANK": 202,
+   "LHEE": 19,
+   "LMT5": 44,
+   "LTOE": 27
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_09_02": {
+  "left_as_gaps": {},
+  "frames": 968,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 198,
+   "matched": 28,
+   "mean_mm": 28.0
+  },
+  "own_calibration": {
+   "frame": 103,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 65.3,
+     "frames": 968
+    }
+   }
+  },
+  "rematched": {
+   "RHEE": 510,
+   "RTOE": 495,
+   "RMT5": 529
+  },
+  "dropped_given": 0,
+  "grown_fragments": 353,
+  "pruned_samples": 63,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "CLAV": 6,
+   "STRN": 17,
+   "RASI": 21,
+   "LASI": 13,
+   "LTHI": 22,
+   "LTIB": 15
+  },
+  "labelled_coverage": 0.893,
+  "unused_fragment_frames": 15858,
+  "unused_fragments_over_60_frames": 42,
+  "filled": {
+   "LBHD": 3,
+   "CLAV": 44,
+   "STRN": 941,
+   "C7": 10,
+   "LSHO": 2,
+   "LUPA": 17,
+   "LELB": 179,
+   "LFRM": 86,
+   "LWRA": 72,
+   "LWRB": 64,
+   "LFIN": 40,
+   "RSHO": 6,
+   "RWRA": 1,
+   "RWRB": 689,
+   "RFIN": 9,
+   "RASI": 498,
+   "LASI": 111,
+   "RHIP": 8,
+   "RTHI": 4,
+   "RKNE": 5,
+   "RANK": 4,
+   "RHEE": 15,
+   "RMT5": 11,
+   "RTOE": 41,
+   "LHIP": 8,
+   "LTHI": 477,
+   "LKNE": 77,
+   "LTIB": 536,
+   "LANK": 183,
+   "LHEE": 3,
+   "LMT5": 112
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_12_04": {
+  "left_as_gaps": {},
+  "frames": 840,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 48,
+   "matched": 29,
+   "mean_mm": 31.7
+  },
+  "own_calibration": {
+   "frame": 119,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 62.8,
+     "frames": 705
+    }
+   }
+  },
+  "rematched": {
+   "RWRB": 155,
+   "RFIN": 4
+  },
+  "dropped_given": 0,
+  "grown_fragments": 141,
+  "pruned_samples": 0,
+  "own_bone_lengths": 67,
+  "unswapped": [],
+  "despiked_samples": 10,
+  "cubic_closed": {
+   "STRN": 2,
+   "RWRB": 1,
+   "LTHI": 3,
+   "LTIB": 3,
+   "LANK": 24
+  },
+  "labelled_coverage": 0.9057,
+  "unused_fragment_frames": 13609,
+  "unused_fragments_over_60_frames": 40,
+  "filled": {
+   "CLAV": 12,
+   "STRN": 671,
+   "T10": 1,
+   "C7": 2,
+   "LUPA": 3,
+   "LELB": 2,
+   "LFRM": 11,
+   "LWRA": 11,
+   "LWRB": 89,
+   "LFIN": 1,
+   "RSHO": 1,
+   "RWRA": 6,
+   "RWRB": 155,
+   "RFIN": 3,
+   "RASI": 184,
+   "LASI": 104,
+   "RHIP": 1,
+   "RTIB": 1,
+   "RHEE": 2,
+   "LHIP": 584,
+   "LTHI": 584,
+   "LKNE": 24,
+   "LTIB": 304,
+   "LANK": 486,
+   "LHEE": 22,
+   "LTOE": 31
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_15": {
+  "left_as_gaps": {},
+  "frames": 912,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 126,
+   "matched": 34,
+   "mean_mm": 26.1
+  },
+  "own_calibration": {
+   "frame": 94,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 62.4,
+     "frames": 468
+    }
+   }
+  },
+  "rematched": {
+   "LWRB": 52,
+   "LFIN": 58
+  },
+  "dropped_given": 0,
+  "grown_fragments": 366,
+  "pruned_samples": 25,
+  "own_bone_lengths": 65,
+  "unswapped": [],
+  "despiked_samples": 4,
+  "cubic_closed": {
+   "CLAV": 4,
+   "STRN": 34,
+   "RASI": 1,
+   "LTHI": 1,
+   "LTIB": 1
+  },
+  "labelled_coverage": 0.914,
+  "unused_fragment_frames": 15899,
+  "unused_fragments_over_60_frames": 54,
+  "filled": {
+   "LFHD": 2,
+   "CLAV": 88,
+   "STRN": 855,
+   "T10": 32,
+   "C7": 2,
+   "LSHO": 4,
+   "LUPA": 79,
+   "LELB": 1,
+   "LFRM": 68,
+   "LWRA": 23,
+   "LWRB": 276,
+   "LFIN": 71,
+   "RUPA": 2,
+   "RFRM": 9,
+   "RWRB": 170,
+   "RFIN": 25,
+   "RASI": 361,
+   "RPSI": 10,
+   "LASI": 177,
+   "LPSI": 10,
+   "RHIP": 168,
+   "RTHI": 16,
+   "RKNE": 2,
+   "RTIB": 5,
+   "RANK": 35,
+   "RHEE": 38,
+   "RMT5": 4,
+   "RTOE": 4,
+   "LHIP": 180,
+   "LTHI": 278,
+   "LKNE": 3,
+   "LTIB": 236,
+   "LANK": 2,
+   "LHEE": 4,
+   "LMT5": 14
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_24": {
+  "left_as_gaps": {},
+  "frames": 1082,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 138,
+   "matched": 31,
+   "mean_mm": 26.5
+  },
+  "own_calibration": {
+   "frame": 108,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 64.7,
+     "frames": 373
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 369,
+  "pruned_samples": 503,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 3,
+  "cubic_closed": {
+   "STRN": 5,
+   "RASI": 17,
+   "LASI": 2,
+   "RHEE": 20,
+   "LTHI": 3,
+   "LTIB": 4
+  },
+  "labelled_coverage": 0.8898,
+  "unused_fragment_frames": 18391,
+  "unused_fragments_over_60_frames": 50,
+  "filled": {
+   "CLAV": 18,
+   "STRN": 904,
+   "T10": 73,
+   "C7": 10,
+   "LSHO": 1,
+   "LUPA": 92,
+   "LELB": 13,
+   "LFRM": 38,
+   "LWRA": 50,
+   "LWRB": 538,
+   "RSHO": 1,
+   "RFRM": 7,
+   "RWRA": 1,
+   "RWRB": 494,
+   "RASI": 398,
+   "RPSI": 45,
+   "LASI": 359,
+   "RHIP": 19,
+   "RTHI": 21,
+   "RKNE": 38,
+   "RTIB": 24,
+   "RANK": 455,
+   "RHEE": 472,
+   "RMT5": 22,
+   "RTOE": 30,
+   "LHIP": 257,
+   "LTHI": 283,
+   "LKNE": 5,
+   "LTIB": 275,
+   "LANK": 4,
+   "LHEE": 2,
+   "LMT5": 10
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_30": {
+  "left_as_gaps": {},
+  "frames": 902,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 228,
+   "matched": 31,
+   "mean_mm": 26.0
+  },
+  "own_calibration": {
+   "frame": 120,
+   "labelled": {}
+  },
+  "rematched": {
+   "RMT5": 452,
+   "RWRB": 20,
+   "RFIN": 370
+  },
+  "dropped_given": 2,
+  "grown_fragments": 163,
+  "pruned_samples": 1072,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 7,
+   "RTIB": 12,
+   "LTHI": 3
+  },
+  "labelled_coverage": 0.8761,
+  "unused_fragment_frames": 14987,
+  "unused_fragments_over_60_frames": 37,
+  "filled": {
+   "CLAV": 9,
+   "STRN": 902,
+   "LUPA": 10,
+   "LELB": 22,
+   "LFRM": 4,
+   "LWRA": 3,
+   "LWRB": 35,
+   "RWRB": 491,
+   "RFIN": 4,
+   "RASI": 281,
+   "LASI": 102,
+   "LPSI": 11,
+   "RHIP": 12,
+   "RTHI": 9,
+   "RKNE": 367,
+   "RTIB": 266,
+   "RANK": 400,
+   "RHEE": 28,
+   "RMT5": 1,
+   "RTOE": 409,
+   "LHIP": 36,
+   "LTHI": 719,
+   "LKNE": 5,
+   "LTIB": 305,
+   "LANK": 239,
+   "LMT5": 3
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_34_01": {
+  "left_as_gaps": {},
+  "frames": 844,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 180,
+   "matched": 32,
+   "mean_mm": 28.6
+  },
+  "own_calibration": {
+   "frame": 115,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 65.1,
+     "frames": 320
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 305,
+  "pruned_samples": 201,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "LASI": 6,
+   "LHIP": 3
+  },
+  "labelled_coverage": 0.9017,
+  "unused_fragment_frames": 14557,
+  "unused_fragments_over_60_frames": 38,
+  "filled": {
+   "CLAV": 14,
+   "STRN": 844,
+   "LSHO": 1,
+   "LUPA": 101,
+   "LFRM": 115,
+   "LWRA": 293,
+   "LWRB": 319,
+   "RWRB": 73,
+   "RFIN": 5,
+   "RPSI": 37,
+   "LASI": 348,
+   "RHIP": 23,
+   "RTHI": 27,
+   "RKNE": 8,
+   "RTIB": 38,
+   "RHEE": 6,
+   "LHIP": 358,
+   "LTHI": 262,
+   "LTIB": 317,
+   "LANK": 259,
+   "LHEE": 3,
+   "LMT5": 18,
+   "LTOE": 6
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_PNF_05": {
+  "left_as_gaps": {},
+  "frames": 850,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 216,
+   "matched": 30,
+   "mean_mm": 29.8
+  },
+  "own_calibration": {
+   "frame": 120,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 62.1,
+     "frames": 850
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 232,
+  "pruned_samples": 0,
+  "own_bone_lengths": 69,
+  "unswapped": [],
+  "despiked_samples": 14,
+  "cubic_closed": {
+   "LASI": 2,
+   "LTHI": 3,
+   "LTIB": 3,
+   "LANK": 3
+  },
+  "labelled_coverage": 0.9201,
+  "unused_fragment_frames": 12829,
+  "unused_fragments_over_60_frames": 42,
+  "filled": {
+   "CLAV": 182,
+   "STRN": 551,
+   "LSHO": 3,
+   "LUPA": 19,
+   "LELB": 4,
+   "LFRM": 53,
+   "LWRA": 165,
+   "LWRB": 415,
+   "LFIN": 20,
+   "RSHO": 1,
+   "RFRM": 1,
+   "RWRB": 313,
+   "RFIN": 7,
+   "RASI": 122,
+   "LASI": 106,
+   "RTHI": 16,
+   "RKNE": 1,
+   "RHEE": 1,
+   "RMT5": 39,
+   "LHIP": 12,
+   "LTHI": 287,
+   "LKNE": 10,
+   "LTIB": 258,
+   "LANK": 250,
+   "LTOE": 5
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_CHM_07_01": {
+  "left_as_gaps": {},
+  "frames": 1824,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 228,
+   "matched": 35,
+   "mean_mm": 23.1
+  },
+  "own_calibration": {
+   "frame": 100,
+   "labelled": {}
+  },
+  "rematched": {
+   "RMT5": 1065
+  },
+  "dropped_given": 1,
+  "grown_fragments": 561,
+  "pruned_samples": 1600,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 18,
+  "cubic_closed": {
+   "STRN": 47,
+   "LELB": 1,
+   "LWRA": 1,
+   "LWRB": 1,
+   "RASI": 72,
+   "LASI": 36,
+   "LANK": 61
+  },
+  "labelled_coverage": 0.8383,
+  "unused_fragment_frames": 28778,
+  "unused_fragments_over_60_frames": 55,
+  "filled": {
+   "CLAV": 14,
+   "STRN": 1218,
+   "T10": 52,
+   "LSHO": 1,
+   "LUPA": 68,
+   "LELB": 945,
+   "LFRM": 279,
+   "LWRA": 665,
+   "LWRB": 856,
+   "LFIN": 197,
+   "RSHO": 97,
+   "RWRB": 824,
+   "RASI": 1389,
+   "LASI": 471,
+   "RKNE": 90,
+   "RTIB": 1435,
+   "RHEE": 258,
+   "RMT5": 1,
+   "LHIP": 641,
+   "LTHI": 1023,
+   "LKNE": 124,
+   "LTIB": 421,
+   "LANK": 793,
+   "LHEE": 2,
+   "LMT5": 303
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_01": {
+  "left_as_gaps": {},
+  "frames": 806,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 0,
+   "matched": 30,
+   "mean_mm": 31.2
+  },
+  "own_calibration": {
+   "frame": 101,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 65.8,
+     "frames": 806
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 194,
+  "pruned_samples": 44,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 1,
+   "RASI": 23,
+   "LTHI": 11,
+   "LTIB": 11,
+   "LANK": 10
+  },
+  "labelled_coverage": 0.9257,
+  "unused_fragment_frames": 13032,
+  "unused_fragments_over_60_frames": 45,
+  "filled": {
+   "CLAV": 5,
+   "STRN": 673,
+   "LELB": 5,
+   "LFRM": 10,
+   "LWRA": 7,
+   "LWRB": 256,
+   "RSHO": 1,
+   "RWRB": 496,
+   "RASI": 176,
+   "LASI": 25,
+   "LHIP": 41,
+   "LTHI": 258,
+   "LKNE": 29,
+   "LTIB": 230,
+   "LANK": 208,
+   "LMT5": 38
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_07": {
+  "left_as_gaps": {},
+  "frames": 958,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 96,
+   "matched": 30,
+   "mean_mm": 35.0
+  },
+  "own_calibration": {
+   "frame": 103,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 66.2,
+     "frames": 958
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 244,
+  "pruned_samples": 19,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 2,
+   "RASI": 19,
+   "LASI": 10,
+   "LTHI": 4,
+   "LTIB": 2
+  },
+  "labelled_coverage": 0.9158,
+  "unused_fragment_frames": 14882,
+  "unused_fragments_over_60_frames": 44,
+  "filled": {
+   "STRN": 840,
+   "T10": 2,
+   "LUPA": 4,
+   "LELB": 25,
+   "LWRA": 6,
+   "LWRB": 524,
+   "RWRA": 1,
+   "RWRB": 643,
+   "RASI": 230,
+   "LASI": 131,
+   "RTHI": 19,
+   "RKNE": 19,
+   "RHEE": 38,
+   "LHIP": 52,
+   "LTHI": 272,
+   "LKNE": 16,
+   "LTIB": 249,
+   "LANK": 249,
+   "LMT5": 32
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_FTW_22_2": {
+  "left_as_gaps": {},
+  "frames": 864,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 24,
+   "matched": 33,
+   "mean_mm": 16.9
+  },
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {
+   "LTOE": 436,
+   "LHEE": 434
+  },
+  "dropped_given": 0,
+  "grown_fragments": 177,
+  "pruned_samples": 825,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 23,
+   "LELB": 3,
+   "LWRA": 3,
+   "RWRB": 3,
+   "RASI": 21,
+   "RTIB": 2,
+   "LTHI": 31,
+   "LTIB": 31,
+   "LANK": 31
+  },
+  "labelled_coverage": 0.8927,
+  "unused_fragment_frames": 12915,
+  "unused_fragments_over_60_frames": 37,
+  "filled": {
+   "RBHD": 2,
+   "CLAV": 5,
+   "STRN": 547,
+   "T10": 18,
+   "LELB": 218,
+   "LFRM": 5,
+   "LWRA": 214,
+   "LWRB": 183,
+   "RSHO": 15,
+   "RWRA": 1,
+   "RWRB": 532,
+   "RFIN": 3,
+   "RASI": 131,
+   "LASI": 22,
+   "RHIP": 14,
+   "RKNE": 94,
+   "RTIB": 729,
+   "RHEE": 2,
+   "LHIP": 14,
+   "LTHI": 237,
+   "LKNE": 33,
+   "LTIB": 230,
+   "LANK": 476,
+   "LHEE": 1,
+   "LMT5": 18,
+   "LTOE": 1
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_HIT_02": {
+  "left_as_gaps": {},
+  "frames": 814,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 192,
+   "matched": 31,
+   "mean_mm": 32.2
+  },
+  "own_calibration": {
+   "frame": 105,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 69.2,
+     "frames": 814
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 2,
+  "grown_fragments": 169,
+  "pruned_samples": 0,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 1,
+   "LTHI": 69,
+   "LTIB": 69,
+   "LANK": 56
+  },
+  "labelled_coverage": 0.8753,
+  "unused_fragment_frames": 13516,
+  "unused_fragments_over_60_frames": 31,
+  "filled": {
+   "CLAV": 4,
+   "STRN": 358,
+   "LFRM": 24,
+   "LWRA": 70,
+   "LWRB": 27,
+   "RWRB": 546,
+   "RASI": 428,
+   "LASI": 390,
+   "RHEE": 70,
+   "LHIP": 6,
+   "LTHI": 745,
+   "LKNE": 69,
+   "LTIB": 745,
+   "LANK": 561,
+   "LMT5": 26
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_HIT_08_02": {
+  "left_as_gaps": {},
+  "frames": 840,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 126,
+   "matched": 36,
+   "mean_mm": 26.6
+  },
+  "own_calibration": {
+   "frame": 111,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 67.0,
+     "frames": 390
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 104,
+  "pruned_samples": 12,
+  "own_bone_lengths": 69,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 1,
+   "RASI": 1
+  },
+  "labelled_coverage": 0.951,
+  "unused_fragment_frames": 12329,
+  "unused_fragments_over_60_frames": 47,
+  "filled": {
+   "CLAV": 3,
+   "STRN": 719,
+   "T10": 1,
+   "LELB": 5,
+   "LFRM": 11,
+   "LWRA": 41,
+   "LWRB": 64,
+   "RWRA": 1,
+   "RWRB": 472,
+   "RASI": 67,
+   "LASI": 97,
+   "RHIP": 13,
+   "RTHI": 13,
+   "RKNE": 13,
+   "RTIB": 1,
+   "RHEE": 90,
+   "LHIP": 82,
+   "LTHI": 2,
+   "LTIB": 2,
+   "LMT5": 31
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_03": {
+  "left_as_gaps": {},
+  "frames": 860,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 210,
+   "matched": 28,
+   "mean_mm": 27.6
+  },
+  "own_calibration": {
+   "frame": 110,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 61.4,
+     "frames": 496
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 215,
+  "pruned_samples": 0,
+  "own_bone_lengths": 65,
+  "unswapped": [],
+  "despiked_samples": 3,
+  "cubic_closed": {
+   "LFRM": 1,
+   "LWRB": 1,
+   "LFIN": 1,
+   "RASI": 47,
+   "LTIB": 1
+  },
+  "labelled_coverage": 0.8999,
+  "unused_fragment_frames": 13639,
+  "unused_fragments_over_60_frames": 35,
+  "filled": {
+   "CLAV": 5,
+   "STRN": 860,
+   "LSHO": 8,
+   "LUPA": 40,
+   "LELB": 171,
+   "LFRM": 58,
+   "LWRA": 8,
+   "LWRB": 71,
+   "LFIN": 42,
+   "RWRA": 1,
+   "RWRB": 535,
+   "RASI": 536,
+   "LASI": 331,
+   "RHIP": 20,
+   "RTHI": 13,
+   "RTIB": 3,
+   "RHEE": 25,
+   "RTOE": 1,
+   "LHIP": 11,
+   "LTHI": 388,
+   "LKNE": 123,
+   "LTIB": 277,
+   "LANK": 8,
+   "LHEE": 4,
+   "LMT5": 24
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_09_03": {
+  "left_as_gaps": {},
+  "frames": 900,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 0,
+   "matched": 31,
+   "mean_mm": 29.1
+  },
+  "own_calibration": {
+   "frame": 101,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 316,
+  "pruned_samples": 863,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 10,
+  "cubic_closed": {
+   "STRN": 1,
+   "LTHI": 4,
+   "LTIB": 4,
+   "LANK": 4
+  },
+  "labelled_coverage": 0.9048,
+  "unused_fragment_frames": 15662,
+  "unused_fragments_over_60_frames": 64,
+  "filled": {
+   "CLAV": 20,
+   "STRN": 601,
+   "T10": 1,
+   "LUPA": 43,
+   "LFRM": 30,
+   "LWRA": 7,
+   "LWRB": 410,
+   "LFIN": 56,
+   "RSHO": 1,
+   "RWRA": 1,
+   "RWRB": 269,
+   "RASI": 156,
+   "RPSI": 32,
+   "LASI": 136,
+   "RHIP": 87,
+   "RTHI": 7,
+   "RKNE": 754,
+   "RTIB": 122,
+   "RANK": 14,
+   "RHEE": 3,
+   "RTOE": 67,
+   "LHIP": 83,
+   "LTHI": 227,
+   "LKNE": 4,
+   "LTIB": 236,
+   "LANK": 215,
+   "LHEE": 2,
+   "LMT5": 2
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_13_01": {
+  "left_as_gaps": {},
+  "frames": 718,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 204,
+   "matched": 33,
+   "mean_mm": 24.2
+  },
+  "own_calibration": {
+   "frame": 106,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 61.7,
+     "frames": 718
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 2,
+  "grown_fragments": 162,
+  "pruned_samples": 6,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 3,
+   "RASI": 88
+  },
+  "labelled_coverage": 0.8906,
+  "unused_fragment_frames": 10699,
+  "unused_fragments_over_60_frames": 36,
+  "filled": {
+   "CLAV": 27,
+   "STRN": 715,
+   "T10": 2,
+   "LSHO": 11,
+   "LUPA": 50,
+   "LELB": 29,
+   "LFRM": 55,
+   "LWRA": 18,
+   "LWRB": 145,
+   "LFIN": 43,
+   "RSHO": 1,
+   "RWRB": 426,
+   "RASI": 364,
+   "LASI": 52,
+   "RHIP": 13,
+   "RTHI": 18,
+   "RKNE": 5,
+   "RHEE": 32,
+   "RMT5": 11,
+   "LHIP": 42,
+   "LTHI": 444,
+   "LKNE": 194,
+   "LTIB": 284,
+   "LANK": 209,
+   "LMT5": 17
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_16_01": {
+  "left_as_gaps": {},
+  "frames": 934,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 12,
+   "matched": 33,
+   "mean_mm": 26.0
+  },
+  "own_calibration": {
+   "frame": 104,
+   "labelled": {}
+  },
+  "rematched": {
+   "LWRB": 19
+  },
+  "dropped_given": 0,
+  "grown_fragments": 327,
+  "pruned_samples": 467,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 7,
+   "RWRB": 2,
+   "RASI": 1,
+   "RTIB": 44,
+   "LTHI": 13,
+   "LTIB": 12,
+   "LANK": 12
+  },
+  "labelled_coverage": 0.8968,
+  "unused_fragment_frames": 16040,
+  "unused_fragments_over_60_frames": 51,
+  "filled": {
+   "RFHD": 1,
+   "CLAV": 2,
+   "STRN": 882,
+   "T10": 7,
+   "LUPA": 57,
+   "LELB": 3,
+   "LFRM": 38,
+   "LWRA": 38,
+   "LWRB": 266,
+   "LFIN": 40,
+   "RUPA": 1,
+   "RFRM": 1,
+   "RWRA": 14,
+   "RWRB": 310,
+   "RFIN": 2,
+   "RASI": 264,
+   "RPSI": 44,
+   "LASI": 116,
+   "RHIP": 76,
+   "RTHI": 1,
+   "RKNE": 301,
+   "RTIB": 580,
+   "RANK": 8,
+   "RHEE": 45,
+   "RMT5": 29,
+   "LHIP": 190,
+   "LTHI": 223,
+   "LKNE": 15,
+   "LTIB": 211,
+   "LANK": 173,
+   "LHEE": 6,
+   "LMT5": 15
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_25": {
+  "left_as_gaps": {},
+  "frames": 876,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 0,
+   "matched": 33,
+   "mean_mm": 31.1
+  },
+  "own_calibration": {
+   "frame": 106,
+   "labelled": {
+    "RKNE": {
+     "mm_from_session_calibration": 26.8,
+     "frames": 502
+    },
+    "RTIB": {
+     "mm_from_session_calibration": 58.9,
+     "frames": 302
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 235,
+  "pruned_samples": 325,
+  "own_bone_lengths": 65,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 4,
+   "T10": 1,
+   "LWRB": 1,
+   "RASI": 3,
+   "RTIB": 1,
+   "LTHI": 3,
+   "LTIB": 3,
+   "LANK": 2
+  },
+  "labelled_coverage": 0.8951,
+  "unused_fragment_frames": 14884,
+  "unused_fragments_over_60_frames": 44,
+  "filled": {
+   "CLAV": 1,
+   "STRN": 726,
+   "T10": 59,
+   "C7": 1,
+   "LUPA": 55,
+   "LELB": 10,
+   "LFRM": 29,
+   "LWRA": 27,
+   "LWRB": 339,
+   "LFIN": 1,
+   "RSHO": 4,
+   "RFRM": 2,
+   "RWRA": 2,
+   "RWRB": 296,
+   "RFIN": 1,
+   "RASI": 323,
+   "RPSI": 26,
+   "LASI": 113,
+   "RHIP": 63,
+   "RTHI": 19,
+   "RKNE": 30,
+   "RTIB": 127,
+   "RANK": 262,
+   "RHEE": 346,
+   "RMT5": 78,
+   "RTOE": 35,
+   "LHIP": 163,
+   "LTHI": 242,
+   "LKNE": 3,
+   "LTIB": 234,
+   "LANK": 212,
+   "LHEE": 3,
+   "LMT5": 8
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_31": {
+  "left_as_gaps": {},
+  "frames": 1048,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 144,
+   "matched": 32,
+   "mean_mm": 25.3
+  },
+  "own_calibration": {
+   "frame": 92,
+   "labelled": {
+    "RKNE": {
+     "mm_from_session_calibration": 40.4,
+     "frames": 492
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 313,
+  "pruned_samples": 83,
+  "own_bone_lengths": 65,
+  "unswapped": [],
+  "despiked_samples": 3,
+  "cubic_closed": {
+   "RASI": 1,
+   "RHIP": 1
+  },
+  "labelled_coverage": 0.9119,
+  "unused_fragment_frames": 17694,
+  "unused_fragments_over_60_frames": 50,
+  "filled": {
+   "CLAV": 29,
+   "STRN": 1022,
+   "T10": 29,
+   "LSHO": 3,
+   "LUPA": 90,
+   "LELB": 2,
+   "LFRM": 39,
+   "LWRA": 27,
+   "LWRB": 177,
+   "RSHO": 1,
+   "RFRM": 3,
+   "RWRA": 1,
+   "RWRB": 409,
+   "RFIN": 2,
+   "RASI": 440,
+   "RPSI": 13,
+   "LASI": 196,
+   "LPSI": 2,
+   "RHIP": 165,
+   "RTHI": 9,
+   "RKNE": 9,
+   "RANK": 1,
+   "RHEE": 61,
+   "RTOE": 1,
+   "LHIP": 186,
+   "LTHI": 260,
+   "LKNE": 193,
+   "LTIB": 278,
+   "LANK": 216,
+   "LHEE": 3,
+   "LMT5": 11
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_34_02": {
+  "left_as_gaps": {},
+  "frames": 846,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 234,
+   "matched": 32,
+   "mean_mm": 27.0
+  },
+  "own_calibration": {
+   "frame": 122,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 62.1,
+     "frames": 538
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 2,
+  "grown_fragments": 123,
+  "pruned_samples": 0,
+  "own_bone_lengths": 64,
+  "unswapped": [],
+  "despiked_samples": 21,
+  "cubic_closed": {
+   "STRN": 1,
+   "RASI": 18,
+   "LASI": 9,
+   "LHIP": 9,
+   "LTHI": 11,
+   "LTIB": 2
+  },
+  "labelled_coverage": 0.8842,
+  "unused_fragment_frames": 14591,
+  "unused_fragments_over_60_frames": 44,
+  "filled": {
+   "CLAV": 18,
+   "STRN": 845,
+   "T10": 1,
+   "LUPA": 7,
+   "LELB": 9,
+   "LFRM": 4,
+   "LWRA": 1,
+   "LWRB": 323,
+   "RWRB": 497,
+   "RFIN": 1,
+   "RASI": 152,
+   "RPSI": 3,
+   "LASI": 356,
+   "RHIP": 16,
+   "RTHI": 12,
+   "RTIB": 1,
+   "RHEE": 2,
+   "RTOE": 2,
+   "LHIP": 302,
+   "LTHI": 710,
+   "LKNE": 107,
+   "LTIB": 405,
+   "LANK": 260,
+   "LHEE": 16,
+   "LMT5": 9,
+   "LTOE": 7
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_PNF_07": {
+  "left_as_gaps": {},
+  "frames": 848,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 210,
+   "matched": 29,
+   "mean_mm": 33.8
+  },
+  "own_calibration": {
+   "frame": 110,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 65.0,
+     "frames": 848
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 257,
+  "pruned_samples": 0,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 9,
+   "LKNE": 3,
+   "LTIB": 3,
+   "LANK": 9
+  },
+  "labelled_coverage": 0.9008,
+  "unused_fragment_frames": 13916,
+  "unused_fragments_over_60_frames": 49,
+  "filled": {
+   "CLAV": 3,
+   "STRN": 848,
+   "LELB": 32,
+   "LWRA": 10,
+   "LWRB": 53,
+   "RWRA": 1,
+   "RWRB": 565,
+   "RASI": 167,
+   "LASI": 29,
+   "LPSI": 48,
+   "RHEE": 21,
+   "LHIP": 32,
+   "LTHI": 544,
+   "LKNE": 367,
+   "LTIB": 463,
+   "LANK": 240,
+   "LMT5": 74,
+   "LTOE": 12
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_02": {
+  "left_as_gaps": {},
+  "frames": 776,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 24,
+   "matched": 30,
+   "mean_mm": 32.4
+  },
+  "own_calibration": {
+   "frame": 103,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 65.4,
+     "frames": 776
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 306,
+  "pruned_samples": 0,
+  "own_bone_lengths": 68,
+  "unswapped": [],
+  "despiked_samples": 10,
+  "cubic_closed": {
+   "STRN": 3,
+   "LWRB": 5,
+   "LTHI": 20,
+   "LTIB": 20,
+   "LANK": 16
+  },
+  "labelled_coverage": 0.9157,
+  "unused_fragment_frames": 12099,
+  "unused_fragments_over_60_frames": 35,
+  "filled": {
+   "CLAV": 35,
+   "STRN": 634,
+   "T10": 2,
+   "LUPA": 8,
+   "LELB": 5,
+   "LFRM": 7,
+   "LWRA": 22,
+   "LWRB": 361,
+   "LFIN": 6,
+   "RSHO": 1,
+   "RWRA": 1,
+   "RWRB": 500,
+   "RASI": 78,
+   "LASI": 27,
+   "LHIP": 44,
+   "LTHI": 299,
+   "LKNE": 45,
+   "LTIB": 302,
+   "LANK": 224,
+   "LMT5": 84
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_08": {
+  "left_as_gaps": {},
+  "frames": 766,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 210,
+   "matched": 31,
+   "mean_mm": 27.6
+  },
+  "own_calibration": {
+   "frame": 109,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 71.7,
+     "frames": 766
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 260,
+  "pruned_samples": 0,
+  "own_bone_lengths": 69,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 11
+  },
+  "labelled_coverage": 0.9098,
+  "unused_fragment_frames": 11624,
+  "unused_fragments_over_60_frames": 51,
+  "filled": {
+   "CLAV": 22,
+   "STRN": 544,
+   "LSHO": 5,
+   "LUPA": 22,
+   "LELB": 56,
+   "LFRM": 38,
+   "LWRA": 1,
+   "LWRB": 90,
+   "RSHO": 1,
+   "RFRM": 1,
+   "RWRA": 2,
+   "RWRB": 392,
+   "RASI": 252,
+   "LASI": 114,
+   "RHEE": 265,
+   "LHIP": 31,
+   "LTHI": 356,
+   "LKNE": 84,
+   "LTIB": 340,
+   "LANK": 232,
+   "LHEE": 2,
+   "LMT5": 41
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_FTW_28": {
+  "left_as_gaps": {},
+  "frames": 976,
+  "given_samples": 20029,
+  "bootstrap": {
+   "frame": 564,
+   "matched": 6,
+   "mean_mm": 88.6
+  },
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {
+   "LANK": 36,
+   "LHEE": 976,
+   "LTOE": 976,
+   "LMT5": 701
+  },
+  "dropped_given": 2,
+  "grown_fragments": 213,
+  "pruned_samples": 727,
+  "own_bone_lengths": 14,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 34,
+   "LELB": 5,
+   "LFRM": 2,
+   "LWRA": 5,
+   "RASI": 27,
+   "LASI": 11,
+   "LTHI": 2,
+   "LTIB": 2,
+   "LANK": 2
+  },
+  "labelled_coverage": 0.8324,
+  "unused_fragment_frames": 15331,
+  "unused_fragments_over_60_frames": 32,
+  "filled": {
+   "CLAV": 69,
+   "STRN": 942,
+   "T10": 32,
+   "LELB": 215,
+   "LFRM": 329,
+   "LWRA": 476,
+   "LWRB": 121,
+   "RSHO": 2,
+   "RWRB": 673,
+   "RASI": 519,
+   "LASI": 357,
+   "RHIP": 1,
+   "RTHI": 1,
+   "RANK": 976,
+   "RHEE": 976,
+   "LHIP": 13,
+   "LTHI": 344,
+   "LKNE": 12,
+   "LTIB": 331,
+   "LANK": 313,
+   "LMT5": 79
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_HIT_03": {
+  "left_as_gaps": {},
+  "frames": 824,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 78,
+   "matched": 31,
+   "mean_mm": 34.7
+  },
+  "own_calibration": {
+   "frame": 109,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 68.4,
+     "frames": 824
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 109,
+  "pruned_samples": 0,
+  "own_bone_lengths": 64,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 11,
+   "LASI": 21
+  },
+  "labelled_coverage": 0.8974,
+  "unused_fragment_frames": 13405,
+  "unused_fragments_over_60_frames": 33,
+  "filled": {
+   "CLAV": 6,
+   "STRN": 645,
+   "LELB": 2,
+   "LFRM": 141,
+   "LWRA": 32,
+   "LWRB": 81,
+   "RSHO": 13,
+   "RWRA": 1,
+   "RWRB": 537,
+   "RASI": 56,
+   "LASI": 425,
+   "RHEE": 2,
+   "LHIP": 23,
+   "LTHI": 284,
+   "LKNE": 198,
+   "LTIB": 248,
+   "LANK": 824
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_HIT_08_03": {
+  "left_as_gaps": {},
+  "frames": 764,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 204,
+   "matched": 34,
+   "mean_mm": 30.5
+  },
+  "own_calibration": {
+   "frame": 107,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 67.6,
+     "frames": 232
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 195,
+  "pruned_samples": 0,
+  "own_bone_lengths": 69,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 1,
+   "LASI": 2
+  },
+  "labelled_coverage": 0.9386,
+  "unused_fragment_frames": 12357,
+  "unused_fragments_over_60_frames": 34,
+  "filled": {
+   "CLAV": 42,
+   "STRN": 635,
+   "LSHO": 5,
+   "LUPA": 14,
+   "LELB": 9,
+   "LFRM": 79,
+   "LWRA": 35,
+   "LWRB": 207,
+   "LFIN": 1,
+   "RFRM": 2,
+   "RWRB": 345,
+   "RASI": 256,
+   "LASI": 118,
+   "RTHI": 10,
+   "RKNE": 3,
+   "RTIB": 5,
+   "RHEE": 96,
+   "RMT5": 53,
+   "LHIP": 13,
+   "LTHI": 1,
+   "LKNE": 1,
+   "LTIB": 9,
+   "LANK": 27,
+   "LHEE": 2
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_04": {
+  "left_as_gaps": {},
+  "frames": 942,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 204,
+   "matched": 30,
+   "mean_mm": 29.5
+  },
+  "own_calibration": {
+   "frame": 106,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 132,
+  "pruned_samples": 952,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 7,
+   "LTHI": 10,
+   "LTIB": 8,
+   "LANK": 7
+  },
+  "labelled_coverage": 0.881,
+  "unused_fragment_frames": 17210,
+  "unused_fragments_over_60_frames": 42,
+  "filled": {
+   "CLAV": 6,
+   "STRN": 939,
+   "LELB": 8,
+   "LFRM": 2,
+   "LWRB": 488,
+   "RFRM": 2,
+   "RWRA": 1,
+   "RWRB": 487,
+   "RASI": 156,
+   "RPSI": 4,
+   "LASI": 184,
+   "LPSI": 6,
+   "RHIP": 6,
+   "RKNE": 513,
+   "RTIB": 429,
+   "RHEE": 36,
+   "LHIP": 449,
+   "LTHI": 426,
+   "LKNE": 12,
+   "LTIB": 268,
+   "LANK": 224,
+   "LHEE": 18,
+   "LMT5": 7,
+   "LTOE": 6
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_09_04": {
+  "left_as_gaps": {},
+  "frames": 918,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 0,
+   "matched": 30,
+   "mean_mm": 29.5
+  },
+  "own_calibration": {
+   "frame": 124,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 61.7,
+     "frames": 918
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 261,
+  "pruned_samples": 85,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 17,
+  "cubic_closed": {
+   "CLAV": 1,
+   "STRN": 11,
+   "LUPA": 1,
+   "LFRM": 1,
+   "LWRA": 1,
+   "LWRB": 1,
+   "LFIN": 1,
+   "LASI": 4
+  },
+  "labelled_coverage": 0.8739,
+  "unused_fragment_frames": 16096,
+  "unused_fragments_over_60_frames": 66,
+  "filled": {
+   "CLAV": 47,
+   "STRN": 694,
+   "T10": 9,
+   "LSHO": 75,
+   "LUPA": 362,
+   "LFRM": 415,
+   "LWRA": 366,
+   "LWRB": 484,
+   "LFIN": 362,
+   "RSHO": 2,
+   "RFRM": 3,
+   "RWRB": 440,
+   "RFIN": 1,
+   "RASI": 107,
+   "RPSI": 21,
+   "LASI": 430,
+   "RHIP": 26,
+   "RTHI": 29,
+   "RKNE": 17,
+   "RANK": 11,
+   "RHEE": 8,
+   "RTOE": 60,
+   "LHIP": 70,
+   "LTHI": 288,
+   "LTIB": 268,
+   "LANK": 219,
+   "LHEE": 9,
+   "LMT5": 19
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_13_02": {
+  "left_as_gaps": {},
+  "frames": 832,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 48,
+   "matched": 30,
+   "mean_mm": 30.8
+  },
+  "own_calibration": {
+   "frame": 95,
+   "labelled": {
+    "RKNE": {
+     "mm_from_session_calibration": 41.4,
+     "frames": 490
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 248,
+  "pruned_samples": 6,
+  "own_bone_lengths": 65,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 14,
+   "RWRB": 1,
+   "RASI": 8,
+   "LASI": 12,
+   "LTHI": 8,
+   "LTIB": 8,
+   "LANK": 8
+  },
+  "labelled_coverage": 0.9168,
+  "unused_fragment_frames": 14030,
+  "unused_fragments_over_60_frames": 42,
+  "filled": {
+   "CLAV": 22,
+   "STRN": 818,
+   "T10": 14,
+   "LUPA": 109,
+   "LELB": 6,
+   "LFRM": 112,
+   "LWRA": 15,
+   "LWRB": 276,
+   "LFIN": 24,
+   "RFRM": 2,
+   "RWRB": 368,
+   "RFIN": 2,
+   "RASI": 91,
+   "RPSI": 2,
+   "LASI": 217,
+   "LPSI": 3,
+   "RHIP": 4,
+   "RTHI": 2,
+   "RKNE": 7,
+   "RTIB": 1,
+   "RANK": 30,
+   "RHEE": 30,
+   "RMT5": 24,
+   "RTOE": 32,
+   "LHIP": 44,
+   "LTHI": 194,
+   "LKNE": 8,
+   "LTIB": 189,
+   "LANK": 184,
+   "LHEE": 7,
+   "LMT5": 10
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_16_02": {
+  "left_as_gaps": {},
+  "frames": 972,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 210,
+   "matched": 32,
+   "mean_mm": 27.1
+  },
+  "own_calibration": {
+   "frame": 113,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 320,
+  "pruned_samples": 1033,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 15,
+   "LWRB": 6,
+   "RWRB": 3,
+   "RASI": 16,
+   "LASI": 10,
+   "LTHI": 4,
+   "LTIB": 3
+  },
+  "labelled_coverage": 0.8915,
+  "unused_fragment_frames": 16513,
+  "unused_fragments_over_60_frames": 67,
+  "filled": {
+   "LFHD": 1,
+   "LBHD": 2,
+   "CLAV": 37,
+   "STRN": 589,
+   "T10": 15,
+   "C7": 1,
+   "LSHO": 3,
+   "LUPA": 121,
+   "LELB": 7,
+   "LFRM": 66,
+   "LWRA": 46,
+   "LWRB": 534,
+   "LFIN": 7,
+   "RFRM": 5,
+   "RWRA": 5,
+   "RWRB": 309,
+   "RFIN": 5,
+   "RASI": 241,
+   "RPSI": 37,
+   "LASI": 390,
+   "LPSI": 1,
+   "RHIP": 31,
+   "RTHI": 4,
+   "RKNE": 742,
+   "RTIB": 212,
+   "RANK": 18,
+   "RHEE": 29,
+   "RMT5": 1,
+   "RTOE": 10,
+   "LHIP": 182,
+   "LTHI": 279,
+   "LKNE": 4,
+   "LTIB": 272,
+   "LANK": 130,
+   "LHEE": 10,
+   "LMT5": 25
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_26_01": {
+  "left_as_gaps": {},
+  "frames": 846,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 222,
+   "matched": 31,
+   "mean_mm": 24.8
+  },
+  "own_calibration": {
+   "frame": 115,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 61.3,
+     "frames": 846
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 2,
+  "grown_fragments": 226,
+  "pruned_samples": 25,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 12,
+  "cubic_closed": {
+   "STRN": 2,
+   "RASI": 35,
+   "RHEE": 1,
+   "LTHI": 2,
+   "LTIB": 2
+  },
+  "labelled_coverage": 0.8991,
+  "unused_fragment_frames": 13572,
+  "unused_fragments_over_60_frames": 34,
+  "filled": {
+   "CLAV": 37,
+   "STRN": 844,
+   "T10": 2,
+   "LUPA": 4,
+   "LELB": 38,
+   "LFRM": 29,
+   "LWRA": 2,
+   "LWRB": 98,
+   "LFIN": 2,
+   "RWRB": 478,
+   "RFIN": 1,
+   "RASI": 452,
+   "LASI": 117,
+   "RHIP": 10,
+   "RTHI": 52,
+   "RKNE": 18,
+   "RHEE": 48,
+   "RMT5": 2,
+   "LHIP": 14,
+   "LTHI": 471,
+   "LKNE": 57,
+   "LTIB": 515,
+   "LANK": 235,
+   "LMT5": 18
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_32_01": {
+  "left_as_gaps": {},
+  "frames": 961,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 12,
+   "matched": 28,
+   "mean_mm": 29.8
+  },
+  "own_calibration": {
+   "frame": 109,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 88.2,
+     "frames": 961
+    },
+    "RANK": {
+     "mm_from_session_calibration": 95.8,
+     "frames": 459
+    }
+   }
+  },
+  "rematched": {
+   "RMT5": 69
+  },
+  "dropped_given": 0,
+  "grown_fragments": 347,
+  "pruned_samples": 15,
+  "own_bone_lengths": 66,
+  "unswapped": [
+   {
+    "RANK": "RHEE",
+    "RHEE": "RTOE",
+    "RTOE": "RMT5",
+    "RMT5": "RANK"
+   }
+  ],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 19,
+   "RASI": 1,
+   "LASI": 12,
+   "LTHI": 10,
+   "LTIB": 11
+  },
+  "labelled_coverage": 0.906,
+  "unused_fragment_frames": 14892,
+  "unused_fragments_over_60_frames": 45,
+  "filled": {
+   "CLAV": 5,
+   "STRN": 939,
+   "T10": 4,
+   "LSHO": 2,
+   "LUPA": 8,
+   "LELB": 93,
+   "LFRM": 6,
+   "LWRA": 53,
+   "LWRB": 59,
+   "RSHO": 15,
+   "RWRA": 2,
+   "RWRB": 597,
+   "RASI": 336,
+   "RPSI": 1,
+   "LASI": 88,
+   "RHIP": 17,
+   "RTIB": 14,
+   "RHEE": 36,
+   "RMT5": 7,
+   "RTOE": 29,
+   "LHIP": 26,
+   "LTHI": 519,
+   "LKNE": 85,
+   "LTIB": 722,
+   "LANK": 1,
+   "LMT5": 79
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_PNF_01_01": {
+  "left_as_gaps": {},
+  "frames": 750,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 108,
+   "matched": 31,
+   "mean_mm": 28.1
+  },
+  "own_calibration": {
+   "frame": 115,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 61.8,
+     "frames": 750
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 141,
+  "pruned_samples": 0,
+  "own_bone_lengths": 61,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 7,
+   "LWRB": 4
+  },
+  "labelled_coverage": 0.9079,
+  "unused_fragment_frames": 12072,
+  "unused_fragments_over_60_frames": 30,
+  "filled": {
+   "CLAV": 67,
+   "STRN": 743,
+   "LFRM": 3,
+   "LWRA": 5,
+   "LWRB": 402,
+   "LFIN": 4,
+   "RSHO": 7,
+   "RWRB": 16,
+   "RFIN": 1,
+   "LASI": 57,
+   "RHEE": 22,
+   "LHIP": 42,
+   "LTHI": 256,
+   "LTIB": 239,
+   "LANK": 750,
+   "LMT5": 277
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_PNF_08": {
+  "left_as_gaps": {},
+  "frames": 816,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 0,
+   "matched": 30,
+   "mean_mm": 29.0
+  },
+  "own_calibration": {
+   "frame": 103,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 62.4,
+     "frames": 816
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 159,
+  "pruned_samples": 0,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 39,
+   "LTHI": 1
+  },
+  "labelled_coverage": 0.9215,
+  "unused_fragment_frames": 12471,
+  "unused_fragments_over_60_frames": 34,
+  "filled": {
+   "STRN": 816,
+   "LELB": 21,
+   "LWRA": 3,
+   "LWRB": 28,
+   "RWRA": 1,
+   "RWRB": 580,
+   "RASI": 501,
+   "LASI": 103,
+   "RHIP": 1,
+   "RMT5": 1,
+   "LHIP": 54,
+   "LTHI": 262,
+   "LKNE": 10,
+   "LTIB": 226,
+   "LANK": 27,
+   "LMT5": 17
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_CHM_08_01": {
+  "left_as_gaps": {},
+  "frames": 1102,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 138,
+   "matched": 32,
+   "mean_mm": 21.6
+  },
+  "own_calibration": {
+   "frame": 69,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 452,
+  "pruned_samples": 673,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "CLAV": 7,
+   "STRN": 40,
+   "LELB": 3,
+   "LFRM": 18,
+   "LWRB": 25,
+   "RASI": 11,
+   "LASI": 23
+  },
+  "labelled_coverage": 0.8009,
+  "unused_fragment_frames": 18931,
+  "unused_fragments_over_60_frames": 51,
+  "filled": {
+   "LFHD": 1,
+   "LBHD": 2,
+   "CLAV": 376,
+   "STRN": 1039,
+   "T10": 21,
+   "C7": 3,
+   "LSHO": 13,
+   "LUPA": 22,
+   "LELB": 199,
+   "LFRM": 606,
+   "LWRA": 14,
+   "LWRB": 566,
+   "LFIN": 25,
+   "RUPA": 1,
+   "RSHO": 12,
+   "RFRM": 5,
+   "RWRA": 1,
+   "RWRB": 564,
+   "RASI": 703,
+   "LASI": 510,
+   "RHIP": 9,
+   "RTHI": 43,
+   "RKNE": 755,
+   "RTIB": 1068,
+   "RHEE": 503,
+   "RMT5": 698,
+   "RTOE": 608,
+   "LHIP": 49,
+   "LTHI": 41,
+   "LTIB": 18,
+   "LANK": 299,
+   "LHEE": 15,
+   "LMT5": 300
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_03": {
+  "left_as_gaps": {},
+  "frames": 950,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 216,
+   "matched": 31,
+   "mean_mm": 31.4
+  },
+  "own_calibration": {
+   "frame": 114,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 64.2,
+     "frames": 950
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 267,
+  "pruned_samples": 0,
+  "own_bone_lengths": 69,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RASI": 21,
+   "LTHI": 2,
+   "LTIB": 2
+  },
+  "labelled_coverage": 0.9204,
+  "unused_fragment_frames": 15185,
+  "unused_fragments_over_60_frames": 35,
+  "filled": {
+   "CLAV": 7,
+   "STRN": 509,
+   "LELB": 27,
+   "LFRM": 5,
+   "LWRA": 1,
+   "LWRB": 473,
+   "RFRM": 1,
+   "RWRA": 1,
+   "RWRB": 622,
+   "RASI": 423,
+   "LASI": 79,
+   "LHIP": 278,
+   "LTHI": 337,
+   "LKNE": 45,
+   "LTIB": 288,
+   "LANK": 16,
+   "LMT5": 40
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_DEF_09": {
+  "left_as_gaps": {},
+  "frames": 1056,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 30,
+   "matched": 34,
+   "mean_mm": 33.1
+  },
+  "own_calibration": {
+   "frame": 106,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 68.8,
+     "frames": 1056
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 0,
+  "grown_fragments": 201,
+  "pruned_samples": 0,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 13,
+   "LTHI": 52,
+   "LTIB": 52,
+   "LANK": 18
+  },
+  "labelled_coverage": 0.8719,
+  "unused_fragment_frames": 18340,
+  "unused_fragments_over_60_frames": 47,
+  "filled": {
+   "CLAV": 26,
+   "STRN": 772,
+   "LUPA": 44,
+   "LELB": 46,
+   "LFRM": 31,
+   "LWRB": 684,
+   "LFIN": 188,
+   "RSHO": 13,
+   "RFRM": 1,
+   "RWRB": 765,
+   "RASI": 172,
+   "LASI": 466,
+   "LTHI": 1004,
+   "LKNE": 52,
+   "LTIB": 1004,
+   "LANK": 216,
+   "LMT5": 61
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_FTW_29": {
+  "left_as_gaps": {},
+  "frames": 852,
+  "given_samples": 23365,
+  "bootstrap": null,
+  "own_calibration": {
+   "frame": null,
+   "labelled": {}
+  },
+  "rematched": {
+   "LANK": 505,
+   "LHEE": 852,
+   "LTOE": 482,
+   "LWRA": 629,
+   "LWRB": 700,
+   "LFIN": 852
+  },
+  "dropped_given": 8,
+  "grown_fragments": 138,
+  "pruned_samples": 308,
+  "own_bone_lengths": 29,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "LFHD": 20,
+   "STRN": 19,
+   "LSHO": 17,
+   "LASI": 4,
+   "LTOE": 4
+  },
+  "labelled_coverage": 0.8509,
+  "unused_fragment_frames": 14198,
+  "unused_fragments_over_60_frames": 51,
+  "filled": {
+   "RFHD": 1,
+   "LFHD": 832,
+   "CLAV": 46,
+   "STRN": 436,
+   "T10": 64,
+   "C7": 20,
+   "LSHO": 197,
+   "LELB": 8,
+   "LFRM": 16,
+   "LWRA": 218,
+   "LWRB": 141,
+   "RSHO": 1,
+   "RWRA": 22,
+   "RWRB": 3,
+   "RASI": 281,
+   "RPSI": 7,
+   "LASI": 63,
+   "LPSI": 6,
+   "RHIP": 9,
+   "RTHI": 17,
+   "RKNE": 2,
+   "RTIB": 4,
+   "RANK": 719,
+   "RHEE": 110,
+   "RMT5": 28,
+   "RTOE": 723,
+   "LHIP": 25,
+   "LTHI": 79,
+   "LKNE": 1,
+   "LTIB": 356,
+   "LANK": 222,
+   "LMT5": 342,
+   "LTOE": 138
+  },
+  "open_gaps": {
+   "RANK": 133
+  }
+ },
+ "Subject 2_HIT_04": {
+  "left_as_gaps": {},
+  "frames": 810,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 210,
+   "matched": 32,
+   "mean_mm": 28.1
+  },
+  "own_calibration": {
+   "frame": 111,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 69.7,
+     "frames": 810
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 294,
+  "pruned_samples": 0,
+  "own_bone_lengths": 69,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RWRB": 1,
+   "RASI": 17,
+   "LTHI": 33,
+   "LTIB": 33,
+   "LANK": 25
+  },
+  "labelled_coverage": 0.8985,
+  "unused_fragment_frames": 13432,
+  "unused_fragments_over_60_frames": 34,
+  "filled": {
+   "CLAV": 2,
+   "STRN": 554,
+   "LUPA": 18,
+   "LELB": 17,
+   "LFRM": 35,
+   "LWRA": 10,
+   "LWRB": 89,
+   "LFIN": 31,
+   "RSHO": 2,
+   "RFRM": 2,
+   "RWRA": 1,
+   "RWRB": 535,
+   "RFIN": 1,
+   "RASI": 498,
+   "LASI": 341,
+   "LHIP": 75,
+   "LTHI": 366,
+   "LKNE": 40,
+   "LTIB": 379,
+   "LANK": 293,
+   "LMT5": 55
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_HIT_13_01": {
+  "left_as_gaps": {},
+  "frames": 890,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 54,
+   "matched": 37,
+   "mean_mm": 28.4
+  },
+  "own_calibration": {
+   "frame": 112,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 70.4,
+     "frames": 586
+    }
+   }
+  },
+  "rematched": {
+   "LFIN": 97,
+   "RWRA": 85
+  },
+  "dropped_given": 0,
+  "grown_fragments": 273,
+  "pruned_samples": 2,
+  "own_bone_lengths": 65,
+  "unswapped": [],
+  "despiked_samples": 11,
+  "cubic_closed": {
+   "CLAV": 7,
+   "STRN": 50
+  },
+  "labelled_coverage": 0.9305,
+  "unused_fragment_frames": 15058,
+  "unused_fragments_over_60_frames": 46,
+  "filled": {
+   "CLAV": 114,
+   "STRN": 728,
+   "LSHO": 25,
+   "LUPA": 23,
+   "LELB": 9,
+   "LFRM": 166,
+   "LWRA": 208,
+   "LWRB": 224,
+   "LFIN": 37,
+   "RSHO": 43,
+   "RFRM": 2,
+   "RWRA": 13,
+   "RWRB": 407,
+   "RASI": 191,
+   "LASI": 173,
+   "RTHI": 10,
+   "RTIB": 2,
+   "RHEE": 32,
+   "RMT5": 1,
+   "LHIP": 3,
+   "LTHI": 15,
+   "LKNE": 16,
+   "LTIB": 24,
+   "LANK": 48,
+   "LMT5": 26,
+   "LTOE": 2
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_05": {
+  "left_as_gaps": {},
+  "frames": 878,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 192,
+   "matched": 32,
+   "mean_mm": 26.3
+  },
+  "own_calibration": {
+   "frame": 101,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 60.2,
+     "frames": 878
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 2,
+  "grown_fragments": 166,
+  "pruned_samples": 1,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "LWRB": 3,
+   "RWRB": 1,
+   "RASI": 7,
+   "LTHI": 1,
+   "LTIB": 1,
+   "LANK": 1
+  },
+  "labelled_coverage": 0.918,
+  "unused_fragment_frames": 13600,
+  "unused_fragments_over_60_frames": 36,
+  "filled": {
+   "CLAV": 12,
+   "STRN": 878,
+   "LELB": 15,
+   "LFRM": 7,
+   "LWRA": 1,
+   "LWRB": 108,
+   "LFIN": 3,
+   "RSHO": 157,
+   "RWRA": 1,
+   "RWRB": 569,
+   "RFIN": 1,
+   "RASI": 416,
+   "LASI": 55,
+   "RHIP": 1,
+   "RTHI": 3,
+   "RHEE": 20,
+   "RMT5": 2,
+   "LHIP": 15,
+   "LTHI": 256,
+   "LKNE": 12,
+   "LTIB": 237,
+   "LANK": 205,
+   "LMT5": 37
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_12_01": {
+  "left_as_gaps": {},
+  "frames": 894,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 210,
+   "matched": 30,
+   "mean_mm": 31.4
+  },
+  "own_calibration": {
+   "frame": 109,
+   "labelled": {}
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 266,
+  "pruned_samples": 959,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 5,
+  "cubic_closed": {
+   "STRN": 31,
+   "LASI": 6,
+   "LHIP": 3
+  },
+  "labelled_coverage": 0.8798,
+  "unused_fragment_frames": 15911,
+  "unused_fragments_over_60_frames": 45,
+  "filled": {
+   "CLAV": 20,
+   "STRN": 863,
+   "T10": 31,
+   "LUPA": 104,
+   "LELB": 19,
+   "LFRM": 106,
+   "LWRA": 32,
+   "LWRB": 133,
+   "RELB": 1,
+   "RFRM": 1,
+   "RWRA": 1,
+   "RWRB": 167,
+   "RASI": 54,
+   "RPSI": 16,
+   "LASI": 481,
+   "LPSI": 5,
+   "RHIP": 4,
+   "RTHI": 6,
+   "RKNE": 430,
+   "RTIB": 436,
+   "RANK": 28,
+   "LHIP": 668,
+   "LTHI": 228,
+   "LKNE": 146,
+   "LTIB": 250,
+   "LANK": 234,
+   "LHEE": 10,
+   "LMT5": 1
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_13_03": {
+  "left_as_gaps": {},
+  "frames": 856,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 198,
+   "matched": 31,
+   "mean_mm": 26.8
+  },
+  "own_calibration": {
+   "frame": 180,
+   "labelled": {}
+  },
+  "rematched": {
+   "RWRB": 40,
+   "RFIN": 61
+  },
+  "dropped_given": 2,
+  "grown_fragments": 331,
+  "pruned_samples": 683,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "CLAV": 1,
+   "STRN": 2,
+   "RWRB": 4,
+   "RASI": 11,
+   "LASI": 19,
+   "RKNE": 1,
+   "RTIB": 1,
+   "LTHI": 5,
+   "LTIB": 5,
+   "LANK": 4
+  },
+  "labelled_coverage": 0.852,
+  "unused_fragment_frames": 14504,
+  "unused_fragments_over_60_frames": 44,
+  "filled": {
+   "LBHD": 2,
+   "CLAV": 82,
+   "STRN": 841,
+   "T10": 1,
+   "LSHO": 1,
+   "LUPA": 33,
+   "LELB": 321,
+   "LFRM": 95,
+   "LWRA": 229,
+   "LWRB": 118,
+   "LFIN": 68,
+   "RSHO": 2,
+   "RWRB": 180,
+   "RFIN": 387,
+   "RASI": 461,
+   "RPSI": 3,
+   "LASI": 126,
+   "LPSI": 3,
+   "RKNE": 743,
+   "RTIB": 535,
+   "RHEE": 14,
+   "RMT5": 6,
+   "RTOE": 20,
+   "LHIP": 22,
+   "LTHI": 413,
+   "LKNE": 34,
+   "LTIB": 305,
+   "LANK": 205,
+   "LMT5": 17
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_22": {
+  "left_as_gaps": {},
+  "frames": 851,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 174,
+   "matched": 31,
+   "mean_mm": 29.5
+  },
+  "own_calibration": {
+   "frame": 146,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 61.1,
+     "frames": 323
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 2,
+  "grown_fragments": 377,
+  "pruned_samples": 9,
+  "own_bone_lengths": 67,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "LTHI": 33
+  },
+  "labelled_coverage": 0.9216,
+  "unused_fragment_frames": 14744,
+  "unused_fragments_over_60_frames": 51,
+  "filled": {
+   "CLAV": 37,
+   "STRN": 544,
+   "LUPA": 43,
+   "LELB": 50,
+   "LFRM": 45,
+   "LWRA": 55,
+   "LWRB": 393,
+   "LFIN": 15,
+   "RWRA": 1,
+   "RWRB": 161,
+   "RFIN": 1,
+   "RASI": 98,
+   "RPSI": 37,
+   "LASI": 188,
+   "LPSI": 4,
+   "RHIP": 25,
+   "RTHI": 10,
+   "RTIB": 11,
+   "RANK": 4,
+   "RHEE": 18,
+   "RMT5": 4,
+   "RTOE": 7,
+   "LHIP": 85,
+   "LTHI": 221,
+   "LKNE": 122,
+   "LTIB": 322,
+   "LANK": 213,
+   "LHEE": 10,
+   "LMT5": 44
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_26_02": {
+  "left_as_gaps": {},
+  "frames": 938,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 204,
+   "matched": 35,
+   "mean_mm": 25.5
+  },
+  "own_calibration": {
+   "frame": 104,
+   "labelled": {
+    "RWRB": {
+     "mm_from_session_calibration": 115.1,
+     "frames": 938
+    },
+    "RTIB": {
+     "mm_from_session_calibration": 70.2,
+     "frames": 938
+    }
+   }
+  },
+  "rematched": {
+   "RHEE": 392
+  },
+  "dropped_given": 2,
+  "grown_fragments": 260,
+  "pruned_samples": 37,
+  "own_bone_lengths": 64,
+  "unswapped": [],
+  "despiked_samples": 112,
+  "cubic_closed": {
+   "LWRB": 4,
+   "RASI": 17
+  },
+  "labelled_coverage": 0.8918,
+  "unused_fragment_frames": 14587,
+  "unused_fragments_over_60_frames": 34,
+  "filled": {
+   "CLAV": 37,
+   "STRN": 938,
+   "LSHO": 1,
+   "LUPA": 35,
+   "LELB": 140,
+   "LFRM": 155,
+   "LWRA": 79,
+   "LWRB": 92,
+   "LFIN": 4,
+   "RFIN": 868,
+   "RASI": 544,
+   "LASI": 261,
+   "RHIP": 7,
+   "RTHI": 1,
+   "RKNE": 6,
+   "RHEE": 257,
+   "RMT5": 2,
+   "RTOE": 1,
+   "LHIP": 3,
+   "LTHI": 31,
+   "LKNE": 37,
+   "LTIB": 500,
+   "LANK": 197,
+   "LHEE": 8,
+   "LMT5": 37,
+   "LTOE": 1
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_KCK_32_02": {
+  "left_as_gaps": {},
+  "frames": 860,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 84,
+   "matched": 30,
+   "mean_mm": 32.5
+  },
+  "own_calibration": {
+   "frame": 103,
+   "labelled": {}
+  },
+  "rematched": {
+   "RFIN": 345
+  },
+  "dropped_given": 0,
+  "grown_fragments": 336,
+  "pruned_samples": 1126,
+  "own_bone_lengths": 0,
+  "unswapped": [],
+  "despiked_samples": 51,
+  "cubic_closed": {
+   "STRN": 10,
+   "LTHI": 5,
+   "LTIB": 5,
+   "LANK": 5
+  },
+  "labelled_coverage": 0.881,
+  "unused_fragment_frames": 13902,
+  "unused_fragments_over_60_frames": 55,
+  "filled": {
+   "CLAV": 56,
+   "STRN": 534,
+   "T10": 16,
+   "C7": 9,
+   "LUPA": 145,
+   "LELB": 20,
+   "LFRM": 119,
+   "LWRA": 34,
+   "LWRB": 500,
+   "LFIN": 9,
+   "RFRM": 2,
+   "RWRA": 1,
+   "RWRB": 357,
+   "RFIN": 15,
+   "RASI": 114,
+   "RPSI": 18,
+   "LASI": 245,
+   "RHIP": 15,
+   "RTHI": 1,
+   "RKNE": 462,
+   "RTIB": 313,
+   "RANK": 37,
+   "RHEE": 34,
+   "RTOE": 8,
+   "LHIP": 434,
+   "LTHI": 265,
+   "LKNE": 9,
+   "LTIB": 288,
+   "LANK": 188,
+   "LHEE": 2,
+   "LMT5": 24
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_PNF_01_02": {
+  "left_as_gaps": {},
+  "frames": 768,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 204,
+   "matched": 29,
+   "mean_mm": 30.2
+  },
+  "own_calibration": {
+   "frame": 113,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 61.9,
+     "frames": 768
+    }
+   }
+  },
+  "rematched": {},
+  "dropped_given": 1,
+  "grown_fragments": 196,
+  "pruned_samples": 0,
+  "own_bone_lengths": 64,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "RWRB": 3
+  },
+  "labelled_coverage": 0.9005,
+  "unused_fragment_frames": 12984,
+  "unused_fragments_over_60_frames": 33,
+  "filled": {
+   "CLAV": 246,
+   "STRN": 594,
+   "LELB": 10,
+   "LFRM": 5,
+   "LWRA": 9,
+   "LWRB": 351,
+   "LFIN": 2,
+   "RWRB": 384,
+   "RFIN": 5,
+   "RASI": 1,
+   "LASI": 237,
+   "RHEE": 28,
+   "LHIP": 100,
+   "LTHI": 244,
+   "LTIB": 222,
+   "LANK": 768
+  },
+  "open_gaps": {}
+ },
+ "Subject 2_PNF_09": {
+  "left_as_gaps": {},
+  "frames": 828,
+  "given_samples": 0,
+  "bootstrap": {
+   "frame": 0,
+   "matched": 31,
+   "mean_mm": 31.6
+  },
+  "own_calibration": {
+   "frame": 111,
+   "labelled": {
+    "RTIB": {
+     "mm_from_session_calibration": 64.3,
+     "frames": 828
+    }
+   }
+  },
+  "rematched": {
+   "RWRB": 27,
+   "RFIN": 422
+  },
+  "dropped_given": 0,
+  "grown_fragments": 284,
+  "pruned_samples": 0,
+  "own_bone_lengths": 66,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {
+   "STRN": 7,
+   "RASI": 24,
+   "LTIB": 1
+  },
+  "labelled_coverage": 0.9055,
+  "unused_fragment_frames": 13621,
+  "unused_fragments_over_60_frames": 35,
+  "filled": {
+   "STRN": 815,
+   "T10": 3,
+   "LUPA": 8,
+   "LELB": 39,
+   "LFRM": 4,
+   "LWRA": 22,
+   "LWRB": 36,
+   "RSHO": 4,
+   "RWRB": 523,
+   "RFIN": 1,
+   "RASI": 457,
+   "LASI": 55,
+   "RHIP": 2,
+   "LHIP": 5,
+   "LTHI": 536,
+   "LKNE": 305,
+   "LTIB": 367,
+   "LANK": 6,
+   "LMT5": 68
   },
   "open_gaps": {}
  }

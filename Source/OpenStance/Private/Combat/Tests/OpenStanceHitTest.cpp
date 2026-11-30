@@ -1,4 +1,5 @@
 #include "Combat/OpenStanceHit.h"
+#include "Combat/OpenStanceMoveData.h"
 #include "Combat/OpenStanceProtectorProfiles.h"
 #include "Misc/AutomationTest.h"
 
@@ -497,6 +498,58 @@ bool FOpenStanceHitProtectorPointsTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceHeadKickHeightTest, "OpenStance.Hit.HeadKickHeight", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceHeadKickHeightTest::RunTest(const FString& Parameters)
+{
+	FOpenStanceHitTuning Tuning;
+	FOpenStanceFighterBody Short, Tall;
+	Short.HeightCm = 160.0f;
+	Tall.HeightCm = 195.0f;
+	const float TallHead = Tall.HeightCm * 0.5f * (Tuning.HeadBottomFraction + 1.0f);
+
+	// The defender's real head, never lower: at the attribute floor exactly its middle.
+	TestEqual(TEXT("Flexibility 40 kicks at the head's middle"), FOpenStanceHitRegistry::HeadKickHeightCm(Short, Tall, 40, Tuning), TallHead, 0.01f);
+	TestEqual(TEXT("Flexibility 108 kicks the whole overshoot above it"), FOpenStanceHitRegistry::HeadKickHeightCm(Short, Tall, 108, Tuning), TallHead + Tuning.HeadKickOvershootMaxCm, 0.01f);
+	const float Baseline = FOpenStanceHitRegistry::HeadKickHeightCm(Short, Tall, 70, Tuning);
+	TestTrue(TEXT("Flexibility 70 is between"), Baseline > TallHead && Baseline < TallHead + Tuning.HeadKickOvershootMaxCm);
+	TestEqual(TEXT("below the floor still reaches the head"), FOpenStanceHitRegistry::HeadKickHeightCm(Short, Tall, 20, Tuning), TallHead, 0.01f);
+	TestTrue(TEXT("a taller defender's head is kicked higher"), FOpenStanceHitRegistry::HeadKickHeightCm(Tall, Tall, 70, Tuning) > FOpenStanceHitRegistry::HeadKickHeightCm(Tall, Short, 70, Tuning));
+
+	// Measured from the attacker's root: a raised attacker kicks less far up.
+	FOpenStanceFighterBody Raised = Short;
+	Raised.Root.Z = 10.0f;
+	TestEqual(TEXT("relative to the attacker's root"), FOpenStanceHitRegistry::HeadKickHeightCm(Raised, Tall, 40, Tuning), TallHead - 10.0f, 0.01f);
+
+	// The head kick's tip goes there; body kicks keep their own height.
+	const TMap<FName, FOpenStanceMoveRow> Rows = FOpenStanceMoveData::BuildSeedRows();
+	const float Height = FOpenStanceHitRegistry::HeadKickHeightCm(Short, Tall, 70, Tuning);
+	const FVector Head = FOpenStanceHitRegistry::SyntheticTip(Short, FVector(1.0, 0.0, 0.0), Rows[TEXT("Roundhouse_Head")], 1.0f, Tuning, EOpenStanceLegSide::Right, Height);
+	TestEqual(TEXT("the head kick's tip peaks at the height given"), static_cast<float>(Head.Z), Height, 0.01f);
+	const FVector Body = FOpenStanceHitRegistry::SyntheticTip(Short, FVector(1.0, 0.0, 0.0), Rows[TEXT("Roundhouse_Trunk")], 1.0f, Tuning, EOpenStanceLegSide::Right, Height);
+	TestEqual(TEXT("a body kick ignores it"), static_cast<float>(Body.Z), Short.HeightCm * 0.70f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStancePosedZonesTest, "OpenStance.Hit.PosedZones", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStancePosedZonesTest::RunTest(const FString& Parameters)
+{
+	FOpenStanceHitTuning Tuning;
+	FOpenStanceFighterBody Body;
+	Body.HeightCm = 175.0f;
+	const float HeadMiddle = Body.HeightCm * 0.91f;
+
+	// Unposed: the head is the cylinder over the root.
+	TestEqual(TEXT("unposed head over the root"), FOpenStanceHitRegistry::ZoneTouched(Body, Tuning, FVector(0.0, 0.0, HeadMiddle), 0.0f, 0.0f), EOpenStanceBodyZone::Head);
+
+	// Posed and leaning back 30 cm (a sway): the head is where the skeleton put it, not over the root.
+	Body.bPosed = true;
+	Body.HeadCentre = FVector(-30.0, 0.0, HeadMiddle - 5.0);
+	TestEqual(TEXT("posed: the old head spot is empty"), FOpenStanceHitRegistry::ZoneTouched(Body, Tuning, FVector(0.0, 0.0, HeadMiddle), 0.0f, 0.0f), EOpenStanceBodyZone::None);
+	TestEqual(TEXT("posed: the real head is hit"), FOpenStanceHitRegistry::ZoneTouched(Body, Tuning, Body.HeadCentre + FVector(8.0, 0.0, 0.0), 0.0f, 0.0f), EOpenStanceBodyZone::Head);
+	TestEqual(TEXT("posed: the foot guard's radius counts"), FOpenStanceHitRegistry::ZoneTouched(Body, Tuning, Body.HeadCentre + FVector(18.0, 0.0, 0.0), Tuning.FootGuardRadiusCm, 0.0f), EOpenStanceBodyZone::Head);
 	return true;
 }
 

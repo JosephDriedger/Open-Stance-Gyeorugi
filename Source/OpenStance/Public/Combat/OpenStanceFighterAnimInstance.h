@@ -50,6 +50,28 @@ public:
 	 */
 	void ShowGuardLayer(UAnimSequenceBase* Kick, UAnimSequenceBase* Guard, float GuardTime);
 
+	/**
+	 * Brings a head kick's foot to the height the match gives it (FOpenStanceHitRegistry::HeadKickHeightCm: the
+	 * defender's head, plus what the kicker's Flexibility allows). While Kick shows, the kicking leg (bLeftLeg, as the
+	 * skeleton has it) is bent by two-bone IK so the foot, which in the capture peaks at its own height at ImpactTime
+	 * (clip seconds), peaks at TargetHeightCm above the component instead; the change eases in over
+	 * KickReachInSeconds before the impact and out over KickReachOutSeconds after it. A raise also lifts the hips by
+	 * KickReachHipShare of it (at most KickReachHipMaxCm), the support foot staying where it was. Null Kick clears it.
+	 * Call it every frame the kick shows.
+	 */
+	void SetKickReach(UAnimSequenceBase* Kick, bool bLeftLeg, float ImpactTime, float TargetHeightCm);
+
+	/**
+	 * Blends from a held pose into whatever shows: LocalPose (local bone transforms, by the mesh's bone index) at first,
+	 * fading to the clip over BlendSeconds. A knocked-down fighter gets up from where its ragdoll landed this way.
+	 */
+	void SetPoseSnapshot(const TArray<FTransform>& LocalPose, float BlendSeconds);
+
+	static constexpr float KickReachInSeconds = 0.30f;
+	static constexpr float KickReachOutSeconds = 0.35f;
+	static constexpr float KickReachHipShare = 0.30f;
+	static constexpr float KickReachHipMaxCm = 8.0f;
+
 	/** How much of the guard's arm pose a kick keeps (1: the whole guard; the kick's own arm swing shows below 1). */
 	static constexpr float GuardArmWeight = 1.0f;
 
@@ -89,6 +111,19 @@ private:
 	TObjectPtr<UAnimSequenceBase> LayerGuard;
 
 	float LayerGuardTime = 0.0f;
+
+	/** SetKickReach: the head kick whose foot is brought to the match's height, and how. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> ReachKick;
+
+	bool bReachLeftLeg = false;
+	float ReachImpactTime = 0.0f;
+	float ReachTargetCm = 0.0f;
+
+	/** SetPoseSnapshot: the held pose and how far its blend has run. */
+	TArray<FTransform> Snapshot;
+	float SnapshotBlend = 0.0f;
+	float SnapshotElapsed = 0.0f;
 
 	const FOpenStanceProtectorProfile* Protector = nullptr;
 	/** +1 or -1: which way Cross(Up, Lateral) points relative to the fighter's facing on this mesh. */

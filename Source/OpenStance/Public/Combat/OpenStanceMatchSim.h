@@ -226,6 +226,16 @@ struct OPENSTANCE_API FOpenStanceFighterSim
 	/** Career attribute that weighs against a hit's impact (GDD 5.4, 8.10); Equal Terms holds it at 70. */
 	int32 ComposureAttribute = 70;
 
+	/** The skeleton's pose this frame (SetFighterPose): when valid, strikes and zones are where the body really is. */
+	FOpenStanceFighterPose Pose;
+
+	/** Career attribute for head-kick height (GDD 5.4): how far over the defender's head the foot goes. Equal Terms: 70. */
+	int32 FlexibilityAttribute = 70;
+
+	/** Where this fighter's head kick peaks, cm above its root (FOpenStanceHitRegistry::HeadKickHeightCm), updated
+	 * through each attack for the animation to bend the kicking leg to. */
+	float HeadKickHeightCm = 0.0f;
+
 	/** Attacks this fighter blocked or evaded this match, for the overlay and Results. */
 	int32 Blocks = 0;
 
@@ -396,6 +406,13 @@ public:
 	 * counts only once it has been released.
 	 */
 	void Step(float DeltaSeconds, const FOpenStanceFighterControls& Chung, const FOpenStanceFighterControls& Hong);
+
+	/**
+	 * Scoring by collision: the view that animates fighter Index hands over where its skeleton is (head, torso, foot guards,
+	 * gloves), each frame before Step. Its strikes then sweep along the animated foot or glove and land only by touching
+	 * the defender's posed head or protector. An invalid pose (or none) falls back to the synthetic strike path.
+	 */
+	void SetFighterPose(int32 Index, const FOpenStanceFighterPose& Pose);
 
 	/** The controls fighter Index acts on this step: Raw while play is live, nothing otherwise (see Step). */
 	FOpenStanceFighterControls GateControls(int32 Index, const FOpenStanceFighterControls& Raw);

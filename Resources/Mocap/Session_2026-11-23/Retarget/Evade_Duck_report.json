@@ -1,0 +1,258 @@
+{
+  "fighter": "D:\\Open-Stance-Gyeorugi\\Resources\\Models\\Animation\\MotionBuilder\\Medium\\OpenStance_Medium_Sparring.fbx",
+  "fighter_sha256": "934f4aded2f25ed8d939cbdc2227d66b2db35d41d297665c7893c575a5c8a70e",
+  "calibration": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_DEF_11.c3d",
+  "trial": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Evade_Duck.c3d",
+  "plot_fps": 60,
+  "passed": false,
+  "character": "OpenStance_Medium_Sparring",
+  "rest_ball_height_cm": 1.05,
+  "tpose_rotation_deg": {
+    "upperarm_l": 52.7,
+    "lowerarm_l": 36.6,
+    "hand_l": 8.1,
+    "upperarm_r": 52.7,
+    "lowerarm_r": 36.6,
+    "hand_r": 8.1
+  },
+  "tpose_residual": {
+    "l": [
+      0.9999999999999999,
+      -1.6134526302228595e-08,
+      -5.750407805630481e-09
+    ],
+    "r": [
+      -0.9999999999997319,
+      7.222826620933382e-07,
+      1.2107952586163386e-07
+    ]
+  },
+  "marker_labels": [
+    "C7",
+    "CLAV",
+    "LANK",
+    "LASI",
+    "LBHD",
+    "LELB",
+    "LFHD",
+    "LFIN",
+    "LFRM",
+    "LHEE",
+    "LHIP",
+    "LKNE",
+    "LMT5",
+    "LPSI",
+    "LSHO",
+    "LTHI",
+    "LTIB",
+    "LTOE",
+    "LUPA",
+    "LWRA",
+    "LWRB",
+    "RANK",
+    "RASI",
+    "RBHD",
+    "RELB",
+    "RFHD",
+    "RFIN",
+    "RFRM",
+    "RHEE",
+    "RHIP",
+    "RKNE",
+    "RMT5",
+    "RPSI",
+    "RSHO",
+    "RTHI",
+    "RTIB",
+    "RTOE",
+    "RUPA",
+    "RWRA",
+    "RWRB",
+    "STRN",
+    "T10"
+  ],
+  "calibration_frame_120hz": 105,
+  "optical_yaw_deg": 89.38791358188044,
+  "facing_check": {
+    "pelvis_forward": [
+      -0.13066171016795844,
+      -0.26954713796540075,
+      0.95408168303906
+    ],
+    "left": [
+      0.9999912779950401,
+      0.0023357881976806953,
+      -0.003462373079601809
+    ],
+    "pelvis_marker_skew_deg": -7.8,
+    "pelvis_tilt_deg": 15.6
+  },
+  "joint_centres_cm": {
+    "LHip": [
+      7.68,
+      83.86,
+      2.38
+    ],
+    "LKnee": [
+      15.5,
+      51.09,
+      -4.42
+    ],
+    "LAnkle": [
+      20.0,
+      6.7,
+      -7.07
+    ],
+    "LFoot": [
+      21.26,
+      1.81,
+      10.71
+    ],
+    "LShoulder": [
+      13.21,
+      141.31,
+      -5.66
+    ],
+    "LElbow": [
+      43.06,
+      134.61,
+      -11.81
+    ],
+    "LWrist": [
+      69.82,
+      138.07,
+      -1.55
+    ],
+    "RHip": [
+      -10.77,
+      83.82,
+      2.44
+    ],
+    "RKnee": [
+      -16.52,
+      51.76,
+      -2.58
+    ],
+    "RAnkle": [
+      -18.09,
+      6.73,
+      -8.58
+    ],
+    "RFoot": [
+      -22.77,
+      1.75,
+      9.64
+    ],
+    "RShoulder": [
+      -16.99,
+      139.92,
+      -6.11
+    ],
+    "RElbow": [
+      -46.06,
+      130.1,
+      -5.38
+    ],
+    "RWrist": [
+      -71.78,
+      134.36,
+      10.23
+    ],
+    "Hips": [
+      -1.54,
+      87.84,
+      2.41
+    ],
+    "Chest": [
+      -0.99,
+      117.1,
+      0.27
+    ],
+    "Waist": [
+      -1.27,
+      102.47,
+      1.34
+    ],
+    "Neck": [
+      -1.39,
+      141.74,
+      0.39
+    ],
+    "Head": [
+      -0.21,
+      159.06,
+      1.55
+    ],
+    "LCollar": [
+      2.43,
+      133.8,
+      0.39
+    ],
+    "RCollar": [
+      -3.57,
+      133.8,
+      0.39
+    ]
+  },
+  "performer_estimates_cm": {
+    "head_marker_height": 167.7,
+    "pelvis_width_asis": 25.7,
+    "left_leg": 79.1,
+    "right_leg": 78.4,
+    "left_arm": 60.1,
+    "right_arm": 61.1
+  },
+  "calibration_arm_droop_deg": {
+    "L": 3.3,
+    "R": 5.8
+  },
+  "segment_lengths_cm": {
+    "thigh": 33.7,
+    "shank": 45.1,
+    "upperarm": 30.9,
+    "forearm": 29.6,
+    "hip_half_width": 9.2,
+    "shoulder_half_width": 15.1
+  },
+  "calibration_arm_direction": {
+    "L": [
+      0.996,
+      -0.057,
+      0.072
+    ],
+    "R": [
+      -0.954,
+      -0.097,
+      0.284
+    ]
+  },
+  "actor_fit_error_cm": {
+    "Hips": 0.0,
+    "Waist": 0.0,
+    "Chest": 0.0,
+    "Neck": 0.0,
+    "Head": 0.0,
+    "LHip": 0.0,
+    "LKnee": 0.0,
+    "LAnkle": 0.0,
+    "LFoot": 0.0,
+    "LCollar": 0.0,
+    "LShoulder": 0.0,
+    "LElbow": 0.0,
+    "LWrist": 0.0,
+    "RHip": 0.0,
+    "RKnee": 0.0,
+    "RAnkle": 0.0,
+    "RFoot": 0.0,
+    "RCollar": 0.0,
+    "RShoulder": 0.0,
+    "RElbow": 0.0,
+    "RWrist": 0.0
+  },
+  "markers_assigned": 42,
+  "markers_unassigned": [],
+  "snap_returned": false,
+  "snap_pose": "calibration",
+  "offsets_kept_after_redefine": true,
+  "zero_marker_offsets": []
+}

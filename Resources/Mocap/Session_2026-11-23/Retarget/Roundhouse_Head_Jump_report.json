@@ -1,0 +1,90 @@
+{
+  "fighter": "D:\\Open-Stance-Gyeorugi\\Resources\\Models\\Animation\\MotionBuilder\\Medium\\OpenStance_Medium_Sparring.fbx",
+  "fighter_sha256": "934f4aded2f25ed8d939cbdc2227d66b2db35d41d297665c7893c575a5c8a70e",
+  "calibration": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_26_04.c3d",
+  "trial": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Roundhouse_Head_Jump.c3d",
+  "plot_fps": 60,
+  "passed": false,
+  "character": "OpenStance_Medium_Sparring",
+  "rest_ball_height_cm": 1.05,
+  "tpose_rotation_deg": {
+    "upperarm_l": 52.7,
+    "lowerarm_l": 36.6,
+    "hand_l": 8.1,
+    "upperarm_r": 52.7,
+    "lowerarm_r": 36.6,
+    "hand_r": 8.1
+  },
+  "tpose_residual": {
+    "l": [
+      0.9999999999999999,
+      -1.6134526302228595e-08,
+      -5.750407805630481e-09
+    ],
+    "r": [
+      -0.9999999999997319,
+      7.222826620933382e-07,
+      1.2107952586163386e-07
+    ]
+  },
+  "marker_labels": [
+    "C7",
+    "CLAV",
+    "LANK",
+    "LASI",
+    "LBHD",
+    "LELB",
+    "LFHD",
+    "LFIN",
+    "LFRM",
+    "LHEE",
+    "LHIP",
+    "LKNE",
+    "LMT5",
+    "LPSI",
+    "LSHO",
+    "LTHI",
+    "LTIB",
+    "LTOE",
+    "LUPA",
+    "LWRA",
+    "LWRB",
+    "RANK",
+    "RASI",
+    "RBHD",
+    "RELB",
+    "RFHD",
+    "RFIN",
+    "RFRM",
+    "RHEE",
+    "RHIP",
+    "RKNE",
+    "RMT5",
+    "RPSI",
+    "RSHO",
+    "RTHI",
+    "RTIB",
+    "RTOE",
+    "RUPA",
+    "RWRA",
+    "RWRB",
+    "STRN",
+    "T10"
+  ],
+  "calibration_frame_120hz": 93,
+  "optical_yaw_deg": 90.30968628533657,
+  "facing_check": {
+    "pelvis_forward": [
+      -0.12822656648682157,
+      -0.46364173698061373,
+      0.8766950937336196
+    ],
+    "left": [
+      0.9999859684252135,
+      0.005125314016251562,
+      0.0013394435123594605
+    ],
+    "pelvis_marker_skew_deg": -8.3
+  },
+  "error": "orientation fix failed: fwd (-0.12822656648682157, -0.46364173698061373, 0.8766950937336196) left (0.9999859684252135, 0.005125314016251562, 0.0013394435123594605)\nTraceback (most recent call last):\n  File \"D:\\Open-Stance-Gyeorugi\\Tools\\MotionBuilder\\retarget_c3d.py\", line 173, in <module>\n    assert fwd[2] > 0.9 and left[0] > 0.9, f'orientation fix failed: fwd {fwd} left {left}'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: orientation fix failed: fwd (-0.12822656648682157, -0.46364173698061373, 0.8766950937336196) left (0.9999859684252135, 0.005125314016251562, 0.0013394435123594605)\n"
+}

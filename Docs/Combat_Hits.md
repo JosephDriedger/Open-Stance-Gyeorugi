@@ -42,6 +42,18 @@ The move's reach (`ReachCm` scaled by the attacker's height) bounds the contact:
 radius plus the alignment tolerance (8 cm) nothing connects, whatever the trace does. The tolerance is the only
 correction; it nudges a near miss into contact and never pulls an out-of-range attack in (GDD 1.7).
 
+## Head-kick height (Flexibility)
+
+A head kick goes to the defender's real head, never lower: `FOpenStanceHitRegistry::HeadKickHeightCm` puts its peak at
+the middle of the defender's head zone (91% of the defender's height) plus an overshoot from the attacker's Flexibility
+(GDD 5.4, head-kick height tolerance): 0 at the attribute floor (40), up to `HeadKickOvershootMaxCm` (15 cm) at the
+highest rating (108), about 7 cm at the Equal Terms 70. A short fighter kicking a tall one still reaches the head; a
+flexible one goes over it. The match sim keeps it per fighter (`FOpenStanceFighterSim::HeadKickHeightCm`, from
+`FlexibilityAttribute`, held at 70 under Equal Terms) and aims the head kick's trace there. The fighter's leg is bent to the
+same height: `UOpenStanceFighterAnimInstance::SetKickReach` moves the captured head kick's foot by two-bone IK from its
+captured height at the impact to this one, easing in 0.3 s before the impact and out 0.35 s after, lifting the hips by a
+third of a raise (at most 8 cm) with the support foot kept planted. Body kicks keep their own height.
+
 ## Using it
 
 ```cpp

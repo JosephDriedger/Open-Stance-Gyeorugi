@@ -1,4 +1,787 @@
 {
+ "Subject 2_CHM_01": {
+  "suspect_share": 0.0145,
+  "worst": {
+   "RKNE": 0.22,
+   "RTHI": 0.211,
+   "LTHI": 0.176
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 65,
+   "RKNE": 65,
+   "RTHI": 51,
+   "RANK": 31
+  }
+ },
+ "Subject 2_CHM_04": {
+  "suspect_share": 0.0237,
+  "worst": {
+   "LTIB": 0.631,
+   "LKNE": 0.195,
+   "LTHI": 0.171
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 69,
+   "RKNE": 69,
+   "RTHI": 60,
+   "STRN": 53
+  }
+ },
+ "Subject 2_CHM_07_01": {
+  "suspect_share": 0.0386,
+  "worst": {
+   "LWRA": 0.326,
+   "LWRB": 0.314,
+   "LFRM": 0.299,
+   "LFIN": 0.154
+  },
+  "bone_length_shift_mm": {
+   "STRN": 59,
+   "C7": 59,
+   "RTHI": 58,
+   "RTIB": 58
+  }
+ },
+ "Subject 2_CHM_07_02": {
+  "suspect_share": 0.0086,
+  "worst": {
+   "LKNE": 0.133,
+   "LTHI": 0.122,
+   "LTIB": 0.107
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 68,
+   "RKNE": 68,
+   "RTHI": 58,
+   "STRN": 41
+  }
+ },
+ "Subject 2_CHM_08_01": {
+  "suspect_share": 0.0662,
+  "worst": {
+   "LFRM": 0.936,
+   "RANK": 0.489,
+   "RTIB": 0.483,
+   "RMT5": 0.462
+  },
+  "bone_length_shift_mm": {
+   "LTHI": 89,
+   "RTIB": 67,
+   "RKNE": 67,
+   "RANK": 65
+  }
+ },
+ "Subject 2_CHM_08_02": {
+  "suspect_share": 0.0671,
+  "worst": {
+   "LTIB": 0.844,
+   "LANK": 0.651,
+   "LHEE": 0.514,
+   "LMT5": 0.505
+  },
+  "bone_length_shift_mm": {
+   "LTIB": 726,
+   "LKNE": 726,
+   "LTHI": 516,
+   "LMT5": 181
+  }
+ },
+ "Subject 2_CHM_09": {
+  "suspect_share": 0.0131,
+  "worst": {
+   "LTHI": 0.107,
+   "RTHI": 0.101,
+   "LKNE": 0.1,
+   "LTIB": 0.089
+  },
+  "bone_length_shift_mm": {
+   "RTHI": 173,
+   "LMT5": 70,
+   "LANK": 70,
+   "LHEE": 58
+  }
+ },
+ "Subject 2_CHM_14": {
+  "suspect_share": 0.0028,
+  "worst": {
+   "RTHI": 0.118
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 74,
+   "RKNE": 74,
+   "RTHI": 65,
+   "RANK": 49
+  }
+ },
+ "Subject 2_DEF_01": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 69,
+   "RKNE": 69,
+   "RTHI": 58,
+   "RANK": 47
+  }
+ },
+ "Subject 2_DEF_02": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 67,
+   "RKNE": 67,
+   "RTHI": 54,
+   "RANK": 46
+  }
+ },
+ "Subject 2_DEF_03": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 68,
+   "RKNE": 68,
+   "RTHI": 55,
+   "RANK": 47
+  }
+ },
+ "Subject 2_DEF_04": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 67,
+   "RKNE": 67,
+   "RTHI": 54,
+   "RANK": 47
+  }
+ },
+ "Subject 2_DEF_05": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 69,
+   "RKNE": 69,
+   "STRN": 57,
+   "C7": 57
+  }
+ },
+ "Subject 2_DEF_06": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 69,
+   "RKNE": 69,
+   "RTHI": 57,
+   "RANK": 48
+  }
+ },
+ "Subject 2_DEF_07": {
+  "suspect_share": 0.0021,
+  "worst": {
+   "RKNE": 0.046,
+   "RTHI": 0.044
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 72,
+   "RKNE": 72,
+   "RTHI": 66,
+   "RANK": 48
+  }
+ },
+ "Subject 2_DEF_08": {
+  "suspect_share": 0.0075,
+  "worst": {
+   "LKNE": 0.283,
+   "LTHI": 0.03
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 71,
+   "RKNE": 71,
+   "RTHI": 60,
+   "RANK": 50
+  }
+ },
+ "Subject 2_DEF_09": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 72,
+   "RKNE": 72,
+   "RTHI": 63,
+   "RANK": 50
+  }
+ },
+ "Subject 2_DEF_11": {
+  "suspect_share": 0.028,
+  "worst": {
+   "LTIB": 0.379,
+   "LTHI": 0.275,
+   "LKNE": 0.27,
+   "RTHI": 0.242
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 73,
+   "RKNE": 73,
+   "RTHI": 67,
+   "RANK": 50
+  }
+ },
+ "Subject 2_DEF_12": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 75,
+   "RKNE": 75,
+   "RTHI": 64,
+   "RANK": 50
+  }
+ },
+ "Subject 2_DEF_16": {
+  "suspect_share": 0.0139,
+  "worst": {
+   "LKNE": 0.232,
+   "LTIB": 0.228,
+   "STRN": 0.123
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 72,
+   "RKNE": 72,
+   "RTHI": 59,
+   "RANK": 49
+  }
+ },
+ "Subject 2_FTW_01": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 38,
+   "CLAV": 38,
+   "C7": 25
+  }
+ },
+ "Subject 2_FTW_02": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 39,
+   "CLAV": 39
+  }
+ },
+ "Subject 2_FTW_03": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 39,
+   "CLAV": 39
+  }
+ },
+ "Subject 2_FTW_04": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 39,
+   "CLAV": 39
+  }
+ },
+ "Subject 2_FTW_05": {
+  "suspect_share": 0.0003,
+  "worst": {
+   "LTHI": 0.013
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 60,
+   "RKNE": 60,
+   "RTHI": 42,
+   "STRN": 39
+  }
+ },
+ "Subject 2_FTW_06": {
+  "suspect_share": 0.001,
+  "worst": {
+   "LTHI": 0.043
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 60,
+   "RKNE": 60,
+   "RTHI": 40,
+   "RANK": 36
+  }
+ },
+ "Subject 2_FTW_07": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 61,
+   "RKNE": 61,
+   "RTHI": 43,
+   "RANK": 35
+  }
+ },
+ "Subject 2_FTW_08": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 61,
+   "RKNE": 61,
+   "RTHI": 48,
+   "RANK": 36
+  }
+ },
+ "Subject 2_FTW_09": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RFRM": 130,
+   "RELB": 130,
+   "RWRA": 123,
+   "RWRB": 88
+  }
+ },
+ "Subject 2_FTW_10": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 63,
+   "RKNE": 63,
+   "STRN": 63,
+   "CLAV": 63
+  }
+ },
+ "Subject 2_FTW_11": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 62,
+   "CLAV": 62,
+   "RTIB": 61,
+   "RKNE": 61
+  }
+ },
+ "Subject 2_FTW_12": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 62,
+   "CLAV": 62,
+   "RTIB": 60,
+   "RKNE": 60
+  }
+ },
+ "Subject 2_FTW_13_1": {
+  "suspect_share": 0.0003,
+  "worst": {
+   "RKNE": 0.013
+  },
+  "bone_length_shift_mm": {
+   "STRN": 64,
+   "CLAV": 64,
+   "RTIB": 61,
+   "RKNE": 61
+  }
+ },
+ "Subject 2_FTW_13_2": {
+  "suspect_share": 0.0009,
+  "worst": {
+   "LTHI": 0.04
+  },
+  "bone_length_shift_mm": {
+   "STRN": 63,
+   "CLAV": 63,
+   "RTIB": 62,
+   "RKNE": 62
+  }
+ },
+ "Subject 2_FTW_14_1": {
+  "suspect_share": 0.0114,
+  "worst": {
+   "LTIB": 0.228,
+   "LELB": 0.228,
+   "LTHI": 0.024
+  },
+  "bone_length_shift_mm": {
+   "RMT5": 95,
+   "RANK": 95,
+   "LFRM": 69,
+   "LELB": 69
+  }
+ },
+ "Subject 2_FTW_14_2": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 63,
+   "CLAV": 63,
+   "RTIB": 60,
+   "RKNE": 60
+  }
+ },
+ "Subject 2_FTW_20_1": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RHEE": 229,
+   "RANK": 229,
+   "RTIB": 60,
+   "RKNE": 60
+  }
+ },
+ "Subject 2_FTW_20_2": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 63,
+   "CLAV": 63,
+   "RTIB": 62,
+   "RKNE": 62
+  }
+ },
+ "Subject 2_FTW_21_1": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 63,
+   "CLAV": 63,
+   "RTIB": 61,
+   "RKNE": 61
+  }
+ },
+ "Subject 2_FTW_21_2": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 64,
+   "CLAV": 64,
+   "RTIB": 62,
+   "RKNE": 62
+  }
+ },
+ "Subject 2_FTW_22_1": {
+  "suspect_share": 0.0051,
+  "worst": {
+   "LELB": 0.213
+  },
+  "bone_length_shift_mm": {
+   "LTHI": 200,
+   "LSHO": 113,
+   "LELB": 113,
+   "LPSI": 112
+  }
+ },
+ "Subject 2_FTW_22_2": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 65,
+   "RKNE": 65,
+   "RTHI": 58,
+   "STRN": 41
+  }
+ },
+ "Subject 2_FTW_28": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 64,
+   "RKNE": 64,
+   "RTHI": 51,
+   "RTOE": 47
+  }
+ },
+ "Subject 2_FTW_29": {
+  "suspect_share": 0.0332,
+  "worst": {
+   "LTOE": 0.424,
+   "RTOE": 0.356,
+   "RMT5": 0.356,
+   "LSHO": 0.261
+  },
+  "bone_length_shift_mm": {
+   "RTOE": 173,
+   "RHEE": 173,
+   "LSHO": 137,
+   "LELB": 137
+  }
+ },
+ "Subject 2_FTW_30": {
+  "suspect_share": 0.0855,
+  "worst": {
+   "LMT5": 0.481,
+   "LANK": 0.327,
+   "LTIB": 0.322,
+   "LTHI": 0.322
+  },
+  "bone_length_shift_mm": {
+   "RWRA": 628,
+   "RFRM": 628,
+   "RTHI": 539,
+   "LSHO": 437
+  }
+ },
+ "Subject 2_FTW_31": {
+  "suspect_share": 0.0003,
+  "worst": {
+   "LKNE": 0.011
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 47,
+   "RKNE": 47,
+   "RTHI": 38,
+   "STRN": 37
+  }
+ },
+ "Subject 2_HIT_01": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 72,
+   "RKNE": 72,
+   "RTHI": 62,
+   "RANK": 51
+  }
+ },
+ "Subject 2_HIT_02": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 70,
+   "RKNE": 70,
+   "RTHI": 54,
+   "RANK": 52
+  }
+ },
+ "Subject 2_HIT_03": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 71,
+   "RKNE": 71,
+   "RTHI": 56,
+   "RANK": 51
+  }
+ },
+ "Subject 2_HIT_04": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 70,
+   "RKNE": 70,
+   "RTHI": 55,
+   "RANK": 50
+  }
+ },
+ "Subject 2_HIT_05": {
+  "suspect_share": 0.0011,
+  "worst": {
+   "LTHI": 0.048
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 71,
+   "RKNE": 71,
+   "RTHI": 61,
+   "STRN": 59
+  }
+ },
+ "Subject 2_HIT_06": {
+  "suspect_share": 0.0074,
+  "worst": {
+   "RTIB": 0.271,
+   "STRN": 0.024,
+   "RANK": 0.017
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 77,
+   "RKNE": 77,
+   "RTHI": 72,
+   "RANK": 49
+  }
+ },
+ "Subject 2_HIT_08_01": {
+  "suspect_share": 0.0047,
+  "worst": {
+   "RKNE": 0.106,
+   "RTHI": 0.089
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 78,
+   "RKNE": 78,
+   "RTHI": 73,
+   "RANK": 52
+  }
+ },
+ "Subject 2_HIT_08_02": {
+  "suspect_share": 0.0021,
+  "worst": {
+   "RTHI": 0.075,
+   "RKNE": 0.014
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 74,
+   "RKNE": 74,
+   "RTHI": 70,
+   "RANK": 51
+  }
+ },
+ "Subject 2_HIT_08_03": {
+  "suspect_share": 0.0029,
+  "worst": {
+   "RTHI": 0.11,
+   "LTHI": 0.013
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 76,
+   "RKNE": 76,
+   "RTHI": 74,
+   "RANK": 50
+  }
+ },
+ "Subject 2_HIT_09": {
+  "suspect_share": 0.0013,
+  "worst": {
+   "RKNE": 0.02,
+   "LKNE": 0.014,
+   "RTHI": 0.012
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 76,
+   "RKNE": 76,
+   "RTHI": 68,
+   "RANK": 52
+  }
+ },
+ "Subject 2_HIT_13_01": {
+  "suspect_share": 0.0041,
+  "worst": {
+   "LFIN": 0.087,
+   "T10": 0.03,
+   "LTHI": 0.028,
+   "RWRA": 0.016
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 74,
+   "RKNE": 74,
+   "RTHI": 63,
+   "RANK": 53
+  }
+ },
+ "Subject 2_HIT_13_02": {
+  "suspect_share": 0.0071,
+  "worst": {
+   "RKNE": 0.103,
+   "LTHI": 0.075,
+   "LASI": 0.053,
+   "RTHI": 0.034
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 78,
+   "RKNE": 78,
+   "RTHI": 72,
+   "RANK": 51
+  }
+ },
+ "Subject 2_IDL-01": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {}
+ },
+ "Subject 2_IDL-04": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {}
+ },
+ "Subject 2_IDL-05": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RSHO": 26,
+   "RELB": 26
+  }
+ },
+ "Subject 2_IDL-06": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {}
+ },
+ "Subject 2_IDL-07": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {}
+ },
+ "Subject 2_IDL-08_1": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {}
+ },
+ "Subject 2_IDL-09_1": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {}
+ },
+ "Subject 2_IDL-09_2": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {}
+ },
+ "Subject 2_IDL-10_1": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RSHO": 27,
+   "RELB": 27
+  }
+ },
+ "Subject 2_IDL-10_2": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 27,
+   "CLAV": 27
+  }
+ },
+ "Subject 2_IDL-11_1": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 40,
+   "CLAV": 40,
+   "C7": 26
+  }
+ },
+ "Subject 2_IDL-11_2": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {}
+ },
+ "Subject 2_IDL-12": {
+  "suspect_share": 0.0009,
+  "worst": {
+   "LASI": 0.037
+  },
+  "bone_length_shift_mm": {
+   "STRN": 26,
+   "CLAV": 26
+  }
+ },
+ "Subject 2_IDL-13": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {}
+ },
+ "Subject 2_IDL-14": {
+  "suspect_share": 0.0009,
+  "worst": {
+   "RWRA": 0.013,
+   "RFIN": 0.012
+  },
+  "bone_length_shift_mm": {
+   "STRN": 26,
+   "CLAV": 26
+  }
+ },
+ "Subject 2_IDL-15": {
+  "suspect_share": 0.0008,
+  "worst": {
+   "RUPA": 0.033
+  },
+  "bone_length_shift_mm": {}
+ },
  "Subject 2_IDL-16": {
   "suspect_share": 0.0001,
   "worst": {},
@@ -29,7 +812,8 @@
   "bone_length_shift_mm": {
    "STRN": 38,
    "CLAV": 38,
-   "C7": 31
+   "C7": 31,
+   "RHIP": 26
   }
  },
  "Subject 2_IDL-20": {
@@ -41,47 +825,661 @@
    "C7": 29
   }
  },
- "Subject 2_CHM_07_02": {
-  "suspect_share": 0.0086,
-  "worst": {
-   "LKNE": 0.133,
-   "LTHI": 0.122,
-   "LTIB": 0.107
-  },
-  "bone_length_shift_mm": {
-   "RTIB": 68,
-   "RKNE": 68,
-   "RTHI": 58,
-   "STRN": 41
-  }
- },
- "Subject 2_CHM_09": {
-  "suspect_share": 0.0325,
-  "worst": {
-   "RTIB": 0.387,
-   "RKNE": 0.373,
-   "LTHI": 0.111,
-   "LWRA": 0.089
-  },
-  "bone_length_shift_mm": {
-   "RTHI": 173,
-   "RTIB": 148,
-   "RKNE": 148,
-   "RANK": 141
-  }
- },
- "Subject 2_HIT_09": {
+ "Subject 2_KCK_01_1": {
   "suspect_share": 0.0013,
   "worst": {
-   "RKNE": 0.02,
-   "LKNE": 0.014,
-   "RTHI": 0.012
+   "RTIB": 0.035,
+   "RKNE": 0.013
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 86,
+   "RKNE": 86,
+   "RTHI": 58,
+   "RANK": 47
+  }
+ },
+ "Subject 2_KCK_01_2": {
+  "suspect_share": 0.0222,
+  "worst": {
+   "LHIP": 0.415,
+   "LASI": 0.403,
+   "LTHI": 0.041,
+   "LTOE": 0.024
   },
   "bone_length_shift_mm": {
    "RTIB": 76,
    "RKNE": 76,
+   "RTHI": 61,
+   "RANK": 38
+  }
+ },
+ "Subject 2_KCK_03": {
+  "suspect_share": 0.0014,
+  "worst": {
+   "LTHI": 0.04,
+   "RTHI": 0.017
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 73,
+   "RKNE": 73,
+   "RTHI": 65,
+   "RANK": 38
+  }
+ },
+ "Subject 2_KCK_04": {
+  "suspect_share": 0.0018,
+  "worst": {
+   "LTHI": 0.042,
+   "LKNE": 0.016,
+   "LTIB": 0.014
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 75,
+   "RKNE": 75,
+   "RTHI": 62,
+   "STRN": 44
+  }
+ },
+ "Subject 2_KCK_05": {
+  "suspect_share": 0.0018,
+  "worst": {
+   "LTHI": 0.065
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 74,
+   "RKNE": 74,
+   "RTHI": 65,
+   "RANK": 38
+  }
+ },
+ "Subject 2_KCK_06": {
+  "suspect_share": 0.0167,
+  "worst": {
+   "LTHI": 0.442,
+   "LELB": 0.23,
+   "LKNE": 0.015
+  },
+  "bone_length_shift_mm": {
+   "LWRA": 114,
+   "LELB": 114,
+   "LWRB": 95,
+   "RTIB": 61
+  }
+ },
+ "Subject 2_KCK_09_01": {
+  "suspect_share": 0.0005,
+  "worst": {
+   "RTHI": 0.011
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 73,
+   "RKNE": 73,
+   "RTHI": 65,
+   "RANK": 42
+  }
+ },
+ "Subject 2_KCK_09_02": {
+  "suspect_share": 0.0021,
+  "worst": {
+   "LTIB": 0.044,
+   "RKNE": 0.021,
+   "LTHI": 0.018
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 76,
+   "RKNE": 76,
+   "RTHI": 70,
+   "LTHI": 62
+  }
+ },
+ "Subject 2_KCK_09_03": {
+  "suspect_share": 0.003,
+  "worst": {
+   "LTHI": 0.071,
+   "RKNE": 0.033,
+   "RTHI": 0.016
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 87,
+   "RKNE": 87,
+   "RTHI": 61,
+   "RANK": 51
+  }
+ },
+ "Subject 2_KCK_09_04": {
+  "suspect_share": 0.023,
+  "worst": {
+   "LUPA": 0.269,
+   "LELB": 0.256,
+   "LSHO": 0.244,
+   "LTHI": 0.078
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 77,
+   "RKNE": 77,
+   "RTHI": 66,
+   "RANK": 42
+  }
+ },
+ "Subject 2_KCK_12_01": {
+  "suspect_share": 0.0016,
+  "worst": {
+   "LTHI": 0.068
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 73,
+   "RKNE": 73,
+   "RTHI": 57,
+   "RANK": 37
+  }
+ },
+ "Subject 2_KCK_12_02": {
+  "suspect_share": 0.0066,
+  "worst": {
+   "LKNE": 0.157,
+   "LTIB": 0.061,
+   "LTHI": 0.06
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 71,
+   "RKNE": 71,
+   "RTHI": 58,
+   "STRN": 46
+  }
+ },
+ "Subject 2_KCK_12_03": {
+  "suspect_share": 0.001,
+  "worst": {
+   "LTHI": 0.031
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 70,
+   "RKNE": 70,
+   "RTHI": 59,
+   "STRN": 41
+  }
+ },
+ "Subject 2_KCK_12_04": {
+  "suspect_share": 0.0286,
+  "worst": {
+   "LTHI": 0.407,
+   "LTIB": 0.399,
+   "LANK": 0.218,
+   "LKNE": 0.157
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 69,
+   "RKNE": 69,
+   "RTHI": 60,
+   "LTIB": 57
+  }
+ },
+ "Subject 2_KCK_13_01": {
+  "suspect_share": 0.0162,
+  "worst": {
+   "LTIB": 0.308,
+   "LKNE": 0.295,
+   "LTHI": 0.029,
+   "RKNE": 0.021
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 77,
+   "RKNE": 77,
    "RTHI": 68,
-   "RANK": 52
+   "LTHI": 49
+  }
+ },
+ "Subject 2_KCK_13_02": {
+  "suspect_share": 0.0023,
+  "worst": {
+   "LTHI": 0.058,
+   "RKNE": 0.02,
+   "RTHI": 0.017
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 73,
+   "RKNE": 73,
+   "RTHI": 62,
+   "RANK": 40
+  }
+ },
+ "Subject 2_KCK_13_03": {
+  "suspect_share": 0.004,
+  "worst": {
+   "LTHI": 0.085,
+   "RTIB": 0.046,
+   "RKNE": 0.03
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 87,
+   "RKNE": 87,
+   "RTHI": 68,
+   "STRN": 46
+  }
+ },
+ "Subject 2_KCK_13_04": {
+  "suspect_share": 0.0025,
+  "worst": {
+   "LTHI": 0.068,
+   "RTHI": 0.015,
+   "RKNE": 0.01
+  },
+  "bone_length_shift_mm": {
+   "T10": 97,
+   "STRN": 97,
+   "C7": 86,
+   "RTIB": 69
+  }
+ },
+ "Subject 2_KCK_14": {
+  "suspect_share": 0.0113,
+  "worst": {
+   "LTHI": 0.457,
+   "LKNE": 0.018
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 72,
+   "RKNE": 72,
+   "RTHI": 60,
+   "RANK": 39
+  }
+ },
+ "Subject 2_KCK_15": {
+  "suspect_share": 0.0022,
+  "worst": {
+   "LTHI": 0.056,
+   "RPSI": 0.015,
+   "RKNE": 0.014
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 76,
+   "RKNE": 76,
+   "RTHI": 65,
+   "STRN": 44
+  }
+ },
+ "Subject 2_KCK_16_01": {
+  "suspect_share": 0.0015,
+  "worst": {
+   "LTHI": 0.028,
+   "RTIB": 0.018
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 70,
+   "RKNE": 70,
+   "RTHI": 61,
+   "STRN": 44
+  }
+ },
+ "Subject 2_KCK_16_02": {
+  "suspect_share": 0.0025,
+  "worst": {
+   "LTHI": 0.072,
+   "RTIB": 0.016,
+   "STRN": 0.011
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 83,
+   "RKNE": 83,
+   "RTHI": 69,
+   "RANK": 49
+  }
+ },
+ "Subject 2_KCK_22": {
+  "suspect_share": 0.0017,
+  "worst": {
+   "STRN": 0.054
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 73,
+   "RKNE": 73,
+   "RTHI": 65,
+   "STRN": 58
+  }
+ },
+ "Subject 2_KCK_23_01": {
+  "suspect_share": 0.0459,
+  "worst": {
+   "LFIN": 0.473,
+   "LWRB": 0.47,
+   "CLAV": 0.463,
+   "LWRA": 0.445
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 73,
+   "RKNE": 73,
+   "RTHI": 66,
+   "RANK": 37
+  }
+ },
+ "Subject 2_KCK_23_02": {
+  "suspect_share": 0.001,
+  "worst": {
+   "RKNE": 0.016,
+   "LTHI": 0.012
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 77,
+   "RKNE": 77,
+   "RTHI": 67,
+   "RANK": 40
+  }
+ },
+ "Subject 2_KCK_24": {
+  "suspect_share": 0.043,
+  "worst": {
+   "RTOE": 0.451,
+   "RMT5": 0.418,
+   "RANK": 0.415,
+   "RHEE": 0.414
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 74,
+   "RKNE": 74,
+   "RTHI": 69,
+   "STRN": 42
+  }
+ },
+ "Subject 2_KCK_25": {
+  "suspect_share": 0.0303,
+  "worst": {
+   "RMT5": 0.364,
+   "RTOE": 0.363,
+   "RHEE": 0.336,
+   "RANK": 0.064
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 75,
+   "RKNE": 75,
+   "RTHI": 60,
+   "STRN": 39
+  }
+ },
+ "Subject 2_KCK_26_01": {
+  "suspect_share": 0.0104,
+  "worst": {
+   "LTIB": 0.33,
+   "RTHI": 0.044,
+   "RKNE": 0.031,
+   "LTHI": 0.018
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 76,
+   "RKNE": 76,
+   "RTHI": 73,
+   "RANK": 39
+  }
+ },
+ "Subject 2_KCK_26_02": {
+  "suspect_share": 0.0117,
+  "worst": {
+   "LTIB": 0.245,
+   "LELB": 0.097,
+   "LTHI": 0.064,
+   "LFRM": 0.043
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 75,
+   "RKNE": 75,
+   "RTHI": 71,
+   "RANK": 40
+  }
+ },
+ "Subject 2_KCK_26_03": {
+  "suspect_share": 0.0144,
+  "worst": {
+   "LPSI": 0.444,
+   "LTHI": 0.043,
+   "RKNE": 0.029,
+   "RTHI": 0.028
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 74,
+   "RKNE": 74,
+   "RTHI": 62,
+   "STRN": 48
+  }
+ },
+ "Subject 2_KCK_26_04": {
+  "suspect_share": 0.025,
+  "worst": {
+   "RHEE": 0.379,
+   "LELB": 0.164,
+   "RTOE": 0.16,
+   "RANK": 0.115
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 65,
+   "RKNE": 65,
+   "RTHI": 59,
+   "STRN": 59
+  }
+ },
+ "Subject 2_KCK_30": {
+  "suspect_share": 0.0048,
+  "worst": {
+   "LTHI": 0.102,
+   "RTIB": 0.041,
+   "RKNE": 0.033,
+   "LHIP": 0.018
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 75,
+   "RKNE": 75,
+   "RTHI": 66,
+   "LTHI": 62
+  }
+ },
+ "Subject 2_KCK_31": {
+  "suspect_share": 0.0025,
+  "worst": {
+   "LTHI": 0.085
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 74,
+   "RKNE": 74,
+   "RTHI": 63,
+   "STRN": 49
+  }
+ },
+ "Subject 2_KCK_32_01": {
+  "suspect_share": 0.0023,
+  "worst": {
+   "RKNE": 0.042,
+   "LTHI": 0.024,
+   "LKNE": 0.014,
+   "RTHI": 0.01
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 74,
+   "RKNE": 74,
+   "RTHI": 71,
+   "STRN": 45
+  }
+ },
+ "Subject 2_KCK_32_02": {
+  "suspect_share": 0.0088,
+  "worst": {
+   "LASI": 0.081,
+   "RKNE": 0.06,
+   "LTHI": 0.038,
+   "RASI": 0.036
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 74,
+   "RKNE": 74,
+   "RTHI": 60,
+   "RANK": 40
+  }
+ },
+ "Subject 2_KCK_33_01": {
+  "suspect_share": 0.0382,
+  "worst": {
+   "RMT5": 0.423,
+   "LFRM": 0.408,
+   "RANK": 0.4,
+   "RKNE": 0.229
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 72,
+   "RKNE": 72,
+   "RTHI": 55,
+   "STRN": 45
+  }
+ },
+ "Subject 2_KCK_33_02": {
+  "suspect_share": 0.0378,
+  "worst": {
+   "RMT5": 0.378,
+   "RTOE": 0.375,
+   "RANK": 0.371,
+   "RHEE": 0.344
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 77,
+   "RKNE": 77,
+   "RTHI": 60,
+   "RANK": 33
+  }
+ },
+ "Subject 2_KCK_34_01": {
+  "suspect_share": 0.0021,
+  "worst": {
+   "LTHI": 0.055,
+   "LTIB": 0.017,
+   "RKNE": 0.012
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 71,
+   "RKNE": 71,
+   "RTHI": 60,
+   "RANK": 40
+  }
+ },
+ "Subject 2_KCK_34_02": {
+  "suspect_share": 0.0035,
+  "worst": {
+   "LTIB": 0.076,
+   "LKNE": 0.061
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 71,
+   "RKNE": 71,
+   "RTHI": 59,
+   "RANK": 40
+  }
+ },
+ "Subject 2_PNF_01_01": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 69,
+   "RKNE": 69,
+   "RANK": 42,
+   "RTHI": 42
+  }
+ },
+ "Subject 2_PNF_01_02": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 70,
+   "RKNE": 70,
+   "T10": 44,
+   "STRN": 44
+  }
+ },
+ "Subject 2_PNF_02_01": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 70,
+   "RKNE": 70,
+   "RTHI": 49,
+   "RANK": 42
+  }
+ },
+ "Subject 2_PNF_02_02": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 71,
+   "RKNE": 71,
+   "RTHI": 54,
+   "RANK": 44
+  }
+ },
+ "Subject 2_PNF_05": {
+  "suspect_share": 0.0003,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 74,
+   "RKNE": 74,
+   "RTHI": 55,
+   "STRN": 42
+  }
+ },
+ "Subject 2_PNF_06": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 73,
+   "RKNE": 73,
+   "RTHI": 58,
+   "RANK": 42
+  }
+ },
+ "Subject 2_PNF_07": {
+  "suspect_share": 0.0163,
+  "worst": {
+   "LKNE": 0.344,
+   "LTIB": 0.338
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 71,
+   "RKNE": 71,
+   "RTHI": 55,
+   "RANK": 45
+  }
+ },
+ "Subject 2_PNF_08": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 67,
+   "RKNE": 67,
+   "RTHI": 54,
+   "RANK": 46
+  }
+ },
+ "Subject 2_PNF_09": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 68,
+   "RKNE": 68,
+   "RTHI": 57,
+   "RANK": 46
+  }
+ },
+ "Subject 2_PNF_10": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "RTIB": 69,
+   "RKNE": 69,
+   "RTHI": 59,
+   "RANK": 47
+  }
+ },
+ "Subject 2_TPose01": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "LSHO": 31,
+   "LELB": 31,
+   "STRN": 25,
+   "CLAV": 25
   }
  }
 }

@@ -256,57 +256,57 @@
   "zero_marker_offsets": [],
   "optical_roots_after_trial_import": 1,
   "trial_range_120hz": [
-    670,
-    820
+    668,
+    818
   ],
   "trial_frames_120hz": 151,
-  "floor_lift_cm": 0.23,
-  "lowest_ball_height_cm": 0.82,
+  "floor_lift_cm": -0.52,
+  "lowest_ball_height_cm": 1.07,
   "bone_vs_marker_distance": {
     "pelvis": {
       "median_cm": 16.8,
       "p95_cm": 17.0,
-      "max_cm": 17.0
+      "max_cm": 17.1
     },
     "head": {
-      "median_cm": 16.8,
-      "p95_cm": 17.6,
-      "max_cm": 17.8
+      "median_cm": 17.3,
+      "p95_cm": 18.3,
+      "max_cm": 18.3
     },
     "foot_l": {
-      "median_cm": 3.1,
-      "p95_cm": 3.3,
-      "max_cm": 3.4
+      "median_cm": 4.6,
+      "p95_cm": 5.0,
+      "max_cm": 5.0
     },
     "foot_r": {
-      "median_cm": 5.3,
-      "p95_cm": 5.5,
-      "max_cm": 5.5
+      "median_cm": 5.4,
+      "p95_cm": 5.6,
+      "max_cm": 5.6
     },
     "hand_l": {
-      "median_cm": 14.3,
-      "p95_cm": 15.3,
-      "max_cm": 15.5
+      "median_cm": 15.0,
+      "p95_cm": 16.2,
+      "max_cm": 16.3
     },
     "hand_r": {
-      "median_cm": 11.0,
-      "p95_cm": 11.6,
-      "max_cm": 11.6
+      "median_cm": 11.4,
+      "p95_cm": 11.9,
+      "max_cm": 12.0
     }
   },
   "left_right_swapped_samples": 0,
   "samples_checked": 38,
   "foot_bone_height_cm": {
     "l": {
-      "min": 8.7,
-      "median": 12.1
+      "min": 7.4,
+      "median": 10.9
     },
     "r": {
-      "min": 69.2,
-      "median": 78.8
+      "min": 68.6,
+      "median": 77.2
     }
   },
-  "worst_foot_frame_120hz": 763,
+  "worst_foot_frame_120hz": 769,
   "baked_root": {
     "was": "RIG_Body_Medium",
     "scaling": [
@@ -328,12 +328,12 @@
     "pelvis_rot_keys": 76,
     "pelvis_start_cm": [
       10.3,
-      87.9,
+      88.8,
       9.0
     ],
     "pelvis_end_cm": [
       10.4,
-      88.6,
+      89.5,
       9.0
     ]
   },

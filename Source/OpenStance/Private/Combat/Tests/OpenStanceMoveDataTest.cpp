@@ -132,6 +132,12 @@ bool FOpenStanceMoveDataMontageTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the right-leg montage wins for the right leg"), Row.ResolveMontage(EOpenStanceLegSide::Right, true).ToSoftObjectPath(), Row.RightLegMontage.ToSoftObjectPath());
 	TestEqual(TEXT("the left leg still falls back"), Row.ResolveMontage(EOpenStanceLegSide::Left, true).ToSoftObjectPath(), Row.PlaceholderMontage.ToSoftObjectPath());
 	TestFalse(TEXT("one leg is not production animation"), Row.HasProductionAnimation());
+
+	TestEqual(TEXT("a lead-leg throw without a lead capture plays the leg's montage"), Row.ResolveMontage(EOpenStanceLegSide::Right, true, true).ToSoftObjectPath(), Row.RightLegMontage.ToSoftObjectPath());
+	Row.RightLegLeadMontage = TSoftObjectPtr<UAnimMontage>(FSoftObjectPath(TEXT("/Game/Test/AM_Lead_Right.AM_Lead_Right")));
+	TestEqual(TEXT("a lead-leg throw plays the lead capture"), Row.ResolveMontage(EOpenStanceLegSide::Right, true, true).ToSoftObjectPath(), Row.RightLegLeadMontage.ToSoftObjectPath());
+	TestEqual(TEXT("a back-leg throw keeps the leg's montage"), Row.ResolveMontage(EOpenStanceLegSide::Right, false, true).ToSoftObjectPath(), Row.RightLegMontage.ToSoftObjectPath());
+	TestEqual(TEXT("the other leg's lead throw still falls back"), Row.ResolveMontage(EOpenStanceLegSide::Left, true, true).ToSoftObjectPath(), Row.PlaceholderMontage.ToSoftObjectPath());
 	return true;
 }
 

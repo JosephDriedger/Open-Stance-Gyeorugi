@@ -314,6 +314,44 @@ private:
 	/** Builds the character fighters on the shape fighters' actors; returns false (shapes stay visible) if assets are missing. */
 	bool BuildFighterMeshes();
 
+	/**
+	 * Scoring by collision: hands the match where each fighter's animated skeleton is (head, spine, clavicles, foot guards,
+	 * gloves; FOpenStanceMatchSim::SetFighterPose), before it steps. A fighter with no skeleton showing gets none, and
+	 * the match falls back to the synthetic strike path for it.
+	 */
+	void PushFighterPoses();
+
+	/**
+	 * Knockdowns (GDD 8.10): a knocked-down fighter falls by physics, its ragdoll (Tools/Unreal/build_ragdolls.py,
+	 * /Game/Characters/Fighters/Ragdoll/PHYS_<mesh>) pushed by the hit away from the attacker, so it lands wherever the
+	 * hit sends it; a failed landing only lets go. Once down, it gets up from where it lies: the landed pose blends into
+	 * the get-up for how it lies (AS_GetUp_Back, _Front, _Side and their _Mirror, Tools/Blender/build_getups.py), placed
+	 * on the landed body and timed to end as the match stands the fighter up. True while the fall drives the body.
+	 */
+	bool UpdateFall(int32 Index, const struct FOpenStanceFighterSim& Fighter);
+	bool StartRagdoll(int32 Index, const struct FOpenStanceFighterSim& Fighter);
+	void StartGetUp(int32 Index, const struct FOpenStanceFighterSim& Fighter, float SecondsLeft);
+	void EndFall(int32 Index);
+
+	struct FFallView
+	{
+		bool bRagdoll = false;
+		bool bGettingUp = false;
+		double GetUpStart = 0.0;
+		float GetUpRate = 1.0f;
+		float StartYaw = 0.0f;
+		UAnimSequenceBase* GetUp = nullptr;
+	};
+	FFallView FallView[2];
+
+	/** The get-ups: Back, Front, Side, then their _Mirror (right lead; lying on the left side). */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> GetUpClips[6];
+
+	/** The mat a falling body lands on (an invisible floor under the arena). */
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> FallFloor;
+
 	/** Places, mirrors and poses fighter Index for this tick. Overall is the fraction of the technique's clip. */
 	void UpdateFighterMesh(int32 Index, const FVector& Base, const FQuat& BodyRotation, const struct FOpenStanceFighterSim& Fighter,
 		const struct FOpenStanceAttackRequest* Attack, float Overall);

@@ -287,6 +287,19 @@ EOpenStanceBodyZone FOpenStanceHitRegistry::ZoneTouched(const FOpenStanceFighter
 		return Horizontal <= Radius + LimbRadius + Tolerance;
 	};
 
+	// Posed from the skeleton: the head is a ball on the real head, wherever the body has taken it.
+	const bool bHeadBall = Body.bPosed;
+	const auto InHead = [&]()
+	{
+		float Bottom, Top, Radius;
+		GetZoneBounds(Body, EOpenStanceBodyZone::Head, Tuning, Bottom, Top, Radius);
+		return FVector::Dist(Point, Body.HeadCentre) <= Radius + LimbRadius + Tolerance;
+	};
+	if (bHeadBall && InHead())
+	{
+		return EOpenStanceBodyZone::Head;
+	}
+
 	if (Body.Protector)
 	{
 		// The trunk scores only on the chest protector itself: a glove or foot guard has to touch the shell. Above it the
@@ -296,7 +309,7 @@ EOpenStanceBodyZone FOpenStanceHitRegistry::ZoneTouched(const FOpenStanceFighter
 		{
 			return EOpenStanceBodyZone::Trunk;
 		}
-		if (Height >= HeadBottom && Height <= Body.HeightCm + Tolerance)
+		if (!bHeadBall && Height >= HeadBottom && Height <= Body.HeightCm + Tolerance)
 		{
 			return InCylinder(EOpenStanceBodyZone::Head) ? EOpenStanceBodyZone::Head : EOpenStanceBodyZone::None;
 		}
@@ -312,14 +325,25 @@ EOpenStanceBodyZone FOpenStanceHitRegistry::ZoneTouched(const FOpenStanceFighter
 		return EOpenStanceBodyZone::None;
 	}
 	// No protector: the height picks the zone; the tolerance only widens it sideways and at the very top and bottom.
+	if (bHeadBall && Height >= HeadBottom)
+	{
+		return EOpenStanceBodyZone::None;   // the head ball was missed
+	}
 	const EOpenStanceBodyZone Zone = Height >= HeadBottom ? EOpenStanceBodyZone::Head
 		: Height >= BeltLine ? EOpenStanceBodyZone::Trunk
 		: EOpenStanceBodyZone::BelowBelt;
 	return InCylinder(Zone) ? Zone : EOpenStanceBodyZone::None;
 }
 
+float FOpenStanceHitRegistry::HeadKickHeightCm(const FOpenStanceFighterBody& Attacker, const FOpenStanceFighterBody& Defender, int32 Flexibility, const FOpenStanceHitTuning& Tuning)
+{
+	const float HeadMiddle = Defender.Root.Z + Defender.HeightCm * 0.5f * (Tuning.HeadBottomFraction + 1.0f);
+	const float Supple = FMath::Clamp((static_cast<float>(Flexibility) - 40.0f) / (108.0f - 40.0f), 0.0f, 1.0f);
+	return HeadMiddle + Tuning.HeadKickOvershootMaxCm * Supple - Attacker.Root.Z;
+}
+
 FVector FOpenStanceHitRegistry::SyntheticTip(const FOpenStanceFighterBody& Attacker, const FVector& FacingXY, const FOpenStanceMoveRow& Row, float Progress, const FOpenStanceHitTuning& Tuning,
-	EOpenStanceLegSide Leg)
+	EOpenStanceLegSide Leg, float HeadKickHeightCm)
 {
 	const float Alpha = FMath::Clamp(Progress, 0.0f, 1.0f);
 	const float Smooth = Alpha * Alpha * (3.0f - 2.0f * Alpha);
@@ -328,7 +352,8 @@ FVector FOpenStanceHitRegistry::SyntheticTip(const FOpenStanceFighterBody& Attac
 	const bool bHead = Row.Target == EOpenStanceTarget::Head;
 	const bool bPunch = Row.Technique == EOpenStanceTechnique::Punch;
 	// Head kicks at the face, body kicks at the protector's middle, a punch at the chest.
-	const float Height = Attacker.HeightCm * (bHead ? 0.90f : bPunch ? 0.76f : 0.70f);
+	// A head kick given its height (HeadKickHeightCm: the defender's head, plus what Flexibility allows) goes there.
+	const float Height = bHead && HeadKickHeightCm >= 0.0f ? HeadKickHeightCm : Attacker.HeightCm * (bHead ? 0.90f : bPunch ? 0.76f : 0.70f);
 	const FVector Forward = FVector(FacingXY.X, FacingXY.Y, 0.0).GetSafeNormal();
 	const FVector Right(-Forward.Y, Forward.X, 0.0);
 
@@ -387,7 +412,9 @@ bool FOpenStanceHitRegistry::Trace(const FOpenStanceHitContext& Context, TArray<
 	const float Gap = static_cast<float>(FVector2D::Distance(FVector2D(Context.Attacker.Root.X, Context.Attacker.Root.Y), FVector2D(Context.Defender.Root.X, Context.Defender.Root.Y)));
 	float Bottom, Top, TrunkRadius;
 	GetZoneBounds(Context.Defender, EOpenStanceBodyZone::Trunk, Tuning, Bottom, Top, TrunkRadius);
-	if (Gap > Reach + TrunkRadius + Tuning.AlignmentToleranceCm)
+	// A posed attacker's strike is where its animated limb really went, so only touching decides; the row's reach is
+	// for the synthetic path.
+	if (!Context.Attacker.bPosed && Gap > Reach + TrunkRadius + Tuning.AlignmentToleranceCm)
 	{
 		Debug.bOutOfRange = true;
 		Debug.Ignored = TEXT("out of range");

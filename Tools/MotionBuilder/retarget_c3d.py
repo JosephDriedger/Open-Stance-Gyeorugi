@@ -170,7 +170,11 @@ try:
     report['optical_yaw_deg'] = -yaw
     report['facing_check'] = {'pelvis_forward': fwd, 'left': left,
                               'pelvis_marker_skew_deg': round(math.degrees(math.atan2(fwd[0], fwd[2])), 1)}
-    assert fwd[2] > 0.9 and left[0] > 0.9, f'orientation fix failed: fwd {fwd} left {left}'
+    # Only the heading is checked: the pelvis markers' forward line also tips down with the pelvis's tilt (Subject 2's
+    # ASIS sit 22-28 degrees below the PSIS in some takes' calibration poses), which is not a facing error.
+    flat = unit((fwd[0], 0.0, fwd[2]))
+    report['facing_check']['pelvis_tilt_deg'] = round(math.degrees(math.asin(max(-1.0, min(1.0, -fwd[1])))), 1)
+    assert flat[2] > 0.9 and left[0] > 0.9, f'orientation fix failed: fwd {fwd} left {left}'
 
     # 3. Joint centres from markers (cm). Marker radius ~0.7 cm.
     print('STAGE 3', flush=True)

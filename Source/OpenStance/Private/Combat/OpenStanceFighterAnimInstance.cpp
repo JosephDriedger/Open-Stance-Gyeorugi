@@ -8,6 +8,7 @@
 #include "BonePose.h"
 #include "Combat/OpenStanceProtectorProfiles.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "TwoBoneIK.h"
 #include "Engine/SkeletalMesh.h"
 
 namespace
@@ -150,6 +151,22 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		LayerKick = Fighter->LayerKick;
 		LayerGuard = Fighter->LayerGuard;
 		LayerGuardTime = Fighter->LayerGuardTime;
+		ReachKick = Fighter->ReachKick;
+		bReachLeftLeg = Fighter->bReachLeftLeg;
+		ReachImpactTime = Fighter->ReachImpactTime;
+		ReachTargetCm = Fighter->ReachTargetCm;
+		const bool bHold = Fighter->Snapshot.Num() > 0 && Fighter->SnapshotElapsed < Fighter->SnapshotBlend;
+		if (bHold)
+		{
+			Snapshot = Fighter->Snapshot;
+			const float A = FMath::Clamp(Fighter->SnapshotElapsed / FMath::Max(Fighter->SnapshotBlend, 0.001f), 0.0f, 1.0f);
+			SnapshotWeight = 1.0f - A * A * (3.0f - 2.0f * A);
+		}
+		else
+		{
+			Snapshot.Reset();
+			SnapshotWeight = 0.0f;
+		}
 	}
 
 	virtual bool Evaluate(FPoseContext& Output) override
@@ -184,6 +201,23 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			const float Weight = Alpha * Alpha * (3.0f - 2.0f * Alpha);
 			FAnimationRuntime::BlendTwoPosesTogetherInPlace(Pose, OldPose, Weight);
 		}
+		if (ReachKick && Clip == ReachKick)
+		{
+			ReachHeadKick(Output);
+		}
+		if (SnapshotWeight > 0.0f && Snapshot.Num() > 0)
+		{
+			// From the held pose (a landed ragdoll) into the clip.
+			const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+			for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+			{
+				const int32 Mesh = Bones.MakeMeshPoseIndex(Bone).GetInt();
+				if (Snapshot.IsValidIndex(Mesh))
+				{
+					Output.Pose[Bone].BlendWith(Snapshot[Mesh], SnapshotWeight);
+				}
+			}
+		}
 		FMemory::Memzero(DentWeights, sizeof(DentWeights));
 		FoldWeights[0] = FoldWeights[1] = 0.0f;
 		Breathe(Output);
@@ -204,6 +238,104 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			RestArmsOnProtector(Output);
 		}
 		return true;
+	}
+
+	/** UOpenStanceFighterAnimInstance::SetKickReach: the kicking foot to the match's head-kick height. */
+	void ReachHeadKick(FPoseContext& Output)
+	{
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		const auto Find = [&Bones](const TCHAR* Name)
+		{
+			const int32 Mesh = Bones.GetPoseBoneIndexForBoneName(FName(Name));
+			return Mesh == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Mesh));
+		};
+		const TCHAR* KickNames[3] = { bReachLeftLeg ? TEXT("thigh_l") : TEXT("thigh_r"), bReachLeftLeg ? TEXT("calf_l") : TEXT("calf_r"), bReachLeftLeg ? TEXT("foot_l") : TEXT("foot_r") };
+		const TCHAR* SupportNames[3] = { bReachLeftLeg ? TEXT("thigh_r") : TEXT("thigh_l"), bReachLeftLeg ? TEXT("calf_r") : TEXT("calf_l"), bReachLeftLeg ? TEXT("foot_r") : TEXT("foot_l") };
+		FCompactPoseBoneIndex K[3] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
+		FCompactPoseBoneIndex S[3] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
+		for (int32 i = 0; i < 3; ++i)
+		{
+			K[i] = Find(KickNames[i]);
+			S[i] = Find(SupportNames[i]);
+			if (K[i] == INDEX_NONE || S[i] == INDEX_NONE)
+			{
+				return;
+			}
+		}
+		const FCompactPoseBoneIndex Pelvis = Find(TEXT("pelvis"));
+		if (Pelvis == INDEX_NONE)
+		{
+			return;
+		}
+
+		// The capture's own foot height at the impact, once per kick.
+		if (PeakClip != ReachKick || PeakTime != ReachImpactTime || bPeakLeft != bReachLeftLeg)
+		{
+			FPoseContext At(Output);
+			FAnimationPoseData AtPose(At);
+			ReachKick->GetAnimationPose(AtPose, FAnimExtractContext(static_cast<double>(ReachImpactTime)));
+			FCSPose<FCompactPose> AtComponent;
+			AtComponent.InitPose(At.Pose);
+			PeakFootCm = AtComponent.GetComponentSpaceTransform(K[2]).GetLocation().Z;
+			PeakClip = ReachKick;
+			PeakTime = ReachImpactTime;
+			bPeakLeft = bReachLeftLeg;
+		}
+		const float Change = ReachTargetCm - PeakFootCm;
+		const float Since = Time - ReachImpactTime;
+		const float Ramp = Since < 0.0f ? 1.0f + Since / UOpenStanceFighterAnimInstance::KickReachInSeconds
+			: 1.0f - Since / UOpenStanceFighterAnimInstance::KickReachOutSeconds;
+		const float R = FMath::Clamp(Ramp, 0.0f, 1.0f);
+		const float Weight = R * R * (3.0f - 2.0f * R);
+		if (Weight <= 0.0f || FMath::Abs(Change) < 0.5f)
+		{
+			return;
+		}
+
+		FCSPose<FCompactPose> Component;
+		Component.InitPose(Output.Pose);
+		const FTransform KickFoot = Component.GetComponentSpaceTransform(K[2]);
+		const FVector KickTarget = KickFoot.GetLocation() + FVector(0.0, 0.0, Change * Weight);
+		const FTransform SupportFoot = Component.GetComponentSpaceTransform(S[2]);
+
+		// A raise lifts the hips a little too (the support leg straightens, or its heel comes up).
+		const float Hip = Change > 0.0f
+			? FMath::Min(Change * UOpenStanceFighterAnimInstance::KickReachHipShare, UOpenStanceFighterAnimInstance::KickReachHipMaxCm) * Weight : 0.0f;
+		if (Hip > 0.0f)
+		{
+			const FCompactPoseBoneIndex PelvisParent = Bones.GetParentBoneIndex(Pelvis);
+			const FTransform ParentCS = PelvisParent == INDEX_NONE ? FTransform::Identity : Component.GetComponentSpaceTransform(PelvisParent);
+			FTransform PelvisCS = Component.GetComponentSpaceTransform(Pelvis);
+			PelvisCS.AddToTranslation(FVector(0.0, 0.0, Hip));
+			Output.Pose[Pelvis] = PelvisCS.GetRelativeTransform(ParentCS);
+			Component.InitPose(Output.Pose);
+		}
+
+		const auto Solve = [&Output, &Component, &Bones](const FCompactPoseBoneIndex* Leg, const FVector& Effector, const FQuat& FootRotation)
+		{
+			FTransform Thigh = Component.GetComponentSpaceTransform(Leg[0]);
+			FTransform Calf = Component.GetComponentSpaceTransform(Leg[1]);
+			FTransform Foot = Component.GetComponentSpaceTransform(Leg[2]);
+			// The knee keeps bending the way it bends: its pole is out past the knee from the hip-ankle line.
+			const FVector Line = (Foot.GetLocation() - Thigh.GetLocation()).GetSafeNormal();
+			FVector Out = Calf.GetLocation() - Thigh.GetLocation();
+			Out -= Line * (Out | Line);
+			const FVector Pole = Calf.GetLocation() + (Out.IsNearlyZero() ? FVector(0.0, 1.0, 0.0) : Out.GetSafeNormal()) * 50.0;
+			AnimationCore::SolveTwoBoneIK(Thigh, Calf, Foot, Pole, Effector, false, 1.0, 1.0);
+			Foot.SetRotation(FootRotation);
+			const FCompactPoseBoneIndex ThighParent = Bones.GetParentBoneIndex(Leg[0]);
+			const FTransform ParentCS = ThighParent == INDEX_NONE ? FTransform::Identity : Component.GetComponentSpaceTransform(ThighParent);
+			Output.Pose[Leg[0]] = Thigh.GetRelativeTransform(ParentCS);
+			Output.Pose[Leg[1]] = Calf.GetRelativeTransform(Thigh);
+			Output.Pose[Leg[2]] = Foot.GetRelativeTransform(Calf);
+		};
+		Solve(K, KickTarget, KickFoot.GetRotation());
+		if (Hip > 0.0f)
+		{
+			// the support foot stays planted under the raised hips
+			Component.InitPose(Output.Pose);
+			Solve(S, SupportFoot.GetLocation(), SupportFoot.GetRotation());
+		}
 	}
 
 	/** Each arm (the clavicle and every bone below it) of Into blended toward From by Weight, in local space. */
@@ -583,6 +715,17 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	UAnimSequenceBase* LayerKick = nullptr;
 	UAnimSequenceBase* LayerGuard = nullptr;
 	float LayerGuardTime = 0.0f;
+	TArray<FTransform> Snapshot;
+	float SnapshotWeight = 0.0f;
+	UAnimSequenceBase* ReachKick = nullptr;
+	bool bReachLeftLeg = false;
+	float ReachImpactTime = 0.0f;
+	float ReachTargetCm = 0.0f;
+	// The capture's own foot height at the impact, cached per kick
+	const UAnimSequenceBase* PeakClip = nullptr;
+	float PeakTime = -1.0f;
+	bool bPeakLeft = false;
+	float PeakFootCm = 0.0f;
 };
 
 void UOpenStanceFighterAnimInstance::ShowClip(UAnimSequenceBase* Clip, float Time, float BlendSeconds)
@@ -604,6 +747,21 @@ void UOpenStanceFighterAnimInstance::ShowGuardLayer(UAnimSequenceBase* Kick, UAn
 	LayerKick = Kick;
 	LayerGuard = Kick ? Guard : nullptr;
 	LayerGuardTime = LayerGuard ? FMath::Clamp(GuardTime, 0.0f, LayerGuard->GetPlayLength()) : 0.0f;
+}
+
+void UOpenStanceFighterAnimInstance::SetPoseSnapshot(const TArray<FTransform>& LocalPose, float BlendSeconds)
+{
+	Snapshot = LocalPose;
+	SnapshotBlend = FMath::Max(BlendSeconds, 0.0f);
+	SnapshotElapsed = 0.0f;
+}
+
+void UOpenStanceFighterAnimInstance::SetKickReach(UAnimSequenceBase* Kick, bool bLeftLeg, float ImpactTime, float TargetHeightCm)
+{
+	ReachKick = Kick;
+	bReachLeftLeg = bLeftLeg;
+	ReachImpactTime = Kick ? FMath::Clamp(ImpactTime, 0.0f, Kick->GetPlayLength()) : 0.0f;
+	ReachTargetCm = TargetHeightCm;
 }
 
 void UOpenStanceFighterAnimInstance::SetProtectorProfile(const FOpenStanceProtectorProfile* Profile)
@@ -697,6 +855,7 @@ void UOpenStanceFighterAnimInstance::NativePostEvaluateAnimation()
 
 void UOpenStanceFighterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
+	SnapshotElapsed += DeltaSeconds;
 	Super::NativeUpdateAnimation(DeltaSeconds);
 	// Life: each fighter breathes and blinks on its own clock (seeded from this instance, so two fighters never match).
 	if (!bLifeSeeded)

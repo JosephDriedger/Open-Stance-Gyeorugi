@@ -40,6 +40,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Belt")
 	static UPhysicsAsset* CreateEmptyPhysicsAsset(const FString& PackagePath, const FString& AssetName);
 
+	/**
+	 * A fighter's ragdoll for knockdowns (UOpenStanceCombatDebugSubsystem: the body falls by physics from the hit's
+	 * impulse). Replaces PhysicsAsset's bodies with 15 capsules sized from Mesh's own reference skeleton (pelvis, chest,
+	 * head, upper arms, forearms, hands, thighs, shins, feet) and joints between them: knees and elbows are hinges that bend
+	 * only the way they bend (0 to 140 degrees), the rest cones with limits per joint. Does not assign it to Mesh (the
+	 * game sets it on the component when the fighter falls). Returns a summary or a string starting with "ERROR".
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Ragdoll")
+	static FString BuildFighterRagdoll(USkeletalMesh* Mesh, UPhysicsAsset* PhysicsAsset);
+
 	/** One string per bone of the reference skeleton: "Name|ParentName|x|y|z" (component-space rest position in cm). */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Belt")
 	static TArray<FString> ListBones(USkeletalMesh* Mesh);

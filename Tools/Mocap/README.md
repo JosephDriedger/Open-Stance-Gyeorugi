@@ -34,6 +34,26 @@ Some markers were re-stuck in a slightly different place during the session (C7 
 each take calibrates its MotionBuilder actor on its own opening T-pose; a take without one borrows the T-pose of the
 take whose bone distances match best.
 
+Every take refers back to the calibration pose (2026-11-30, for the CHM/DEF/HIT/KCK/PNF takes, which Nexus left with no
+labels at all):
+
+- **Re-stuck markers, from the take's own calibration pose** (`own_calibration`). A marker still unlabelled after the
+  growing is predicted in the take's opening T-pose from its rigid partners in the session calibration
+  (`Subject 2_TPose01`); the unlabelled trajectory sitting on that prediction (within 120 mm, clearly nearest, riding
+  the marker's bone) takes the label, and its own bone distances are learnt. RTIB was re-stuck ~70 mm down the shin
+  after the FTW takes and was being thrown away and filled; it is now the captured marker in 70 takes.
+- **Rigid groups held to their calibration shape** (`rematch_groups`). Each foot (ANK/HEE/TOE/MT5), hand
+  (WRA/WRB/FIN), the head and the pelvis are fitted frame by frame to their shape in the take's own T-pose; where the
+  labels do not fit (after a jump kick lands, the ankle marker had been taken as the toe and the real heel, toe and
+  MT5 lay unlabelled on the floor) or are missing, the group is labelled again from the points near it that fit the
+  shape best (RMS under 12 mm).
+- **Markers that came off** (STRN and C7 later in the session, LANK in PNF-01) are rebuilt for the whole take from the
+  calibration pose's shape carried by their partners; a gap the neighbouring frames cannot bridge falls back to the
+  calibration shape too, moved to meet the seen samples at both ends, before the last-resort cubic.
+
+`label_report.json` lists per take `own_calibration` (what was found, how far from the session calibration) and
+`rematched` (samples re-picked per marker).
+
 ## Clips are in place
 
 The greybox places the fighter where the match simulation says and plays the pose on top, so travel and turning are
@@ -77,3 +97,41 @@ a leg's own montage unmirrored. `os.PlayShowcase` ends with the kick from both s
 Limits: one performer's test take; the game's timing plays the lift to the impact 2.6x faster than performed (0.66 s to 0.25 s)
 and the rechamber a little slower (0.36 s to 0.45 s), which the next capture should match more closely. The spin and jump
 test takes are not cut yet (the spin kick's pelvis markers distort, the first kick take is a 0.45 s stub).
+
+## Subject 2's techniques (2026-11-30 zips: CHM, DEF, HIT, KCK, PNF)
+
+These replace the Subject 1 test kick: `Roundhouse_Trunk` is now Subject 2's rear-leg body roundhouse (KCK-01). Every
+DT_MoveData row with a capture is cut as kind `kick` with `move=<row>`: retimed to the row's startup/active/recovery
+from `Data/Combat/DT_MoveData.csv`, the impact in the middle of the active phase. Spins and jumps start 0.35-0.45 s
+before the kicking foot lifts (their wind-up). Kicks whose support foot travels over 15 cm (tornado, the skip axe kick,
+jump kicks) keep the steps and take the hips' travel out as root curves instead of pinning the support foot. The punch
+(PNF-01, rear hand) is retimed the same way on the punching wrist's reach.
+
+The game throws the lead leg by default and the back leg with RT, so a row can now hold both captures:
+`<Leg>LegMontage` is the back-leg throw and the new `<Leg>LegLeadMontage` the lead-leg throw (FOpenStanceMoveRow;
+without one the leg's montage plays, as before). `import_mocap_takes.py` names a technique's montages from the cut
+(`prepared_takes.json` `montages`): `AM_<Row>_<Leg>` or `AM_<Row>_Lead_<Leg>`, `<Leg>` being the leg that throws in
+that clip (its `_Mirror` throws the other). A punch is named for the stance's lead leg (the game passes it for
+punches). A montage that already plays a different clip is made again.
+
+| Row | Back leg (take) | Lead leg (take) |
+|---|---|---|
+| Roundhouse_Trunk / _Head | KCK-01_2 / KCK-04 | KCK-01_1 / KCK-03 |
+| SideKick_Trunk / _Head | KCK-09_03 / KCK-09_04 (from left lead) | KCK-09_01 / KCK-09_02 |
+| Hook_Trunk / _Head | KCK-13_02 / KCK-13_04 (from left lead) | KCK-13_01 / KCK-13_03 |
+| Axe_Head | KCK-12_03 | KCK-12_01 (from left lead) |
+| SpinSide_Trunk / _Head | KCK-14 / KCK-15 (the counter, foot at head height) | - |
+| SpinHook_Trunk / _Head | KCK-16_01 / KCK-16_02 | - |
+| Tornado_Trunk / _Head | KCK-23_01 / KCK-23_02 | - |
+| Roundhouse_Trunk_Jump / Roundhouse_Head_Jump | KCK-26_03 / KCK-26_04 | KCK-26_01 / - |
+| SideKick_Trunk_Jump, Hook_Trunk_Jump, Axe_Head_Jump | KCK-32_02, KCK-33_02, KCK-34_02 | KCK-32_01, KCK-33_01, KCK-34_01 |
+| SpinHook_Trunk_Jump | KCK-25 | - |
+| Punch_Trunk | PNF-01_01 | - |
+
+KCK-03 and KCK-04 were captured the other way round from the shot list (KCK-03 is the lead leg). Not in DT_MoveData
+yet, cut as clips for later: chambers (CHM-01/04/07_01/08/14), the skip, step-back counter and switch roundhouses,
+jumping back kick, the miss recoveries, lead punch, clinch-break punch, the feints (PNF-06 to 10), blocks, cover,
+parry, leg check, evasions, clinch entry, turn away (DEF), hit reactions (HIT-01 to 06 from the front, hit while
+chambered, groin), the counter-clockwise turn, boundary check, walk and jog in place. Alternate takes not cut:
+KCK-12_02/12_04, KCK-26_02, KCK-09/13 duplicates, HIT-13_02, PNF-01_02, PNF-02_02, CHM-07_02 re-export (Chamber_High_Rear
+unchanged), FTW-30 (walk turns; 61% of its markers labelled, no T-pose).
