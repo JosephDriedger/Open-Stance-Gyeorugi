@@ -1,0 +1,45 @@
+{
+ "clips": {
+  "Roundhouse_Trunk": {
+   "take": "Subject 1_testkick2",
+   "kind": "kick",
+   "shot_list_row": "Pipeline test kick: rear-leg roundhouse, high to the body (foot at chest height), from left lead (DT_MoveData Roundhouse_Trunk)",
+   "active_frames": [
+    36,
+    1018
+   ],
+   "calibration": {
+    "file": "Labelled/Subject 1_calibrationpose.c3d",
+    "frame": 192,
+    "forward_deg": -178.6,
+    "prepared": "Calibration_calibrationpose.c3d"
+   },
+   "source_frames": {
+    "before_lift": 481,
+    "impact": 560,
+    "rechamber": 603
+   },
+   "source_seconds": 1.017,
+   "game_seconds": [
+    0.2,
+    0.1,
+    0.4
+   ],
+   "impact_seconds": 0.25,
+   "leg": "R",
+   "support_slide_removed_mm": 42.2,
+   "foot_height_mm": 1240.1,
+   "frames": [
+    481,
+    565
+   ],
+   "seconds": 0.7,
+   "right_ankle_ahead_mm_start_end": [
+    -379.2,
+    376.1
+   ],
+   "pelvis_from_origin_max_mm": 584.1
+  }
+ },
+ "source": "Resources\\Mocap\\TestSession_2026-11-10\\Labelled"
+}

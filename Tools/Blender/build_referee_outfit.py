@@ -32,11 +32,15 @@ OUT_DIR = os.path.join(cfg.OUTPUT_DIR, "Referee", REFEREE)
 os.makedirs(OUT_DIR, exist_ok=True)
 BODY_NAME = f"MH_Referee_{REFEREE}_Body"
 BODY_FBX = os.path.join(MH_DIR, f"{BODY_NAME}.fbx")
+HEAD_FBX = os.path.join(MH_DIR, f"MH_Referee_{REFEREE}_Head.fbx")
 COLL = f"Referee_{REFEREE}"
 
-previous_scene = bpy.context.window.scene
-scene = bpy.data.scenes.get(COLL) or bpy.data.scenes.new(COLL)
-bpy.context.window.scene = scene
+# (headless, there is no window: the script works in the file's own scene)
+window = bpy.context.window
+previous_scene = window.scene if window else None
+scene = (bpy.data.scenes.get(COLL) or bpy.data.scenes.new(COLL)) if window else bpy.context.scene
+if window:
+    window.scene = scene
 for o in list(scene.collection.objects):
     bpy.data.objects.remove(o, do_unlink=True)
 coll = bpy.data.collections.get(COLL) or bpy.data.collections.new(COLL)
@@ -64,6 +68,43 @@ FOOT_L, FOOT_R = J("foot_l"), J("foot_r")
 HAND_L, HAND_R = J("hand_l"), J("hand_r")
 LOWER_L, LOWER_R = J("lowerarm_l"), J("lowerarm_r")
 WAIST_Z = PELVIS.z + 0.07
+# The neck itself is on the head mesh (MetaHuman bodies are cut away from the collarbones up): its centre and radius,
+# from a slice 2-5 cm above the base of the neck, place the collar and decide where the shoulder tops begin.
+before_head = set(bpy.data.objects)
+bpy.ops.import_scene.fbx(filepath=HEAD_FBX, use_anim=False, ignore_leaf_bones=False, automatic_bone_orientation=False)
+head_new = [o for o in bpy.data.objects if o not in before_head]
+head_mesh = max((o for o in head_new if o.type == 'MESH'), key=lambda o: len(o.data.vertices))
+# only vertices weighted to the neck bones: a heavy jaw or double chin hangs down into the slice on some referees
+_hgroups = {g.index: g.name for g in head_mesh.vertex_groups}
+_slice = []
+for v in head_mesh.data.vertices:
+    g = max(v.groups, key=lambda g: g.weight, default=None)
+    p = head_mesh.matrix_world @ v.co
+    if g and "neck" in _hgroups[g.group].lower() and NECK.z + 0.02 < p.z < NECK.z + 0.05 and (p - NECK).to_2d().length < 0.16:
+        _slice.append(p)
+NECK_C = sum((p.to_2d() for p in _slice), Vector((0.0, 0.0))) / max(len(_slice), 1)
+# the neck's outline as a radius per direction (24 sectors round the centre), for a collar that follows it
+NECK_SECTORS = 24
+_sector = [[] for _ in range(NECK_SECTORS)]
+for p in _slice:
+    d = p.to_2d() - NECK_C
+    _sector[int((math.atan2(d.y, d.x) + math.pi) / (2 * math.pi) * NECK_SECTORS) % NECK_SECTORS].append(d.length)
+_all = sorted(r for s in _sector for r in s) or [0.075]
+NECK_R = _all[int(0.9 * (len(_all) - 1))]
+_profile = [sorted(s)[int(0.9 * (len(s) - 1))] if s else NECK_R for s in _sector]
+
+
+def neck_r(d):
+    """The neck's radius toward the horizontal direction d (from NECK_C), between the sectors' outlines."""
+    a = (math.atan2(d.y, d.x) + math.pi) / (2 * math.pi) * NECK_SECTORS - 0.5
+    i = math.floor(a)
+    f = a - i
+    return _profile[i % NECK_SECTORS] * (1 - f) + _profile[(i + 1) % NECK_SECTORS] * f
+
+
+NECK_RADIUS = NECK_R + 0.015   # m from the neck's centre: past this a neck-weighted face is the top of the shoulder
+log("neck centre", tuple(round(c, 3) for c in NECK_C), "radius", round(NECK_R, 3), "outline", round(min(_profile), 3),
+    "..", round(max(_profile), 3), "from", len(_slice), "verts")
 ANKLE_Z = (FOOT_L.z + FOOT_R.z) / 2
 log("pelvis", tuple(round(c, 3) for c in PELVIS), "neck", tuple(round(c, 3) for c in NECK), "waist z", round(WAIST_Z, 3),
     "ankle z", round(ANKLE_Z, 3))
@@ -105,8 +146,10 @@ def region(face):
         out.add("Shirt")
     if bone.startswith("pelvis") and c.z > WAIST_Z - 0.07:
         out.add("Shirt")
-    if bone.startswith("neck") and c.z < NECK.z + 0.02:
-        out.add("Shirt")   # a buttoned dress-shirt collar sits on the base of the neck
+    if bone.startswith("neck") and (c.z < NECK.z + 0.02 or (c.to_2d() - NECK_C).length > NECK_RADIUS):
+        # a buttoned dress-shirt collar sits on the base of the neck; the tops of the shoulders out past the collar
+        # (weighted to the neck bones on the MetaHuman body) are under the shirt too, or it is open there
+        out.add("Shirt")
     if bone.startswith("lowerarm"):
         hand, lower = (HAND_L, LOWER_L) if side == "_l" else (HAND_R, LOWER_R)
         if along(c, lower, hand) < 0.96:
@@ -236,13 +279,78 @@ for gname, s in GARMENTS.items():
     objects[gname] = obj
     log(gname, "verts", len(me.vertices), "faces", len(me.polygons))
 
-# --- shirt details: stand collar at the neck opening, chest pocket --------------------------------
+# --- the tops of the shoulders: on a MetaHuman the head mesh runs down over them (the body is cut away there), so
+# the shirt grown from the body alone is open from the collar out to each shoulder. Grow that part from the head.
 shirt = objects["Shirt"]
+SHOULDER_TOP = 0.015  # m above the base of the neck: higher faces of the head mesh are the neck itself, then the jaw
+hb = bmesh.new()
+hb.from_object(head_mesh, bpy.context.evaluated_depsgraph_get())
+hb.transform(head_mesh.matrix_world)
+hb.normal_update()
+drop = []
+for f in hb.faces:
+    c = f.calc_center_median()
+    d = c.to_2d() - NECK_C
+    out_past_collar = d.length > neck_r(d) + 0.015
+    if not (c.z < NECK.z + SHOULDER_TOP and (out_past_collar or c.z < NECK.z - 0.03)):
+        drop.append(f)
+bmesh.ops.delete(hb, geom=drop, context='FACES')
+bmesh.ops.delete(hb, geom=[v for v in hb.verts if not v.link_faces], context='VERTS')
+bmesh.ops.remove_doubles(hb, verts=list(hb.verts), dist=1e-5)
+hb.normal_update()
+for v in hb.verts:
+    v.co += v.normal * GARMENTS["Shirt"]["offset"]
+shoulder_faces = len(hb.faces)
+# geometry only: the head's own weights and shape keys index its own groups (the shirt is weighted from the body later)
+clean = bmesh.new()
+vmap = {v: clean.verts.new(v.co) for v in hb.verts}
+for f in hb.faces:
+    clean.faces.new([vmap[v] for v in f.verts])
+shoulder_me = bpy.data.meshes.new("ShirtShoulders")
+clean.to_mesh(shoulder_me)
+clean.free()
+hb.free()
+for o in head_new:
+    bpy.data.objects.remove(o, do_unlink=True)
+sb = bmesh.new()
+sb.from_mesh(shirt.data)
+n_shirt = len(sb.verts)
+sb.from_mesh(shoulder_me)
+bpy.data.meshes.remove(shoulder_me)
+sb.verts.ensure_lookup_table()
+# Close the seam: each open edge vertex of the head part goes onto the nearest open edge vertex of the body part
+# (both lie off the same cut, but the body part's looseness and smoothing move its edge up to a few cm), then weld.
+shirt_edge = [v for v in sb.verts[:n_shirt] if v.is_boundary and (v.co.to_2d() - NECK_C).length > NECK_RADIUS]
+from mathutils.kdtree import KDTree
+kd = KDTree(len(shirt_edge))
+for i, v in enumerate(shirt_edge):
+    kd.insert(v.co, i)
+kd.balance()
+snapped = 0
+for v in sb.verts[n_shirt:]:
+    if v.is_boundary:
+        co, i, dist = kd.find(v.co)
+        if co is not None and dist < 0.04:
+            v.co = co.copy()
+            snapped += 1
+bmesh.ops.remove_doubles(sb, verts=[v for v in sb.verts if v.is_boundary], dist=0.001)
+log("seam verts snapped", snapped)
+for _ in range(2):
+    bmesh.ops.smooth_vert(sb, verts=[v for v in sb.verts if v.co.z > NECK.z - 0.12], factor=0.5,
+                          use_axis_x=True, use_axis_y=True, use_axis_z=True)
+for f in sb.faces:
+    f.material_index = 0
+sb.normal_update()
+sb.to_mesh(shirt.data)
+sb.free()
+log("shoulder faces from the head", shoulder_faces)
+
+# --- shirt details: stand collar at the neck opening, chest pocket --------------------------------
 bm = bmesh.new()
 bm.from_mesh(shirt.data)
 bm.verts.ensure_lookup_table()
 def horiz(v_co):
-    return Vector((v_co.x - NECK.x, v_co.y - NECK.y, 0))
+    return Vector((v_co.x - NECK_C.x, v_co.y - NECK_C.y, 0))
 
 
 # neck opening = boundary edges close to the neck axis (sleeve cuffs and the hem are far from it)
@@ -259,14 +367,14 @@ if neck_edges:
         d = horiz(v.co)
         d = d.normalized() if d.length > 1e-4 else Vector((0, -1, 0))
         front = max(0.0, -d.y)
-        v.co = Vector((NECK.x, NECK.y, 0)) + d * 0.084 + Vector((0, 0, COLLAR_Z - 0.02 * front))
+        v.co = Vector((NECK_C.x, NECK_C.y, 0)) + d * (neck_r(d) + 0.012) + Vector((0, 0, COLLAR_Z - 0.02 * front))
     # ring 2 is the collar band itself, standing up around the neck
     ext2 = bmesh.ops.extrude_edge_only(bm, edges=ring1_edges)
     ring2 = [g for g in ext2["geom"] if isinstance(g, bmesh.types.BMVert)]
     for v in ring2:
         d = horiz(v.co)
         d = d.normalized() if d.length > 1e-4 else Vector((0, -1, 0))
-        v.co = Vector((NECK.x, NECK.y, v.co.z + 0.038)) + d * 0.078
+        v.co = Vector((NECK_C.x, NECK_C.y, v.co.z + 0.038)) + d * (neck_r(d) + 0.006)
     bm.normal_update()
     log("collar verts", len(ring1) + len(ring2))
 bm.to_mesh(shirt.data)
@@ -495,4 +603,5 @@ exec(compile(open(hfm_path, encoding="utf-8").read(), hfm_path, "exec"), {
 log("hidden face maps baked")
 log("DONE")
 log.close()
-bpy.context.window.scene = previous_scene
+if window:
+    window.scene = previous_scene

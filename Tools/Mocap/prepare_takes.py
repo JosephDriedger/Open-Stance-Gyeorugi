@@ -36,6 +36,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 from scipy.signal import butter, filtfilt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -93,6 +94,13 @@ CLIPS = [
     dict(take='CHM_09', clip='ChamberHop_Back', kind='travel_loop', section='knee', row='CHM-09'),
     dict(take='HIT_09', clip='Hit_DuringSpin', kind='oneshot', spin=True, row='HIT-09'),
 ]
+# Subject 1's test session (Resources/Mocap/TestSession_2026-11-10, --subject "Subject 1"). Its kick is retimed to the
+# game's phases (`game`: startup, active, recovery seconds of the DT_MoveData row it plays for).
+TEST_CLIPS = [
+    dict(take='testkick2', clip='Roundhouse_Trunk', kind='kick', leg='R', game=(0.20, 0.10, 0.40),
+         row='Pipeline test kick: rear-leg roundhouse, high to the body (foot at chest height), from left lead (DT_MoveData Roundhouse_Trunk)'),
+]
+SUBJECT_CLIPS = {'Subject 2': CLIPS, 'Subject 1': TEST_CLIPS}
 
 
 def lowpass(x, hz):
@@ -260,11 +268,49 @@ def lead_foot(take, s, e, fwd_ang):
     return round(float(d[s:s + k].mean()), 1), round(float(d[e - k:e].mean()), 1)
 
 
+def kick_window(take, lo, hi, leg, game):
+    """A kick retimed to the game's phases: (source frames before the lift, at the impact, at the rechamber) and the
+    source frame (float) for each 120 Hz frame of the game's startup + active + recovery, so the foot's highest point
+    (the impact) falls in the middle of the active phase. The clip ends in the rechamber (knee still up, foot pulled
+    back): the game blends the guard back in from there, as the kick does not switch the fighter's stance."""
+    ank = lowpass(take.m(leg + 'ANK'), 6)
+    z = ank[:, 2]
+    floor = float(np.median(z[lo:hi]))
+    peak = lo + int(np.argmax(z[lo:hi]))
+    lift = peak
+    while lift > lo and z[lift] > floor + 40:
+        lift -= 1
+    a0 = max(lo, lift - int(0.15 * RATE))
+    pel = lowpass(take.pelvis(), 6)
+    reach = np.linalg.norm((ank - pel)[:, :2], axis=1)
+    knee = lowpass(take.m(leg + 'KNE')[:, 2], 6)
+    after = np.arange(peak + int(0.1 * RATE), min(hi, peak + int(0.8 * RATE)))
+    after = after[knee[after] > np.percentile(knee[lo:hi], 20) + 350]
+    e0 = int(after[np.argmin(reach[after])]) if len(after) else peak + int(0.4 * RATE)
+    st, ac, rc = game
+    t_imp, total = st + ac / 2, st + ac + rc
+    m = int(round(total * RATE)) + 1
+    src = PchipInterpolator([0, t_imp, total], [a0, peak, e0])(np.arange(m) / RATE)
+    return a0, peak, e0, src
+
+
+def resample(P, src):
+    """P sampled at the (float) source frames: positions linear, a gap where either neighbour is one."""
+    i0 = np.clip(np.floor(src).astype(int), 0, len(P) - 2)
+    w = (src - i0)[:, None, None]
+    Q = P[i0] * (1 - w) + P[i0 + 1] * w
+    Q[..., 3] = np.minimum(P[i0, :, 3], P[i0 + 1, :, 3])
+    return Q
+
+
 def main():
+    global P_
     ap = argparse.ArgumentParser()
     ap.add_argument('--session', default=str(ROOT / 'Resources/Mocap/Session_2026-11-23'))
+    ap.add_argument('--subject', default='Subject 2', choices=sorted(SUBJECT_CLIPS), help='the performer (its clip table)')
     ap.add_argument('clips', nargs='*')
     a = ap.parse_args()
+    P_ = a.subject + '_'
     session = Path(a.session)
     lab, out = session / 'Labelled', session / 'Prepared'
     out.mkdir(exist_ok=True)
@@ -280,7 +326,7 @@ def main():
             takes[name] = Take(lab / f'{P_}{name}.c3d')
         return takes[name]
 
-    todo = [c for c in CLIPS if not a.clips or c['clip'] in a.clips]
+    todo = [c for c in SUBJECT_CLIPS[a.subject] if not a.clips or c['clip'] in a.clips]
     for spec in todo:
         t = load(spec['take'])
         runs = tpose_runs(t)
@@ -396,6 +442,31 @@ def main():
             info.update(travel_frames=[tlo, thi], seam_pose_mm=round(dp, 1), seam_velocity=round(dv, 1),
                         speed_cm_s=round(float(np.linalg.norm(d_pos) / 10 / ((e - s) / RATE)), 1),
                         turn_deg_s=round(float(np.degrees(d_yaw) / ((e - s) / RATE)), 1))
+        elif kind == 'kick':
+            a0, peak, e0, src = kick_window(take, lo, hi, spec['leg'], spec['game'])
+            k = int(0.3 * RATE)
+            h0 = float(np.median(head[max(lo, a0 - k):a0 + 1]))
+            centre = take.pelvis()[a0].copy()
+            P[:, :, :3] = rotz(P[:, :, :3], cal.fwd - h0, centre)
+            P[:, :, 0] += cal.origin[0] - centre[0]
+            P[:, :, 1] += cal.origin[1] - centre[1]
+            # the retimed kick written over the take from the lift on (the clip's frame range is just that)
+            W = resample(P, src)
+            # The game keeps the fighter where the simulation puts it through a technique, so the support foot's slide
+            # into the kick is taken out (the foot stays planted; the hips still drive forward over it).
+            sup = 'L' if spec['leg'] == 'R' else 'R'
+            foot = sum(W[:, take.idx[sup + k], :2] for k in ('TOE', 'MT5')) / 2   # the ball: the foot pivots on it
+            slide = foot - foot[0]
+            W[:, :, :2] -= slide[:, None, :]
+            P[a0:a0 + len(W)] = W
+            take.P = P
+            s, e = a0, a0 + len(W) - 1
+            st, ac, rc = spec['game']
+            info.update(source_frames=dict(before_lift=a0, impact=peak, rechamber=e0),
+                        source_seconds=round((e0 - a0) / RATE, 3), game_seconds=[st, ac, rc],
+                        impact_seconds=round(st + ac / 2, 3), leg=spec['leg'],
+                        support_slide_removed_mm=round(float(np.linalg.norm(slide[-1])), 1),
+                        foot_height_mm=round(float(take.m(spec['leg'] + 'ANK')[a0:e + 1, 2].max()), 1))
         else:   # oneshot
             s, e, a0, b0 = event_window(take, lo, hi, spec.get('act', 'feet'))
             k = int(0.3 * RATE)

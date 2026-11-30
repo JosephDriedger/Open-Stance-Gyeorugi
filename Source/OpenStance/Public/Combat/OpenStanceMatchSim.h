@@ -160,6 +160,13 @@ struct OPENSTANCE_API FOpenStanceFighterSim
 	FOpenStanceCombatMachine Machine;
 	FOpenStanceHitRegistry Registry;
 
+	/**
+	 * The fighter's build's chest protector (OpenStanceProtectorProfiles), set before StartMatch; it survives the restart.
+	 * With one the trunk scores only on its shell and the fighter stands at the build's height. Null: the plain trunk
+	 * cylinder and the reference height.
+	 */
+	const FOpenStanceProtectorProfile* Protector = nullptr;
+
 	/** Stick path of the last gestures and what became of them, newest last, for the overlay. */
 	TArray<FOpenStanceInputEvent> RecentInput;
 

@@ -1,0 +1,107 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
+#include "OpenStanceFighterAnimInstance.generated.h"
+
+class UAnimSequenceBase;
+struct FOpenStanceProtectorProfile;
+
+/**
+ * Plays one clip at a time the greybox scrubs (guard loops, guard changes, techniques), crossfading from the pose that
+ * was showing whenever the clip changes, so a new guard, a stance switch or a technique starting from a different pose
+ * blends in instead of popping. No animation graph: the pose is evaluated natively.
+ *
+ * With the fighter's chest protector profile set, the arms then rest on the protector instead of passing through it.
+ * The captured guards tuck the rear arm in against the chest, and the protector adds a few cm of foam. Where a sleeve
+ * presses into the protector, the foam gives first: the protector's arm-press morph targets (ArmPress_*, from
+ * Tools/Blender/add_protector_dents.py) dent it in under the arm, up to 5 cm. Whatever the foam cannot take, the arm
+ * lifts off: the upper arm turns at the shoulder, and the wrist end bends at the elbow. The elbow and hand never move
+ * more than ArmContactCapCm from where the clip put them, so a guard keeps its shape.
+ *
+ * The jacket's shoulder-fold correctives (ShoulderFold_*) fade in as each upper arm nears its guard direction, so the
+ * jacket does not fold over itself at the back of the shoulder.
+ */
+UCLASS(Transient, NotBlueprintable)
+class OPENSTANCE_API UOpenStanceFighterAnimInstance : public UAnimInstance
+{
+	GENERATED_BODY()
+
+public:
+	/**
+	 * Shows Clip at Time (seconds). When Clip differs from the clip showing, the pose blends from the old clip (held where
+	 * it was) to the new one over BlendSeconds; 0 cuts.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Fighter")
+	void ShowClip(UAnimSequenceBase* Clip, float Time, float BlendSeconds);
+
+	/** The protector the arms rest on (OpenStanceProtectorProfiles), or null to leave the arms as the clip has them. */
+	void SetProtectorProfile(const FOpenStanceProtectorProfile* Profile);
+
+	/** SetProtectorProfile by build key (<Kind>_<Sex>, e.g. Tall_Male); an unknown key leaves the arms as the clip has them. */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Fighter")
+	void SetProtectorBuild(const FString& Build);
+
+	/**
+	 * Holds the guard over a kick: while Kick shows (or blends in or out), the arms (each clavicle and everything below
+	 * it, in the parent's space, so they ride the chest as the kick leans it) come from Guard at GuardTime, by
+	 * GuardArmWeight. Call it every frame the kick shows, with the guard loop the fighter would otherwise show and its
+	 * time, so the arms run on unbroken from the guard into the kick and back. Null Kick clears it.
+	 */
+	void ShowGuardLayer(UAnimSequenceBase* Kick, UAnimSequenceBase* Guard, float GuardTime);
+
+	/** How much of the guard's arm pose a kick keeps (1: the whole guard; the kick's own arm swing shows below 1). */
+	static constexpr float GuardArmWeight = 1.0f;
+
+	UAnimSequenceBase* GetShownClip() const { return Current; }
+
+	/** 0 just after a change to 1 once the new clip has fully blended in. */
+	float GetBlendAlpha() const { return BlendDuration > 0.0f ? FMath::Clamp(BlendElapsed / BlendDuration, 0.0f, 1.0f) : 1.0f; }
+
+	/** The most the arm contact moves an elbow or a hand (cm). */
+	static constexpr float ArmContactCapCm = 35.0f;
+
+protected:
+	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
+	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
+	virtual void NativePostEvaluateAnimation() override;
+
+private:
+	friend struct FOpenStanceFighterAnimProxy;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> Current;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> Previous;
+
+	float CurrentTime = 0.0f;
+	float PreviousTime = 0.0f;
+	float BlendDuration = 0.0f;
+	float BlendElapsed = 0.0f;
+
+	/** ShowGuardLayer: the kick that keeps the guard's arms, and the guard loop and time they come from. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> LayerKick;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> LayerGuard;
+
+	float LayerGuardTime = 0.0f;
+
+	const FOpenStanceProtectorProfile* Protector = nullptr;
+	/** +1 or -1: which way Cross(Up, Lateral) points relative to the fighter's facing on this mesh. */
+	float ForwardSign = 1.0f;
+
+	// Life on top of the clip: blinks (the heads' Blink_l/Blink_r morph targets, Tools/Blender/add_blink_shapes.py) every
+	// few seconds at random, now and then twice, and a slow breath in the chest. Each fighter has its own rhythm.
+	float LifeTime = 0.0f;
+	float NextBlink = 0.0f;
+	float BlinkStart = -1.0f;
+	bool bDoubleBlink = false;
+	float BreathPhase = 0.0f;
+	float BlinkWeight = 0.0f;
+	FRandomStream LifeRandom;
+	bool bLifeSeeded = false;
+};

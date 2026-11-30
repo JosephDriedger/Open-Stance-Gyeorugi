@@ -26,10 +26,16 @@ TECHNIQUES = ["SideKick", "Roundhouse", "Hook", "Axe", "Punch", "SpinSide", "Spi
 # each clip and its mirror (left-leg / right-lead), which the greybox plays instead of scaling the fighter by -1
 NAMES = [n + s for n in ["Stance"] + TECHNIQUES for s in ("", "_Mirror")]
 REFEREE_POSES = ["Idle", "Attention", "Bow", "Ready", "Start", "Separate", "Stop", "Point", "Count", "RaiseWinner"]
-if "referee" in __import__("sys").argv[1:]:
+_ARGS = __import__("sys").argv[1:]
+if "referee" in _ARGS:
     SOURCE = f"{REPO}/Resources/Models/Animation/PlaceholderReferee"
     DEST = "/Game/Animation/Referee/Placeholder"
     NAMES = ["Referee_" + n + s for n in REFEREE_POSES for s in ("", "_Mirror")]
+    # referee=<Name>: that referee's own clips, built on their body (build_placeholder_referee.py --referee <Name>)
+    _who = next((a[8:] for a in _ARGS if a.startswith("referee=")), "")
+    if _who:
+        SOURCE, DEST = f"{SOURCE}/{_who}", f"{DEST}/{_who}"
+        NAMES = [f"Referee_{_who}_" + n + s for n in REFEREE_POSES for s in ("", "_Mirror")]
 EAL = unreal.EditorAssetLibrary
 LOG = open(f"{REPO}/Saved/Logs/import_placeholder_techniques.txt", "w", encoding="utf-8")
 

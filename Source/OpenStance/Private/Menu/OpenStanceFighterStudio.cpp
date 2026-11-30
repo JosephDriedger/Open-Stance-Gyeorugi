@@ -15,6 +15,8 @@
 namespace
 {
 	const TCHAR* PreviewMaterialPath = TEXT("/Game/Menu/FighterPreview/M_FighterPreview.M_FighterPreview");
+	// The captured Mixed guard (GDD 8.7: the starting guard) loops in the studio; the placeholder stance if it is not imported.
+	const TCHAR* GuardPath = TEXT("/Game/Animation/Mocap/AS_Mocap_Guard_Mixed.AS_Mocap_Guard_Mixed");
 	const TCHAR* StancePath = TEXT("/Game/Animation/Moves/Placeholder/AS_Placeholder_Stance.AS_Placeholder_Stance");
 
 	const TCHAR* BodyTypeStem(EOpenStanceBodyType BodyType)
@@ -63,7 +65,11 @@ namespace
 bool UOpenStanceFighterStudio::Init(UWorld* World, bool bFaceLeft)
 {
 	UMaterialInterface* PreviewMaterial = LoadObject<UMaterialInterface>(nullptr, PreviewMaterialPath);
-	Stance = LoadObject<UAnimSequenceBase>(nullptr, StancePath);
+	Stance = LoadObject<UAnimSequenceBase>(nullptr, GuardPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Stance)
+	{
+		Stance = LoadObject<UAnimSequenceBase>(nullptr, StancePath);
+	}
 	if (!World || !PreviewMaterial || !Stance)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Fighter studio unavailable (world %s, material %s, stance %s)"),

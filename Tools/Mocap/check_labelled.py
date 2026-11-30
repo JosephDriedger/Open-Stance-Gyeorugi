@@ -84,6 +84,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--session', default=str(ROOT / 'Resources/Mocap/Session_2026-11-23'))
     ap.add_argument('--no-sheets', action='store_true')
+    ap.add_argument('--subject', default='Subject 2', help="take-name prefix, e.g. 'Subject 1'")
     ap.add_argument('takes', nargs='*')
     a = ap.parse_args()
     lab = Path(a.session) / 'Labelled'
@@ -91,10 +92,10 @@ def main():
     mu, sd = np.array(d['mean']), np.array(d['sd'])
     (lab / 'Sheets').mkdir(exist_ok=True)
     report = json.loads((lab / 'label_report.json').read_text(encoding='utf-8'))
-    takes = a.takes or [p.stem for p in sorted(lab.glob('Subject 2_*.c3d'))]
+    takes = a.takes or [p.stem for p in sorted(lab.glob(f'{a.subject}_*.c3d'))]
     out = {}
     for t in takes:
-        t = t if t.startswith('Subject 2_') else f'Subject 2_{t}'
+        t = t if t.startswith(a.subject + '_') else f'{a.subject}_{t}'
         c = read_c3d(str(lab / f'{t}.c3d'))
         labels = c['labels']
         assert labels == d['labels']

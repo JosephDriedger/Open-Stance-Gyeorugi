@@ -103,6 +103,9 @@ public:
 	void Update(float DeltaSeconds, const FOpenStanceMatchSim& Sim, int32 PlayerIndex);
 
 	int32 GetRefereeIndex() const { return RefereeIndex; }
+
+	/** Puts a given referee on the mat instead of the random one (os.Referee, for testing each referee). */
+	void SetRefereeIndex(int32 Index) { RefereeIndex = FMath::Clamp(Index, 0, RefereeCount - 1); }
 	const FVector2D& GetPosition() const { return Position; }
 	const FVector2D& GetFacing() const { return Facing; }
 	EOpenStanceRefereePose GetPose() const { return Pose; }

@@ -8,6 +8,7 @@ armature is exported as `root` for import onto the production fighter skeleton, 
 look arguments (a premade fighter from portrait_roster.json) the rig selectors are set first and the chosen skin tone
 and hair colour are baked into what the export carries.
 """
+import math
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ args = sys.argv[sys.argv.index('--') + 1:]
 out = Path(args[0])
 out.parent.mkdir(parents=True, exist_ok=True)
 # Optional look for one premade fighter (portrait_roster.json): SkinTone=, HairStyle=, HairColor=, EyeColor=, EyebrowStyle=, HeadStyle=
-LOOK = {a.split('=')[0]: int(a.split('=')[1]) for a in args[1:] if '=' in a}
+LOOK = {a.split('=')[0]: int(a.split('=')[1]) for a in args[1:] if '=' in a and not a.startswith('--')}
 # --gear: the match fighter (FinalRefinement/Match, build_match_fighters.sh) wears its sparring gear, coloured for the side
 # MatchSide= gives (0 Chung blue, 1 Hong red); without it the menu portrait is in uniform only.
 GEAR = '--gear' in args
@@ -55,15 +56,18 @@ for mat in bpy.data.materials:
     links.remove(bsdf.inputs['Base Color'].links[0])
     bsdf.inputs['Base Color'].default_value = (base[0] * factor[0], base[1] * factor[1], base[2] * factor[2], 1.0)
 
-# Skin tone: the export uses the suite's baked skin textures (tone 5). Write tinted copies with the rig's own chart
-# multipliers (build_character_suite.palette: chart colour over the tone-5 reference, per linear channel) and point the
-# export at them.
-SKIN_CHART = ['F6EDE4', 'F3E7DB', 'F7EAD0', 'EADABA', 'D7BD96', 'A07E56', '825C43', '604134', '3A312A', '292420']
+# Skin tone: the export uses the suite's baked skin textures. Each is tinted so its median skin colour becomes the tone's
+# albedo (per linear channel), keeping the texture's own detail, and the export points at the tinted copies. The albedos
+# are real skin (light to deep), spanning the game's own presets (OpenStanceMenuContent::GetSkinPresets: F1D3B8, D9A97F,
+# B9825A, 8A5A3A, 5A3A26 are tones 0, 2, 4, 6, 8). (The rig's chart, build_character_suite.palette, runs from near white,
+# and multiplying by it over its tone-5 entry blew light tones out to white in the game.)
+SKIN_ALBEDO = ['F1D3B8', 'E8C3A2', 'D9A97F', 'CB9670', 'B9825A', 'A26F4B', '8A5A3A', '72492F', '5A3A26', '452B1C']
+LASH_DARKEN = .45          # the lashes' colour, times this
 # Natural iris colours (build_character_suite.palette): dark brown, brown, amber, hazel, green, blue, grey
 EYE_CHART = ['25180F', '573620', '9B6B25', '787038', '426344', '426B85', '7B8588']
 tone = LOOK.get('SkinTone', 5)
 eyes = LOOK.get('EyeColor')  # any roster fighter: the eye texture is rebuilt (the baked one has near-black irises)
-if tone != 5 or eyes is not None:
+if True:
     import shutil
     import numpy as np
 
@@ -108,20 +112,105 @@ if tone != 5 or eyes is not None:
         image.save()
         bpy.data.images.remove(image)
 
-    gain = linear_rgb(SKIN_CHART[tone]) / linear_rgb(SKIN_CHART[5])
+    def clean_upper_lids(linear, w, h):
+        """The upper eyelids as clean skin. The scan's texture there is pale with the crease's shadows baked in, hidden
+        in the fold while the eye is open; a blink (add_blink_shapes.py) stretches that lid down over the eye. Inside the
+        lids' UV area (the faces the Blink_l/_r keys move) the colour becomes the surrounding skin's (a blur that leaves
+        the lids out), keeping only the fine grain of the original; the edge is feathered."""
+        head = bpy.data.objects.get('Head')
+        keys = head.data.shape_keys.key_blocks if head and head.data.shape_keys else None
+        uv = head.data.uv_layers.get('DiffuseUV') if head else None
+        if not keys or not uv or 'Blink_l' not in keys:
+            return linear
+        basis = keys[0]
+        moved = set()
+        for name in ('Blink_l', 'Blink_r'):
+            kb = keys.get(name)
+            if kb:
+                moved.update(i for i, (a, b) in enumerate(zip(kb.data, basis.data)) if (a.co - b.co).length > 0.05)
+        rim = head.vertex_groups.get('BlinkRim')
+        if rim is not None:
+            moved.update(v.index for v in head.data.vertices if any(g.group == rim.index for g in v.groups))
+        lash = {i for i, m in enumerate(head.data.materials) if m and 'lash' in m.name.lower()}
+        eye = {i for i, m in enumerate(head.data.materials) if m and m.name.startswith('M_Eye')}
+        mask = np.zeros((h, w), dtype=np.float32)
+        tile = (math.floor(min(d.uv.x for d in uv.data)), math.floor(min(d.uv.y for d in uv.data)))
+        for p in head.data.polygons:
+            if p.material_index in lash or p.material_index in eye or not any(v in moved for v in p.vertices):
+                continue
+            pts = np.array([((uv.data[li].uv.x - tile[0]) * w, (uv.data[li].uv.y - tile[1]) * h) for li in p.loop_indices])
+            x0, y0 = np.floor(pts.min(0)).astype(int)
+            x1, y1 = np.ceil(pts.max(0)).astype(int)
+            x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, w - 1), min(y1, h - 1)
+            if x1 < x0 or y1 < y0:
+                continue
+            yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+            px, py = xx + .5, yy + .5
+            inside = np.zeros_like(px, dtype=bool)
+            for k in range(1, len(pts) - 1):        # the polygon as a fan of triangles
+                a, b, c = pts[0], pts[k], pts[k + 1]
+                d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+                if abs(d) < 1e-9:
+                    continue
+                l1 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / d
+                l2 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / d
+                inside |= (l1 >= -.02) & (l2 >= -.02) & (1 - l1 - l2 >= -.02)
+            mask[y0:y1 + 1, x0:x1 + 1] = np.maximum(mask[y0:y1 + 1, x0:x1 + 1], inside.astype(np.float32))
+        if mask.sum() == 0:
+            return linear
+
+        def box(a, r):
+            """Box blur of a (h, w[, c]) array with radius r, by summed-area table."""
+            pad = np.pad(a, ((r + 1, r), (r + 1, r)) + ((0, 0),) * (a.ndim - 2), mode='edge')
+            s = pad.cumsum(0).cumsum(1)
+            return (s[2 * r + 1:, 2 * r + 1:] - s[:-2 * r - 1, 2 * r + 1:] - s[2 * r + 1:, :-2 * r - 1] + s[:-2 * r - 1, :-2 * r - 1]) / (2 * r + 1) ** 2
+
+        img = linear.reshape(h, w, 3)
+        grow = np.clip(box(mask, 6) * 4, 0, 1)                  # the lids grown a little, then feathered
+        keep = 1.0 - np.clip(box(mask, 3) * 2, 0, 1)
+        r = 40
+        num = box(img * keep[:, :, None], r)
+        den = box(keep, r)[:, :, None]
+        surround = num / np.maximum(den, 1e-4)                   # the skin around the lids
+        grain = img - box(img, 3)                                # fine detail only
+        clean = surround + np.clip(grain, -.03, .03)
+        fe = box(box(grow, 8), 8)[:, :, None]
+        out = img * (1 - fe) + clean * fe
+        return np.clip(out, 0, 1).reshape(-1, 3)
+
+    def skin_gain(rgb_linear):
+        """Per channel: the tone's albedo over the texture's median skin colour (pixels that are not background)."""
+        lum = rgb_linear @ np.array([.2126, .7152, .0722])
+        skin = rgb_linear[lum > .02]
+        median = np.median(skin, axis=0) if len(skin) else np.full(3, .5)
+        return linear_rgb(SKIN_ALBEDO[tone]) / np.maximum(median, 1e-4)
+
     textures = out.parent / 'ExportTextures'
     (textures / 'Textures').mkdir(parents=True, exist_ok=True)
     for png in (build.OUT / 'Textures').glob('*.png'):
         target = textures / 'Textures' / png.name
         if png.stem == 'M_Eye' and eyes is not None:
             eye_texture(target)
-        elif png.stem.startswith('M_Skin') and tone != 5:
+        elif png.stem.startswith('M_Skin'):
             image = bpy.data.images.load(str(png))
             pixels = np.array(image.pixels[:], dtype=np.float32).reshape(-1, 4)
             rgb = pixels[:, :3]
-            linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4) * gain
+            linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
+            if png.stem == 'M_Skin_Head':
+                linear = clean_upper_lids(linear, image.size[0], image.size[1])
+            linear = linear * skin_gain(linear)
             linear = np.clip(linear, 0, 1)
             pixels[:, :3] = np.where(linear <= .0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - .055)
+            image.pixels = pixels.ravel()
+            image.filepath_raw = str(target)
+            image.file_format = 'PNG'
+            image.save()
+            bpy.data.images.remove(image)
+        elif png.stem == 'M_Eyelashes':
+            # Near black-brown: the lower lashes' cards face up into the light and read grey otherwise.
+            image = bpy.data.images.load(str(png))
+            pixels = np.array(image.pixels[:], dtype=np.float32).reshape(-1, 4)
+            pixels[:, :3] *= LASH_DARKEN
             image.pixels = pixels.ravel()
             image.filepath_raw = str(target)
             image.file_format = 'PNG'
@@ -130,6 +219,13 @@ if tone != 5 or eyes is not None:
         else:
             shutil.copyfile(png, target)
     build.OUT = textures
+# Matte lashes: no highlight on cards that face the light (the export copies each material's roughness and specular).
+for mat in bpy.data.materials:
+    if 'lash' in mat.name.lower() and mat.use_nodes:
+        for node in mat.node_tree.nodes:
+            if node.type == 'BSDF_PRINCIPLED':
+                node.inputs['Roughness'].default_value = 1.0
+                node.inputs['Specular IOR Level'].default_value = 0.0
 pose_position = rig.data.pose_position
 rig.data.pose_position = 'REST'
 for name in ('Belt_Tail_Left', 'Belt_Tail_Right'):
@@ -158,5 +254,35 @@ for name in ('Belt_Tail_Left', 'Belt_Tail_Right'):
     group.add([v.index for v in tail.data.vertices], 1.0, 'REPLACE')
 rig.data.pose_position = pose_position
 rig.name = 'root'
-build.export(rig, out, False)
-print('PORTRAIT EXPORTED', out, [o.name for o in build.meshes() if not o.hide_render], flush=True)
+# --split: the match fighter as separate assets on the same skeleton, which the game puts together (the gear follows
+# the body's pose): Body (body, head, hair, eyebrows and the dobok with its belt) and each piece of sparring gear. <out>
+# then holds {part}, e.g. .../SK_Match_<Key>_{part}.fbx; --parts=Body,Protector,... picks which (default all of them).
+PARTS = ('Body', 'Protector', 'Helmet', 'Gloves', 'FootGuards')
+
+
+def part_of(o):
+    n = o.name
+    if any(n.startswith(p + '__') for p in build.PROTECTORS):
+        return 'Protector'
+    if any(n.startswith(h + '__') for h in build.HELMETS):
+        return 'Helmet'
+    if n.startswith('Gloves'):
+        return 'Gloves'
+    if n.startswith('FootGuards'):
+        return 'FootGuards'
+    return 'Body'
+
+
+if '--split' in args:
+    wanted = next((a.split('=', 1)[1].split(',') for a in args if a.startswith('--parts=')), PARTS)
+    every = build.meshes
+    for part in wanted:
+        build.meshes = lambda part=part: [o for o in every() if part_of(o) == part]
+        path = Path(str(out).replace('{part}', part))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        build.export(rig, path, False)
+        print('PART EXPORTED', part, path, [o.name for o in build.meshes() if not o.hide_render], flush=True)
+    build.meshes = every
+else:
+    build.export(rig, out, False)
+    print('PORTRAIT EXPORTED', out, [o.name for o in build.meshes() if not o.hide_render], flush=True)

@@ -11,14 +11,30 @@ SRC=$ROOT/Resources/Models/FinalRefinement/TraditionalDobok
 OUT=$ROOT/Resources/Models/FinalRefinement/Portrait
 TARGETS=${*:-Compact_Male Compact_Female LeanTall_Male LeanTall_Female Stocky_Male Stocky_Female Tall_Male Tall_Female}
 JOBS=2
+# The suite has one woman's body scan (Compact, Stocky) and one man's (LeanTall, Tall), and prepare_portrait_fighter.py's
+# male/female warp only changes widths. So the builds of the other sex first take a donor body type's body, heads, hair,
+# gloves, foot guards and helmets, fitted bone by bone to their own skeleton (swap_body_sex.py), and every man gets
+# shorter, finer eyelashes (male_face_cues.py; all heads share one face scan).
+declare -A DONOR=([Compact_Male]=LeanTall [Stocky_Male]=Tall [LeanTall_Female]=Compact [Tall_Female]=Compact)
 build() {
     local target=$1 kind=${1%_*} sex=${1##*_} log=$ROOT/Saved/Logs/portrait_$1.log dir=$OUT/$1
+    local start=$SRC/$kind/Work.blend donor=${DONOR[$1]:-}
     mkdir -p "$dir"
     {
-        MSYS_NO_PATHCONV=1 "$BLENDER" -b "$SRC/$kind/Work.blend" --python-exit-code 1 \
+        if [ -n "$donor" ]; then
+            MSYS_NO_PATHCONV=1 "$BLENDER" -b "$start" --python-exit-code 1 \
+                -P "$ROOT/Tools/Blender/swap_body_sex.py" -- "$SRC/$donor/Work.blend" "$dir/Start.blend" &&
+            start=$dir/Start.blend || start=
+        fi
+        [ -n "$start" ] &&
+        MSYS_NO_PATHCONV=1 "$BLENDER" -b "$start" --python-exit-code 1 \
             -P "$ROOT/Tools/Blender/prepare_portrait_fighter.py" -- "$sex" "$dir/Work.blend" &&
+        { [ "$sex" != Male ] || MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Work.blend" --python-exit-code 1 \
+            -P "$ROOT/Tools/Blender/male_face_cues.py" -- --save; } &&
         MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Work.blend" --python-exit-code 1 \
             -P "$ROOT/Tools/Blender/build_traditional_dobok.py" -- "$dir" --upto=5 &&
+        MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
+            -P "$ROOT/Tools/Blender/add_blink_shapes.py" -- --save &&
         MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
             -P "$ROOT/Tools/Blender/export_portrait_fighter.py" -- "$dir/SK_Portrait_${target}.fbx" &&
         echo "PORTRAIT DONE $target" || echo "PORTRAIT FAILED $target"

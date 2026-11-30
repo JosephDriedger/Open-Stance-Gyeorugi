@@ -5,6 +5,8 @@
 #include "Combat/OpenStanceCombatTypes.h"
 #include "Menu/OpenStanceMenuTypes.h"
 
+struct FOpenStanceProtectorProfile;
+
 /** Where on a fighter a trace landed (GDD 8.3, 8.4). */
 enum class EOpenStanceBodyZone : uint8
 {
@@ -77,6 +79,21 @@ struct OPENSTANCE_API FOpenStanceFighterBody
 
 	/** Arms and legs in the way of a strike. Empty while the fighter is not in guard: attacking, hit or down. */
 	TArray<FOpenStanceLimbCapsule> Guard;
+
+	/**
+	 * The chest protector the trunk scores on: the fighter's build's measured shell (OpenStanceProtectorProfiles), or null
+	 * for the plain trunk cylinder. A trunk point needs a glove or foot guard to touch this shell (GDD 8.3).
+	 */
+	const FOpenStanceProtectorProfile* Protector = nullptr;
+
+	/** Where the protector sits (FOpenStanceHitRegistry::PlaceProtector): its torso frame in world space. */
+	FVector TorsoOrigin = FVector::ZeroVector;
+	FVector TorsoUp = FVector::UpVector;
+	FVector TorsoLateral = FVector::RightVector;
+	FVector TorsoForward = FVector::ForwardVector;
+
+	/** HeightCm over the build's own height: the shell is measured on the build and scaled to the fighter. */
+	float ProtectorScale = 1.0f;
 };
 
 /** The path a striking limb swept this frame, in world space. */
@@ -197,6 +214,22 @@ public:
 	 * through; kicks that swing in from the side meet the arm on that side. bRightLead says which side is the lead.
 	 */
 	static void BuildGuard(FOpenStanceFighterBody& Body, EOpenStanceGuard Guard, EOpenStanceGuardCover Cover, bool bRightLead);
+
+	/**
+	 * Places Body's chest protector (Body.Protector) on it from its Root, Facing and HeightCm: the torso frame the build
+	 * shows in that guard (measured from the captured clip, right lead; mirrored for a left lead). A build without that
+	 * guard measured falls back to the plain trunk cylinder (Protector cleared).
+	 */
+	static void PlaceProtector(FOpenStanceFighterBody& Body, EOpenStanceGuard Guard, bool bRightLead);
+
+	/** Whether a glove or foot guard (a sphere of Radius cm at Point) touches Body's chest protector shell. */
+	static bool TouchesProtector(const FOpenStanceFighterBody& Body, const FVector& Point, float Radius);
+
+	/**
+	 * The zone a glove or foot guard at Point touches, widened by Tolerance: with a protector, the protector's shell for
+	 * the trunk and the head and below-belt cylinders above and below it; without one, the three cylinders by height.
+	 */
+	static EOpenStanceBodyZone ZoneTouched(const FOpenStanceFighterBody& Body, const FOpenStanceHitTuning& Tuning, const FVector& Point, float LimbRadius, float Tolerance);
 
 	/**
 	 * The foot or glove position of a technique that is not driven by a skeleton yet (greybox, placeholder

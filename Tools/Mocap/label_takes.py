@@ -38,7 +38,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from c3d_io import read_c3d, write_c3d  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-CALIBRATION = 'Subject 2_TPose01'
+SUBJECT = 'Subject 2'           # the performer's take-name prefix (--subject)
+CALIBRATION = 'Subject 2_TPose01'   # (--calibration)
 JUMP = 110          # mm in one frame (13 m/s at 120 Hz): more is a different point
 DONORS = 4
 MAX_TEMPLATE_GAP = 900
@@ -98,7 +99,7 @@ def donor_table(session, labels):
         if d['labels'] == labels and 'reach' in d:
             return d['donors'], np.array(d['mean']), np.array(d['sd']), np.array(d['reach']), [np.array(r) for r in d['tposes']]
     stacks, tposes = [], []
-    for f in sorted(session.glob('Subject 2_*.c3d')):
+    for f in sorted(session.glob(f'{SUBJECT}_*.c3d')):
         L, P = load(f)
         if sum(not l.startswith('*') for l in L) < 42 or np.isnan(P[:, [L.index(l) for l in labels]]).mean() > 0.01:
             continue
@@ -673,10 +674,17 @@ def label_take(session, take, labels, cal, donors):
 
 
 def main():
+    global SUBJECT, CALIBRATION
     ap = argparse.ArgumentParser()
     ap.add_argument('--session', default=str(ROOT / 'Resources/Mocap/Session_2026-11-23'))
+    ap.add_argument('--subject', default='Subject 2', help="take-name prefix, e.g. 'Subject 1'")
+    ap.add_argument('--calibration', help='the T-pose take (default <subject>_TPose01)')
     ap.add_argument('takes', nargs='*')
     a = ap.parse_args()
+    if a.subject != SUBJECT:
+        SUBJECT, CALIBRATION = a.subject, f'{a.subject}_TPose01'
+    if a.calibration:
+        CALIBRATION = a.calibration if a.calibration.startswith(SUBJECT + '_') else f'{SUBJECT}_{a.calibration}'
     session = Path(a.session)
     (session / 'Labelled').mkdir(exist_ok=True)
     cl, cP = load(session / f'{CALIBRATION}.c3d')
@@ -686,9 +694,9 @@ def main():
     donors = donor_table(session, labels)
     rp = session / 'Labelled/label_report.json'
     report = json.loads(rp.read_text(encoding='utf-8')) if rp.exists() else {}
-    takes = a.takes or [p.stem for p in sorted(session.glob('Subject 2_*.c3d'))]
+    takes = a.takes or [p.stem for p in sorted(session.glob(f'{SUBJECT}_*.c3d'))]
     for t in takes:
-        t = t if t.startswith('Subject 2_') else f'Subject 2_{t}'
+        t = t if t.startswith(SUBJECT + '_') else f'{SUBJECT}_{t}'
         rep, _ = label_take(session, t, labels, cal, donors)
         report[t] = rep
         print(t, json.dumps(rep), flush=True)

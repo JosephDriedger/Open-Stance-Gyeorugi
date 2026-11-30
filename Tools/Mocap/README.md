@@ -50,3 +50,30 @@ the knees point off the toes, the feet look rolled and the elbows and wrists wri
 the fix rebuilds thigh/calf and upper arm/forearm as hinges from them (knee and elbow facing where they bend), keeps
 the hands' and feet's captured world rotations, and spreads the forearm's and shin's turn along the MetaHuman twist
 bones. The capture has no finger markers, so the same pass curls the fingers into fists (relaxed for charyeot and bow).
+
+## The captured kick (Subject 1 test session)
+
+Subject 1's test takes (Resources/Mocap/TestSession_2026-11-10) go through the same steps with `--session` and
+`--subject "Subject 1"` (`label_takes.py` also `--calibration calibrationpose`, the session's T-pose take). Only
+`testkick2` is cut: a rear-leg roundhouse from left lead, the right foot to 124 cm (chest height on the fighter), so it
+plays for DT_MoveData `Roundhouse_Trunk`.
+
+    py -I Tools/Mocap/label_takes.py --session Resources/Mocap/TestSession_2026-11-10 --subject "Subject 1" --calibration calibrationpose calibrationpose testkick2
+    py -I Tools/Mocap/prepare_takes.py --session Resources/Mocap/TestSession_2026-11-10 --subject "Subject 1"
+    py -I Tools/Mocap/retarget_takes.py --session Resources/Mocap/TestSession_2026-11-10 Roundhouse_Trunk
+    UnrealEditor-Cmd ... -ExecCmds="py Tools/Unreal/import_mocap_takes.py session=Resources/Mocap/TestSession_2026-11-10 Roundhouse_Trunk quit"
+    UnrealEditor-Cmd ... -ExecCmds="py Tools/Unreal/fix_mocap_twist.py Roundhouse_Trunk Roundhouse_Trunk_Mirror quit"
+    UnrealEditor-Cmd ... -ExecCmds="py Tools/Unreal/create_move_data_table.py quit"
+
+`prepare_takes.py` kind `kick` retimes the take to the row's phases (`game`: startup, active, recovery): from 0.15 s
+before the foot lifts to the rechamber, with the foot's highest point in the middle of the active phase (a smooth,
+monotone time warp), so the montage plays at its own length (`AnimationSeconds` 0.70). The support foot's slide into
+the kick is taken out at the ball of the foot (the game keeps the fighter where the simulation puts it); the hips still
+drive forward over it. The clip ends in the rechamber and the game blends the guard back in, as the kick does not
+switch stance. `import_mocap_takes.py` makes the montages `/Game/Animation/Moves/AM_Roundhouse_Trunk_Right` (the
+clip) and `_Left` (its mirror, right lead), which the row's `RightLegMontage` and `LeftLegMontage` name; the game plays
+a leg's own montage unmirrored. `os.PlayShowcase` ends with the kick from both stances.
+
+Limits: one performer's test take; the game's timing plays the lift to the impact 2.6x faster than performed (0.66 s to 0.25 s)
+and the rechamber a little slower (0.36 s to 0.45 s), which the next capture should match more closely. The spin and jump
+test takes are not cut yet (the spin kick's pelvis markers distort, the first kick take is a 0.45 s stub).

@@ -1,0 +1,44 @@
+{
+ "Subject 1_testkick2": {
+  "left_as_gaps": {},
+  "frames": 1054,
+  "given_samples": 44210,
+  "bootstrap": null,
+  "dropped_given": 0,
+  "grown_fragments": 0,
+  "pruned_samples": 235,
+  "own_bone_lengths": 68,
+  "unswapped": [],
+  "despiked_samples": 8,
+  "cubic_closed": {},
+  "labelled_coverage": 0.9934,
+  "unused_fragment_frames": 18,
+  "unused_fragments_over_60_frames": 0,
+  "filled": {
+   "LASI": 58,
+   "RKNE": 23,
+   "LANK": 74,
+   "LHEE": 74,
+   "LMT5": 64
+  },
+  "open_gaps": {}
+ },
+ "Subject 1_calibrationpose": {
+  "left_as_gaps": {},
+  "frames": 386,
+  "given_samples": 16212,
+  "bootstrap": null,
+  "dropped_given": 0,
+  "grown_fragments": 0,
+  "pruned_samples": 0,
+  "own_bone_lengths": 69,
+  "unswapped": [],
+  "despiked_samples": 0,
+  "cubic_closed": {},
+  "labelled_coverage": 1.0,
+  "unused_fragment_frames": 0,
+  "unused_fragments_over_60_frames": 0,
+  "filled": {},
+  "open_gaps": {}
+ }
+}

@@ -1,6 +1,7 @@
 #include "Combat/OpenStanceHit.h"
 
 #include "Combat/OpenStanceFootwork.h"
+#include "Combat/OpenStanceProtectorProfiles.h"
 
 namespace
 {
@@ -55,6 +56,80 @@ void FOpenStanceHitRegistry::GetZoneBounds(const FOpenStanceFighterBody& Body, E
 	}
 }
 
+void FOpenStanceHitRegistry::PlaceProtector(FOpenStanceFighterBody& Body, EOpenStanceGuard Guard, bool bRightLead)
+{
+	if (!Body.Protector)
+	{
+		return;
+	}
+	const FOpenStanceProtectorProfile::FGuardTorso& Torso = Body.Protector->Guards[FMath::Clamp(static_cast<int32>(Guard), 0, 3)];
+	const FVector Up(Torso.Up[0], Torso.Up[1], Torso.Up[2]);
+	if (Up.IsNearlyZero() || Body.Protector->HeightCm <= 0.0f)
+	{
+		Body.Protector = nullptr;   // not measured: the plain trunk cylinder stands in
+		return;
+	}
+	Body.ProtectorScale = Body.HeightCm / Body.Protector->HeightCm;
+	const FVector Forward = FVector(Body.Facing.X, Body.Facing.Y, 0.0).GetSafeNormal();
+	const FVector Right(-Forward.Y, Forward.X, 0.0);
+	// Measured right lead. A left lead is that guard mirrored across the fighter's forward-up plane: points and directions
+	// flip their Right part, and Lateral (left clavicle to right) also turns round, as the two sides swap.
+	const float Mirror = bRightLead ? 1.0f : -1.0f;
+	const auto Direction = [&](const float* V, float Turn)
+	{
+		return ((Forward * V[0] + Right * (V[1] * Mirror) + FVector::UpVector * V[2]) * Turn).GetSafeNormal();
+	};
+	Body.TorsoOrigin = Body.Root + (Forward * Torso.Origin[0] + Right * (Torso.Origin[1] * Mirror) + FVector::UpVector * Torso.Origin[2]) * Body.ProtectorScale;
+	Body.TorsoUp = Direction(Torso.Up, 1.0f);
+	Body.TorsoForward = Direction(Torso.Forward, 1.0f);
+	Body.TorsoLateral = Direction(Torso.Lateral, Mirror);
+}
+
+bool FOpenStanceHitRegistry::TouchesProtector(const FOpenStanceFighterBody& Body, const FVector& Point, float Radius)
+{
+	if (!Body.Protector)
+	{
+		return false;
+	}
+	// Into the build's own torso frame and size: the profile is measured there.
+	const float Scale = FMath::Max(Body.ProtectorScale, 0.01f);
+	const FVector D = (Point - Body.TorsoOrigin) / Scale;
+	const float R = Radius / Scale;
+	const float X = static_cast<float>(D | Body.TorsoLateral);
+	const float Y = static_cast<float>(D | Body.TorsoForward);
+	const float U = static_cast<float>(D | Body.TorsoUp);
+	const float Rho = FMath::Sqrt(X * X + Y * Y);
+	const float Theta = FMath::Atan2(Y, X);
+	if (Body.Protector->HasCollision())
+	{
+		// The collision mesh: the sphere reaches its surface, or is already inside the shell (between the spine axis and
+		// the shell's outer surface in that direction; never through an opening, where there is no shell).
+		if (Body.Protector->DistanceTo(FVector(X, Y, U)) <= R)
+		{
+			return true;
+		}
+		const float Shell = Body.Protector->RadiusAt(U, Theta);
+		return Shell > 0.0f && Rho <= Shell;
+	}
+	// The sphere touches the shell if the shell is there under some part of it: look up the shell's radius at the
+	// sphere's centre and around its rim (up, down and to either side), so a glove at an armhole or hem edge counts.
+	const float Around = (R * 0.7f) / FMath::Max(Rho, 1.0f);
+	const float Ups[] = { 0.0f, -R * 0.7f, R * 0.7f };
+	const float Sides[] = { 0.0f, -Around, Around };
+	for (const float DU : Ups)
+	{
+		for (const float DT : Sides)
+		{
+			const float Shell = Body.Protector->RadiusAt(U + DU, Theta + DT);
+			if (Shell > 0.0f && Rho <= Shell + R)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 EOpenStanceBodyZone FOpenStanceHitRegistry::FindContact(const FOpenStanceLimbTrace& Trace, const FOpenStanceFighterBody& Body, const FOpenStanceHitTuning& Tuning, FVector& OutPoint, bool& bOutBlocked)
 {
 	bOutBlocked = false;
@@ -81,15 +156,8 @@ EOpenStanceBodyZone FOpenStanceHitRegistry::FindContact(const FOpenStanceLimbTra
 			return ZoneAt(Height);
 		}
 		Previous = Point;
-		if (Height < 0.0f || Height > Body.HeightCm)
-		{
-			continue;
-		}
-		const EOpenStanceBodyZone Zone = ZoneAt(Height);
-		float Bottom, Top, Radius;
-		GetZoneBounds(Body, Zone, Tuning, Bottom, Top, Radius);
-		const float Horizontal = static_cast<float>(FVector2D::Distance(FVector2D(Point.X, Point.Y), FVector2D(Body.Root.X, Body.Root.Y)));
-		if (Horizontal <= Radius + LimbRadius)
+		const EOpenStanceBodyZone Zone = ZoneTouched(Body, Tuning, Point, LimbRadius, 0.0f);
+		if (Zone != EOpenStanceBodyZone::None)
 		{
 			OutPoint = Point;
 			return Zone;
@@ -189,35 +257,65 @@ EOpenStanceBodyZone FOpenStanceHitRegistry::FindContact(const FOpenStanceLimbTra
 {
 	const float LimbRadius = Trace.Limb == EOpenStanceStrikeLimb::Glove ? Tuning.GloveRadiusCm : Tuning.FootGuardRadiusCm;
 	const int32 Samples = FMath::Max(Tuning.SamplesPerTrace, 2);
-	const float BeltLine = Body.HeightCm * Tuning.BeltLineFraction;
-	const float HeadBottom = Body.HeightCm * Tuning.HeadBottomFraction;
 
 	// Walk the sweep from its start; the first sample inside a zone decides, so a trace meets the zone it enters first.
+	// The alignment tolerance widens every zone (the protector shell too) by the same few centimetres.
 	for (int32 Index = 0; Index < Samples; ++Index)
 	{
 		const float Alpha = static_cast<float>(Index) / static_cast<float>(Samples - 1);
 		const FVector Point = FMath::Lerp(Trace.Start, Trace.End, Alpha);
-		const float Height = Point.Z - Body.Root.Z;
-		if (Height < -Tuning.AlignmentToleranceCm || Height > Body.HeightCm + Tuning.AlignmentToleranceCm)
-		{
-			continue;
-		}
-
-		// The height picks the zone; the alignment tolerance only widens it sideways and at the very top and bottom.
-		const EOpenStanceBodyZone Zone = Height >= HeadBottom ? EOpenStanceBodyZone::Head
-			: Height >= BeltLine ? EOpenStanceBodyZone::Trunk
-			: EOpenStanceBodyZone::BelowBelt;
-
-		float Bottom, Top, Radius;
-		GetZoneBounds(Body, Zone, Tuning, Bottom, Top, Radius);
-		const float Horizontal = static_cast<float>(FVector2D::Distance(FVector2D(Point.X, Point.Y), FVector2D(Body.Root.X, Body.Root.Y)));
-		if (Horizontal <= Radius + LimbRadius + Tuning.AlignmentToleranceCm)
+		const EOpenStanceBodyZone Zone = ZoneTouched(Body, Tuning, Point, LimbRadius, Tuning.AlignmentToleranceCm);
+		if (Zone != EOpenStanceBodyZone::None)
 		{
 			OutPoint = Point;
 			return Zone;
 		}
 	}
 	return EOpenStanceBodyZone::None;
+}
+
+EOpenStanceBodyZone FOpenStanceHitRegistry::ZoneTouched(const FOpenStanceFighterBody& Body, const FOpenStanceHitTuning& Tuning, const FVector& Point, float LimbRadius, float Tolerance)
+{
+	const float Height = Point.Z - Body.Root.Z;
+	const float BeltLine = Body.HeightCm * Tuning.BeltLineFraction;
+	const float HeadBottom = Body.HeightCm * Tuning.HeadBottomFraction;
+	const float Horizontal = static_cast<float>(FVector2D::Distance(FVector2D(Point.X, Point.Y), FVector2D(Body.Root.X, Body.Root.Y)));
+	const auto InCylinder = [&](EOpenStanceBodyZone Zone)
+	{
+		float Bottom, Top, Radius;
+		GetZoneBounds(Body, Zone, Tuning, Bottom, Top, Radius);
+		return Horizontal <= Radius + LimbRadius + Tolerance;
+	};
+
+	if (Body.Protector)
+	{
+		// The trunk scores only on the chest protector itself: a glove or foot guard has to touch the shell. Above it the
+		// head cylinder stands, below the belt line the below-belt one; between the shell's edges (the armholes, the
+		// lacing over the spine, the neck, the gap down to the belt) there is nothing to register.
+		if (TouchesProtector(Body, Point, LimbRadius + Tolerance))
+		{
+			return EOpenStanceBodyZone::Trunk;
+		}
+		if (Height >= HeadBottom && Height <= Body.HeightCm + Tolerance)
+		{
+			return InCylinder(EOpenStanceBodyZone::Head) ? EOpenStanceBodyZone::Head : EOpenStanceBodyZone::None;
+		}
+		if (Height < BeltLine && Height >= -Tolerance)
+		{
+			return InCylinder(EOpenStanceBodyZone::BelowBelt) ? EOpenStanceBodyZone::BelowBelt : EOpenStanceBodyZone::None;
+		}
+		return EOpenStanceBodyZone::None;
+	}
+
+	if (Height < -Tolerance || Height > Body.HeightCm + Tolerance)
+	{
+		return EOpenStanceBodyZone::None;
+	}
+	// No protector: the height picks the zone; the tolerance only widens it sideways and at the very top and bottom.
+	const EOpenStanceBodyZone Zone = Height >= HeadBottom ? EOpenStanceBodyZone::Head
+		: Height >= BeltLine ? EOpenStanceBodyZone::Trunk
+		: EOpenStanceBodyZone::BelowBelt;
+	return InCylinder(Zone) ? Zone : EOpenStanceBodyZone::None;
 }
 
 FVector FOpenStanceHitRegistry::SyntheticTip(const FOpenStanceFighterBody& Attacker, const FVector& FacingXY, const FOpenStanceMoveRow& Row, float Progress, const FOpenStanceHitTuning& Tuning,

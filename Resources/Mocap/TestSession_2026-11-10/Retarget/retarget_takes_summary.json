@@ -1,0 +1,30 @@
+{
+  "Roundhouse_Trunk": {
+    "ok": true,
+    "exit": 0,
+    "floor_lift_cm": 4.38,
+    "lowest_ball_cm": 0.9,
+    "pelvis": 18.2,
+    "head": 13.9,
+    "foot_l": 2.3,
+    "foot_r": 7.6,
+    "hand_l": 9.0,
+    "hand_r": 11.5,
+    "lr_swaps": 0,
+    "error": null
+  },
+  "Roundhouse_Trunk_Mirror": {
+    "ok": true,
+    "exit": 0,
+    "floor_lift_cm": 4.4,
+    "lowest_ball_cm": 0.91,
+    "pelvis": 18.2,
+    "head": 14.0,
+    "foot_l": 7.6,
+    "foot_r": 2.3,
+    "hand_l": 11.5,
+    "hand_r": 9.0,
+    "lr_swaps": 0,
+    "error": null
+  }
+}

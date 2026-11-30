@@ -2,7 +2,7 @@
 curves, and check them.
 
     UnrealEditor-Cmd.exe D:/Open-Stance-Gyeorugi/OpenStance.uproject -RenderOffscreen -unattended -SCCProvider=None
-        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/import_mocap_takes.py [verify] quit"
+        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/import_mocap_takes.py [verify] [session=<dir>] [Clip ...] quit"
 
 Reads Resources/Mocap/Session_2026-11-23/Prepared/prepared_takes.json and Retarget/<Clip>[_Mirror]_Baked.fbx, and
 creates /Game/Animation/Mocap/AS_Mocap_<Clip> and AS_Mocap_<Clip>_Mirror (re-imported in place when they exist: check
@@ -28,9 +28,11 @@ import traceback
 import unreal
 
 REPO = "D:/Open-Stance-Gyeorugi"
-SESSION = f"{REPO}/Resources/Mocap/Session_2026-11-23"
+# session=Resources/Mocap/TestSession_2026-11-10 for Subject 1's test takes (the kick)
+SESSION = next((f"{REPO}/{a[8:]}" for a in sys.argv[1:] if a.startswith("session=")), f"{REPO}/Resources/Mocap/Session_2026-11-23")
 SRC = f"{SESSION}/Retarget"
 DEST = "/Game/Animation/Mocap"
+MOVES = "/Game/Animation/Moves"   # captured technique montages (Docs/Combat_Data.md), beside Moves/Placeholder
 BODY = "/Game/Characters/Fighters/Export/MH_FighterBase_Body"
 EAL = unreal.EditorAssetLibrary
 LOG = open(f"{REPO}/Saved/Logs/import_mocap_takes.txt", "w", encoding="utf-8")
@@ -38,8 +40,11 @@ VERIFY_ONLY = "verify" in sys.argv[1:]
 REST_BALL = 1.05   # cm, OpenStance_Medium_Sparring characterization stance (retarget_c3d.py rest_ball_height_cm)
 # Clips that leave the floor (hops, spins) or end in the other stance
 AIRBORNE = ("StanceSwitch", "StanceSwitch_Advance", "StanceSwitch_Retreat", "StanceSwitch_Hop", "ChamberHop_Back",
-            "Hit_DuringSpin", "Chamber_High_Rear", "TurnAround")
+            "Hit_DuringSpin", "Chamber_High_Rear", "TurnAround", "Roundhouse_Trunk")
 SWITCHES = ("StanceSwitch", "StanceSwitch_Advance", "StanceSwitch_Retreat", "Chamber_High_Rear")
+# Kicks (Tools/Mocap/prepare_takes.py kind 'kick'): thrown with the right (rear) leg from left lead, so the left foot
+# leads at the start; they end in the rechamber, the kicking foot in the air
+KICKS = ("Roundhouse_Trunk",)
 NO_LEAD = ("Charyeot", "Joonbi", "Bow", "Joonbi_ToGuard", "Hit_DuringSpin")   # feet level, or the spin starts mid-turn
 CHAIN = {"pelvis": "root", "spine_01": "pelvis", "spine_02": "spine_01", "spine_03": "spine_02", "spine_04": "spine_03",
          "spine_05": "spine_04", "clavicle_l": "spine_05", "upperarm_l": "clavicle_l", "lowerarm_l": "upperarm_l",
@@ -105,6 +110,19 @@ def cs(anim, bone, t):
     return (p.x, p.y, p.z)
 
 
+def kick_montage(clip, name, mirror):
+    """AM_<Clip>_Right (the clip: right leg from left lead) or AM_<Clip>_Left (its _Mirror), the montages DT_MoveData's
+    RightLegMontage and LeftLegMontage name. An existing montage is kept: it plays the re-imported clip."""
+    path = f"{MOVES}/AM_{clip}_{'Left' if mirror else 'Right'}"
+    if not EAL.does_asset_exist(path):
+        factory = unreal.AnimMontageFactory()
+        factory.set_editor_property("source_animation", EAL.load_asset(f"{DEST}/{name}"))
+        unreal.AssetToolsHelpers.get_asset_tools().create_asset(path.rsplit("/", 1)[1], MOVES, unreal.AnimMontage, factory)
+        EAL.save_asset(path, only_if_is_dirty=False)
+    montage = EAL.load_asset(path)
+    log(name, "montage", path, f"{montage.get_play_length():.3f}s" if montage else "FAILED")
+
+
 def check(clip, name, info, mirror):
     anim = EAL.load_asset(f"{DEST}/{name}")
     if not isinstance(anim, unreal.AnimSequence):
@@ -132,9 +150,11 @@ def check(clip, name, info, mirror):
     lead0 = sum(r[1] - l[1] for l, r in zip(P["foot_l"][:k], P["foot_r"][:k])) / k
     lead1 = sum(r[1] - l[1] for l, r in zip(P["foot_l"][-k:], P["foot_r"][-k:])) / k
     want = -1 if mirror else 1
-    lead_ok = clip in NO_LEAD or (lead0 * want > 20 and (lead1 * want < -20 if clip in SWITCHES else lead1 * want > 20))
+    if clip in KICKS:
+        want = -want
+    lead_ok = clip in NO_LEAD or (clip in KICKS and lead0 * want > 20) or (lead0 * want > 20 and (lead1 * want < -20 if clip in SWITCHES else lead1 * want > 20))
     pel_xy = max(math.hypot(p[0], p[1]) for p in P["pelvis"])
-    pel_ok = pel_xy < (30 if kind in ("loop", "hold", "change") else 60)
+    pel_ok = pel_xy < (30 if kind in ("loop", "hold", "change") else 75 if clip in KICKS else 60)
     want_len = info["seconds"]
     len_ok = abs(length - want_len) < 0.05 and abs(frames / max(length, 1e-6) - 60) < 1.5
     curves = [str(c) for c in unreal.AnimationLibrary.get_animation_curve_names(anim, unreal.RawCurveTrackTypes.RCT_FLOAT)]
@@ -155,7 +175,7 @@ def check(clip, name, info, mirror):
 try:
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
     prep = json.load(open(f"{SESSION}/Prepared/prepared_takes.json", encoding="utf-8"))
-    only = [a for a in sys.argv[1:] if a not in ("verify", "quit")]
+    only = [a for a in sys.argv[1:] if a not in ("verify", "quit") and not a.startswith("session=")]
     body = EAL.load_asset(BODY)
     skeleton = body.get_editor_property("skeleton")
     log("skeleton", skeleton.get_path_name())
@@ -181,6 +201,8 @@ try:
                 if not EAL.save_asset(f"{DEST}/{name}", only_if_is_dirty=False):
                     log(name, "SAVE FAILED (read-only? check it out in Perforce)")
             results[name] = check(clip, name, info, suffix == "_Mirror")
+            if clip in KICKS and not VERIFY_ONLY:
+                kick_montage(clip, name, suffix == "_Mirror")
     log("ALL PASS" if all(results.values()) else f"CHECK {[k for k, v in results.items() if not v]}")
     log("DONE")
 except Exception:
