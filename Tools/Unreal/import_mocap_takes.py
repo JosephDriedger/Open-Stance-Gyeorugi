@@ -44,7 +44,14 @@ AIRBORNE = ("StanceSwitch", "StanceSwitch_Advance", "StanceSwitch_Retreat", "Sta
 SWITCHES = ("StanceSwitch", "StanceSwitch_Advance", "StanceSwitch_Retreat", "Chamber_High_Rear")
 # Kicks (Tools/Mocap/prepare_takes.py kind 'kick'): thrown with the right (rear) leg from left lead, so the left foot
 # leads at the start; they end in the rechamber, the kicking foot in the air
-KICKS = ("Roundhouse_Trunk",)
+KICKS = ("Roundhouse_Trunk",) if "TestSession" in SESSION else ()   # Subject 1's test kick; Subject 2's techniques are checked from their cut (below)
+# clips cut before 2026-11-30, checked as they always were
+LEGACY = ("Guard_LowCompact", "GuardChange_CrossToLow", "GuardChange_HighToCross", "GuardChange_CrossToHigh",
+          "GuardChange_LowToMixed", "GuardChange_MixedToLow", "StanceSwitch_Hop", "Joonbi_ToGuard", "Charyeot", "Joonbi",
+          "Bow", "Step_Forward", "Step_Back", "Advance", "Retreat", "Step_ForwardLong", "Step_BackLong", "SideStep_Left",
+          "SideStep_Right", "Strafe_Left", "Strafe_Right", "Circle_Left", "Circle_Right", "Step_ForwardLeft",
+          "Step_ForwardRight", "Step_BackLeft", "Step_BackRight", "Pivot45_Right", "Pivot45_Left", "Pivot90_Right",
+          "Pivot90_Left", "TurnAround", "ChamberHop_Back", "Hit_DuringSpin")
 NO_LEAD = ("Charyeot", "Joonbi", "Bow", "Joonbi_ToGuard", "Hit_DuringSpin")   # feet level, or the spin starts mid-turn
 CHAIN = {"pelvis": "root", "spine_01": "pelvis", "spine_02": "spine_01", "spine_03": "spine_02", "spine_04": "spine_03",
          "spine_05": "spine_04", "clavicle_l": "spine_05", "upperarm_l": "clavicle_l", "lowerarm_l": "upperarm_l",
@@ -110,10 +117,30 @@ def cs(anim, bone, t):
     return (p.x, p.y, p.z)
 
 
-def kick_montage(clip, name, mirror):
-    """AM_<Clip>_Right (the clip: right leg from left lead) or AM_<Clip>_Left (its _Mirror), the montages DT_MoveData's
-    RightLegMontage and LeftLegMontage name. An existing montage is kept: it plays the re-imported clip."""
-    path = f"{MOVES}/AM_{clip}_{'Left' if mirror else 'Right'}"
+def montage_source(montage):
+    try:
+        for track in montage.get_editor_property("slot_anim_tracks"):
+            for seg in track.get_editor_property("anim_track").get_editor_property("anim_segments"):
+                ref = seg.get_editor_property("anim_reference")
+                if ref:
+                    return ref.get_path_name()
+    except Exception:
+        return None
+    return None
+
+
+def kick_montage(clip, name, mirror, montage_name=None):
+    """The DT_MoveData montage the clip plays as: montage_name from the cut (Tools/Mocap/prepare_takes.py
+    montage_names: AM_<Move>[_Lead]_<Leg>, named for the throwing leg), or for Subject 1's test kick AM_<Clip>_Right
+    (the clip: right leg from left lead) / AM_<Clip>_Left (its _Mirror). An existing montage that plays another clip
+    (the leg a name stands for moved to another capture) is made again; otherwise it is kept."""
+    path = f"{MOVES}/{montage_name}" if montage_name else f"{MOVES}/AM_{clip}_{'Left' if mirror else 'Right'}"
+    source = f"{DEST}/{name}"
+    if EAL.does_asset_exist(path):
+        had = montage_source(EAL.load_asset(path))
+        if had and not had.startswith(source + "."):
+            log(name, "montage", path, "played", had, "- made again")
+            EAL.delete_asset(path)
     if not EAL.does_asset_exist(path):
         factory = unreal.AnimMontageFactory()
         factory.set_editor_property("source_animation", EAL.load_asset(f"{DEST}/{name}"))
@@ -142,7 +169,9 @@ def check(clip, name, info, mirror):
               open(f"{POSES}/{name}.json", "w", encoding="utf-8"))
     nan = any(math.isnan(c) for v in P.values() for p in v for c in p)
     low = [min(l[2], r[2]) for l, r in zip(P["ball_l"], P["ball_r"])]
-    floor_ok = abs(min(low) - REST_BALL) < 1.0 and (clip in AIRBORNE or max(low) < REST_BALL + 6.0)
+    # a foot reaches the floor; loops and holds stay on it all through (techniques, hops, steps and hits lift a foot)
+    strict = kind in ("loop", "hold", "change", "travel_loop") and clip not in AIRBORNE and info.get("section") != "knee"
+    floor_ok = abs(min(low) - REST_BALL) < 1.0 and (not strict or max(low) < REST_BALL + 6.0)
     head_ok = all(h[2] > p[2] + 40 for h, p in zip(P["head"], P["pelvis"]))
     seam = max(math.dist(P[b][0], P[b][-1]) for b in ("hand_l", "hand_r", "foot_l", "foot_r", "pelvis"))
     seam_ok = (not loop) or seam < 1.0
@@ -152,9 +181,15 @@ def check(clip, name, info, mirror):
     want = -1 if mirror else 1
     if clip in KICKS:
         want = -want
-    lead_ok = clip in NO_LEAD or (clip in KICKS and lead0 * want > 20) or (lead0 * want > 20 and (lead1 * want < -20 if clip in SWITCHES else lead1 * want > 20))
+    if clip in KICKS or clip in SWITCHES or clip in NO_LEAD or clip in LEGACY:
+        lead_ok = clip in NO_LEAD or (clip in KICKS and lead0 * want > 20) or (lead0 * want > 20 and (lead1 * want < -20 if clip in SWITCHES else lead1 * want > 20))
+    else:
+        # the lead the cut take has at the start (and, unless the feet end level, at the end): right ankle ahead, mm
+        s0, s1 = info.get("right_ankle_ahead_mm_start_end", (0, 0))
+        w0, w1 = (-s0, -s1) if mirror else (s0, s1)
+        lead_ok = (abs(w0) < 60 or lead0 * w0 > 0) and (info.get("kind") == "kick" or abs(w1) < 60 or lead1 * w1 > 0)
     pel_xy = max(math.hypot(p[0], p[1]) for p in P["pelvis"])
-    pel_ok = pel_xy < (30 if kind in ("loop", "hold", "change") else 75 if clip in KICKS else 60)
+    pel_ok = pel_xy < (30 if kind in ("loop", "hold", "change") else 75 if clip in KICKS or kind == "kick" else 60)
     want_len = info["seconds"]
     len_ok = abs(length - want_len) < 0.05 and abs(frames / max(length, 1e-6) - 60) < 1.5
     curves = [str(c) for c in unreal.AnimationLibrary.get_animation_curve_names(anim, unreal.RawCurveTrackTypes.RCT_FLOAT)]
@@ -201,8 +236,8 @@ try:
                 if not EAL.save_asset(f"{DEST}/{name}", only_if_is_dirty=False):
                     log(name, "SAVE FAILED (read-only? check it out in Perforce)")
             results[name] = check(clip, name, info, suffix == "_Mirror")
-            if clip in KICKS and not VERIFY_ONLY:
-                kick_montage(clip, name, suffix == "_Mirror")
+            if not VERIFY_ONLY and (info.get("montages") or clip in KICKS):
+                kick_montage(clip, name, suffix == "_Mirror", (info.get("montages") or {}).get(suffix))
     log("ALL PASS" if all(results.values()) else f"CHECK {[k for k, v in results.items() if not v]}")
     log("DONE")
 except Exception:

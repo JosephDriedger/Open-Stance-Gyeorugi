@@ -290,7 +290,7 @@ ORDER = ["thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "upperarm
 # technique clips, which key their own fists.)
 OPEN = 0.15        # share of the fist an open hand is curled by
 FIST_GUARDS = ("High", "Mixed")
-FIST_CLIPS = ("Guard_High", "Guard_Mixed", "Joonbi")
+FIST_CLIPS = ("Guard_High", "Guard_Mixed", "Joonbi", "Punch_Trunk", "Punch_Lead", "Punch_ClinchBreak")   # punches are fists (user, 2026-11-26)
 SESSION = f"{REPO}/Resources/Mocap/Session_2026-11-23/Prepared"
 
 

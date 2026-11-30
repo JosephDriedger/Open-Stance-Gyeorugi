@@ -62,6 +62,15 @@ for _s in 'LR':
     SWAP_GROUPS += [tuple(_s + m for m in ('THI', 'KNE', 'TIB', 'ANK', 'HEE', 'TOE', 'MT5')),
                     tuple(_s + m for m in ('SHO', 'UPA', 'ELB', 'FRM', 'WRA', 'WRB', 'FIN'))]
 
+# Rigid marker groups re-matched against the take's own calibration-pose shape (Labeller.rematch_groups): the group, the
+# marker it is searched around, and how far from it (mm) its markers can be
+# (the anchor's distance to the group's first marker must also hold as in the calibration pose: shin, forearm). The
+# head and pelvis are left out: their markers are seldom lost, and soft tissue over the hips misleads the fit.
+GROUPS = []
+for _s in 'LR':
+    GROUPS += [((_s + 'ANK', _s + 'HEE', _s + 'TOE', _s + 'MT5'), _s + 'KNE', 650),
+               ((_s + 'WRA', _s + 'WRB', _s + 'FIN'), _s + 'FRM', 300)]
+
 
 def anatomical(l):
     return {m for seg in SEGMENTS if l in seg for m in seg if m != l}
@@ -464,6 +473,200 @@ class Labeller:
                 break
         return total
 
+    def tpose_frames(self, within=600, span=1300):
+        """The take's own opening calibration pose (T-pose: wrists over `span` mm apart), as labelled so far."""
+        K = self.known[:min(self.n, within)]
+        w = np.linalg.norm((K[:, self.labels.index('LWRA')] - K[:, self.labels.index('RWRA')])[:, :2], axis=1)
+        idx = np.flatnonzero(np.nan_to_num(w) > span)
+        if not len(idx):
+            return None
+        run = max(np.split(idx, np.flatnonzero(np.diff(idx) > 1) + 1), key=len)
+        return run if len(run) >= 24 else None
+
+    def own_calibration(self, near=120.0, apart=25.0, seen_max=0.5, mad_max=12.0):
+        """Label markers re-stuck away from where the session calibration had them, from the take's own opening
+        calibration pose: a marker still (mostly) unlabelled is predicted there from its rigid partners in the session
+        calibration (Subject 2_TPose01) and given the unlabelled trajectory that sits on that prediction (within `near`
+        mm, clearly nearer than any other, not on a labelled marker) and keeps a steady distance to the marker's bone
+        partners through the take. Only a marker with nothing there (it came off) is left to be rebuilt from the
+        calibration pose by fill()."""
+        run = self.tpose_frames()
+        if run is None:
+            return dict(frame=None, labelled={})
+        tf = run[len(run) // 2]
+        got = {}
+        for j, l in enumerate(self.labels):
+            if (~np.isnan(self.known[:, j, 0])).mean() > seen_max:
+                continue
+            pred = self.predict(l, run, 'cal')
+            if np.isnan(pred[:, 0]).all():
+                continue
+            pred = np.nanmedian(pred, 0)
+            labelled = self.known[tf][~np.isnan(self.known[tf, :, 0])]
+            cands = []
+            for F in self.frags:
+                if F['label'] is not None or F['static']:
+                    continue
+                k = np.searchsorted(F['frames'], tf)
+                if k >= len(F['frames']) or F['frames'][k] != tf:
+                    continue
+                x = F['X'][k]
+                if len(labelled) and np.linalg.norm(labelled - x, axis=1).min() < apart:
+                    continue
+                cands.append((float(np.linalg.norm(x - pred)), F))
+            cands.sort(key=lambda c: c[0])
+            if not cands or cands[0][0] > near or (len(cands) > 1 and cands[1][0] < 2 * cands[0][0]):
+                continue
+            d, F = cands[0]
+            # it rides the marker's bone: steady distances to its labelled partners over the fragment
+            steady = []
+            for k in self.anat[l]:
+                D = np.linalg.norm(F['X'] - self.known[F['frames'], k], axis=1)
+                D = D[~np.isnan(D)]
+                if len(D) >= 24:
+                    steady.append(np.median(np.abs(D - np.median(D))))
+            if not steady or np.median(steady) > mad_max:
+                continue
+            self.assign(F, l, f'own-calibration:{d:.0f}')
+            got[l] = dict(mm_from_session_calibration=round(d, 1), frames=int(len(F['frames'])))
+        return dict(frame=int(tf), labelled=got)
+
+    def group_template(self, G):
+        """The marker group's shape in the take's own opening calibration pose (markers unseen there: carried from the
+        session calibration by their partners), else in the session calibration."""
+        run = self.tpose_frames()
+        gi = [self.labels.index(l) for l in G]
+        if run is None:
+            return self.cal[gi].copy()
+        T = np.nanmedian(self.known[run][:, gi], 0)
+        for k, l in enumerate(G):
+            if np.isnan(T[k, 0]):
+                p = self.predict(l, run, 'cal')
+                T[k] = np.nanmedian(p, 0) if not np.isnan(p[:, 0]).all() else self.cal[gi[k]]
+        return T
+
+    def rematch_groups(self, rms_ok=12.0, rms_bad=18.0, passes=4, min_frames=12, reach_mm=60.0, gain=5.0):
+        """Rigid marker groups (each foot, each hand, the head, the pelvis) checked frame by frame against their shape
+        in the take's own calibration pose. Where the labels do not fit that shape (a marker grabbed by its neighbour's
+        label, e.g. the ankle taken as the toe when a kicking foot lands) or are missing while unlabelled points sit
+        where the group should be, the group's labels are picked again: the assignment of the group's markers to the
+        points near its anchor (labelled group points and unlabelled trajectories) that best fits the calibration
+        shape (RMS under `rms_ok` mm, as many markers as fit) is given whole fragments, taking the labels off the
+        fragments that had them over those frames."""
+        changed = {}
+        for G, anchor, radius in GROUPS:
+            gi = [self.labels.index(l) for l in G]
+            T = self.group_template(G)
+            ai = self.labels.index(anchor)
+            # the anchor-to-first-marker distance (knee to ankle, forearm to wrist) in the take's calibration pose
+            run = self.tpose_frames()
+            ref = self.known[run] if run is not None else None
+            reach = (float(np.nanmedian(np.linalg.norm(ref[:, ai] - ref[:, gi[0]], axis=1)))
+                     if ref is not None and not np.isnan(ref[:, [ai, gi[0]], 0]).all(1).all() else float(self.mu[ai, gi[0]]))
+            if np.isnan(reach):
+                reach = float(self.mu[ai, gi[0]])
+            for _ in range(passes):
+                K = self.known[:, gi]
+                seen = ~np.isnan(K[:, :, 0])
+                rms = np.full(self.n, np.nan)
+                ok3 = seen.sum(1) >= 3
+                for f in np.flatnonzero(ok3):
+                    m = seen[f]
+                    R, t = kabsch(T[m], K[f, m][None])
+                    rms[f] = np.sqrt(((np.einsum('ij,kj->ki', R[0], T[m]) + t[0] - K[f, m]) ** 2).sum(1).mean())
+                bad = (np.nan_to_num(rms, nan=0) > rms_bad) | (seen.sum(1) < len(G))
+                bad &= ~np.isnan(self.known[:, ai, 0])
+                done_until = -1
+                n_fix = 0
+                # unlabelled fragments by frame
+                for f in np.flatnonzero(bad):
+                    if f <= done_until:
+                        continue
+                    centre = self.known[f, ai]
+                    cand = []   # (fragment, point)
+                    for j in gi:
+                        s = self.src[f, j]
+                        if s >= 0 and not np.isnan(self.known[f, j, 0]):
+                            cand.append((self.frags[s], self.known[f, j]))
+                    for F in self.frags:
+                        if F['label'] is not None or F['static']:
+                            continue
+                        k = np.searchsorted(F['frames'], f)
+                        if k < len(F['frames']) and F['frames'][k] == f and np.linalg.norm(F['X'][k] - centre) < radius:
+                            cand.append((F, F['X'][k]))
+                    if len(cand) < 3:
+                        continue
+                    X = np.array([c[1] for c in cand])
+                    cur_rms = rms[f]
+                    consistent = not np.isnan(cur_rms) and cur_rms <= rms_bad
+                    held = {q: self.src[f, gi[q]] for q in range(len(G)) if self.src[f, gi[q]] >= 0 and seen[f, q]}
+                    best = None
+                    # a group that fits keeps its labels (only its missing markers are looked for); one that does not
+                    # fit is replaced only by the whole group
+                    sizes = range(min(len(G), len(cand)), 2, -1) if consistent else [len(G)] if len(cand) >= len(G) else []
+                    for k in sizes:
+                        for sub in itertools.combinations(range(len(G)), k):
+                            perms = np.array(list(itertools.permutations(range(len(cand)), k)))
+                            A = T[list(sub)]
+                            B = X[perms]
+                            R, t = kabsch(A, B)
+                            fit = np.einsum('nij,kj->nki', R, A) + t[:, None]
+                            e = np.sqrt(((fit - B) ** 2).sum(-1).mean(-1))
+                            # the first marker (ankle, wrist) a shin / forearm from the anchor, as in the calibration
+                            if 0 in sub:
+                                q0 = list(sub).index(0)
+                                d0 = np.linalg.norm(B[:, q0] - centre, axis=1)
+                                e = np.where(np.abs(d0 - reach) > reach_mm, np.inf, e)
+                            for q in range(len(sub)):
+                                F_ = [cand[p][0] for p in perms[:, q]]
+                                short = np.array([len(F['frames']) < min_frames and F['label'] is None for F in F_])
+                                e = np.where(short, np.inf, e)
+                                if consistent and sub[q] in held:
+                                    keep = np.array([F['id'] == held[sub[q]] for F in F_])
+                                    e = np.where(keep, e, np.inf)
+                            if consistent:
+                                # every held label kept
+                                if any(q not in sub for q in held):
+                                    continue
+                            i = int(np.argmin(e))
+                            if not np.isfinite(e[i]) or e[i] >= rms_ok:
+                                continue
+                            if not consistent and not np.isnan(cur_rms) and e[i] > cur_rms - gain:
+                                continue
+                            if best is None or (k, -e[i]) > (best[0], -best[1]):
+                                best = (k, float(e[i]), sub, perms[i])
+                        if best is not None:
+                            break
+                    if best is None:
+                        continue
+                    k, e, sub, perm = best
+                    want = {G[s]: cand[p][0] for s, p in zip(sub, perm)}
+                    now = {G[q]: self.src[f, gi[q]] for q in range(len(G))}
+                    if all(now[l] == F['id'] for l, F in want.items()):
+                        continue
+                    # give each label its fragment over the fragment's frames
+                    span_end = f
+                    for l, F in want.items():
+                        j = self.labels.index(l)
+                        if self.src[f, j] == F['id']:
+                            continue
+                        if F['label'] is not None and F['label'] != l:
+                            self.unassign(F)
+                        fr = F['frames']
+                        self.known[fr, j] = np.nan
+                        self.src[fr, j] = -1
+                        # the fragment's frames are taken off whatever else held this label there
+                        F['label'] = None
+                        self.assign(F, l, f'rematch:{e:.0f}')
+                        span_end = max(span_end, int(fr[-1]))
+                        changed[l] = changed.get(l, 0) + int(len(fr))
+                    # a fragment that lost its frames to another label keeps the label it had elsewhere
+                    done_until = span_end
+                    n_fix += 1
+                if not n_fix:
+                    break
+        return changed
+
     def bootstrap(self, min_known=30):
         """Label the frame with the most body points by matching it to the calibration pose."""
         counts = (~np.isnan(self.known[:, :, 0])).sum(1)
@@ -612,6 +815,17 @@ class Labeller:
                     X = np.where(np.isnan(p0), p1, np.where(np.isnan(p1), p0, (1 - w) * p0 + w * p1))
                 elif preds:
                     X = preds[0][1]
+                if np.isnan(X).any():
+                    # the neighbours' shape at the gap's edges was not enough: the calibration pose's shape, moved to
+                    # meet the seen samples at the gap's ends
+                    C = self.predict(l, run, 'cal')
+                    ends = [(g, self.known[g, j] - self.predict(l, np.array([g]), 'cal')[0]) for g in (g0, g1) if g is not None]
+                    ends = [(g, o) for g, o in ends if not np.isnan(o).any()]
+                    if ends:
+                        w = np.linspace(0, 1, len(run) + 2)[1:-1, None]
+                        off = ends[0][1] if len(ends) == 1 else (1 - w) * ends[0][1] + w * ends[1][1]
+                        C = C + off
+                    X = np.where(np.isnan(X), C, X)
                 if np.isnan(X).any() and len(run) <= 40 and g0 is not None and g1 is not None:
                     seen = np.where(~miss)[0]
                     near = seen[(seen > a - 20) & (seen < b + 20)]
@@ -644,8 +858,18 @@ def label_take(session, take, labels, cal, donors):
         if not L.recheck():
             break
         grown += L.grow()
+    # markers re-stuck since the session calibration: found in the take's own opening calibration pose, then their
+    # own bone distances learnt and the rest of their trajectory grown on
+    own_cal = L.own_calibration()
+    if own_cal['labelled']:
+        adapted += L.adapt_mu(support=120)
+        grown += L.grow()
     pruned = L.prune()
     unswapped = L.unswap()
+    # rigid groups (feet, hands, head, pelvis) held to their shape in the take's own calibration pose
+    rematched = L.rematch_groups()
+    if rematched:
+        grown += L.grow()
     after_grow = int((~np.isnan(L.known[:, :, 0])).sum())
     # edge smoothing: a filled run joins its neighbours without a step (offset-matched at both ends)
     filled, open_gaps = L.fill()
@@ -665,7 +889,7 @@ def label_take(session, take, labels, cal, donors):
     src = read_c3d(str(session / f'{take}.c3d'))
     write_c3d(str(session / 'Labelled' / f'{take}.c3d'), labels, out, src['rate'], src['first_frame'])
     stray = [F for F in L.frags if F['label'] is None and not F['static']]
-    rep = dict(left_as_gaps=left_as_gaps, frames=L.n, given_samples=given, bootstrap=boot, dropped_given=dropped, grown_fragments=grown, pruned_samples=pruned, own_bone_lengths=adapted, unswapped=unswapped, despiked_samples=despiked, cubic_closed=closed,
+    rep = dict(left_as_gaps=left_as_gaps, frames=L.n, given_samples=given, bootstrap=boot, own_calibration=own_cal, rematched=rematched, dropped_given=dropped, grown_fragments=grown, pruned_samples=pruned, own_bone_lengths=adapted, unswapped=unswapped, despiked_samples=despiked, cubic_closed=closed,
                labelled_coverage=round(after_grow / (L.n * len(labels)), 4),
                unused_fragment_frames=int(sum(len(F['frames']) for F in stray)),
                unused_fragments_over_60_frames=sum(len(F['frames']) > 60 for F in stray),

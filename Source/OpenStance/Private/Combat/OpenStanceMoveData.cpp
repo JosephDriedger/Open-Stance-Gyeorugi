@@ -62,6 +62,19 @@ TSoftObjectPtr<UAnimMontage> FOpenStanceMoveRow::ResolveMontage(EOpenStanceLegSi
 	return bAllowPlaceholder ? PlaceholderMontage : TSoftObjectPtr<UAnimMontage>();
 }
 
+TSoftObjectPtr<UAnimMontage> FOpenStanceMoveRow::ResolveMontage(EOpenStanceLegSide ThrowingLeg, bool bLeadLeg, bool bAllowPlaceholder) const
+{
+	if (bLeadLeg)
+	{
+		const TSoftObjectPtr<UAnimMontage>& Lead = ThrowingLeg == EOpenStanceLegSide::Left ? LeftLegLeadMontage : RightLegLeadMontage;
+		if (!Lead.IsNull())
+		{
+			return Lead;
+		}
+	}
+	return ResolveMontage(ThrowingLeg, bAllowPlaceholder);
+}
+
 bool FOpenStanceMoveRow::HasProductionAnimation() const
 {
 	return !LeftLegMontage.IsNull() && !RightLegMontage.IsNull();
@@ -191,7 +204,7 @@ TArray<FOpenStanceMoveIssue> FOpenStanceMoveData::Validate(const TMap<FName, FOp
 
 		if (Options.bCheckAssetsExist)
 		{
-			for (const TSoftObjectPtr<UAnimMontage>* Montage : { &Row.LeftLegMontage, &Row.RightLegMontage, &Row.PlaceholderMontage })
+			for (const TSoftObjectPtr<UAnimMontage>* Montage : { &Row.LeftLegMontage, &Row.RightLegMontage, &Row.LeftLegLeadMontage, &Row.RightLegLeadMontage, &Row.PlaceholderMontage })
 			{
 				if (!Montage->IsNull() && !Montage->LoadSynchronous())
 				{

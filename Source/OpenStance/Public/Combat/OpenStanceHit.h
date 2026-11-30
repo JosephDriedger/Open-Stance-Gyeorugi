@@ -36,6 +36,13 @@ struct OPENSTANCE_API FOpenStanceHitTuning
 	float HeadBottomFraction = 0.82f;
 
 	float HeadRadiusFraction = 0.07f;
+
+	/**
+	 * Head kicks (GDD 5.4, Flexibility: head-kick height tolerance): the foot peaks at the defender's head, at the middle
+	 * of the head zone, never lower, and a flexible fighter kicks over it by up to this much (cm): 0 at the attribute
+	 * floor (40), the whole of it at the highest rating (108).
+	 */
+	float HeadKickOvershootMaxCm = 15.0f;
 	float TrunkRadiusFraction = 0.11f;
 	float BelowBeltRadiusFraction = 0.10f;
 
@@ -94,6 +101,39 @@ struct OPENSTANCE_API FOpenStanceFighterBody
 
 	/** HeightCm over the build's own height: the shell is measured on the build and scaled to the fighter. */
 	float ProtectorScale = 1.0f;
+
+	/**
+	 * Posed from the fighter's skeleton (FOpenStanceFighterPose): the head zone is a sphere on the real head
+	 * (HeadCentre) and the protector's torso frame sits on the real spine and clavicles, so a lean, a sway or a duck moves
+	 * what can be hit. False: the zones stand on Root by height, as for a headless match.
+	 */
+	bool bPosed = false;
+	FVector HeadCentre = FVector::ZeroVector;
+};
+
+/**
+ * Where a fighter's body actually is this frame, read off its animated skeleton by the view that poses it (world space of
+ * the match, cm, the floor at Z 0). With it the match scores by collision: the striking foot guard or glove sweeps where
+ * the animation put it, into the defender's real head and protector. Without it (no skeleton: tests, headless matches)
+ * the strike follows FOpenStanceHitRegistry::SyntheticTip and the zones stand on the root.
+ */
+struct OPENSTANCE_API FOpenStanceFighterPose
+{
+	bool bValid = false;
+	FVector HeadCentre = FVector::ZeroVector;
+	FVector TorsoOrigin = FVector::ZeroVector;
+	FVector TorsoUp = FVector::UpVector;
+	FVector TorsoLateral = FVector::RightVector;
+	FVector TorsoForward = FVector::ForwardVector;
+	/** The foot guards (instep, between the foot and ball bones) and gloves (over the knuckles). */
+	FVector FootLeft = FVector::ZeroVector;
+	FVector FootRight = FVector::ZeroVector;
+	FVector GloveLeft = FVector::ZeroVector;
+	FVector GloveRight = FVector::ZeroVector;
+	/** The arms as they are (upper arm, elbow, wrist; left then right): the guard that blocks a strike. */
+	FVector Shoulder[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector Elbow[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector Wrist[2] = { FVector::ZeroVector, FVector::ZeroVector };
 };
 
 /** The path a striking limb swept this frame, in world space. */
@@ -237,7 +277,14 @@ public:
 	 * Progress is 0 to 1 through the active phase.
 	 */
 	static FVector SyntheticTip(const FOpenStanceFighterBody& Attacker, const FVector& FacingXY, const FOpenStanceMoveRow& Row, float Progress, const FOpenStanceHitTuning& Tuning,
-		EOpenStanceLegSide Leg = EOpenStanceLegSide::Right);
+		EOpenStanceLegSide Leg = EOpenStanceLegSide::Right, float HeadKickHeightCm = -1.0f);
+
+	/**
+	 * How high above the attacker's root a head kick's foot peaks: the middle of the defender's head zone (its real head
+	 * height), plus the overshoot the attacker's Flexibility allows (HeadKickOvershootMaxCm, 0 at 40 to all of it at 108).
+	 * Never below the defender's head. SyntheticTip aims head kicks here, and the fighter's leg is bent to reach it.
+	 */
+	static float HeadKickHeightCm(const FOpenStanceFighterBody& Attacker, const FOpenStanceFighterBody& Defender, int32 Flexibility, const FOpenStanceHitTuning& Tuning);
 
 private:
 	int32 Serial = -1;

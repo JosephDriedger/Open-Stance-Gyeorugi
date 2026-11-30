@@ -56,6 +56,14 @@ struct OPENSTANCE_API FOpenStanceMoveRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Open Stance|Animation")
 	TSoftObjectPtr<UAnimMontage> RightLegMontage;
 
+	/** Montage for the left leg throwing it as the lead leg (left lead). Optional: without it the leg's montage plays. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Open Stance|Animation")
+	TSoftObjectPtr<UAnimMontage> LeftLegLeadMontage;
+
+	/** Montage for the right leg throwing it as the lead leg (right lead). Optional: without it the leg's montage plays. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Open Stance|Animation")
+	TSoftObjectPtr<UAnimMontage> RightLegLeadMontage;
+
 	/** Stand-in for either leg until the captured montage exists (GDD 16.4). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Open Stance|Animation")
 	TSoftObjectPtr<UAnimMontage> PlaceholderMontage;
@@ -113,6 +121,9 @@ struct OPENSTANCE_API FOpenStanceMoveRow : public FTableRowBase
 
 	/** The montage for the leg that throws it, falling back to the placeholder when allowed. Null if none exists. */
 	TSoftObjectPtr<UAnimMontage> ResolveMontage(EOpenStanceLegSide ThrowingLeg, bool bAllowPlaceholder) const;
+
+	/** As ResolveMontage, preferring the leg's lead-leg montage when it throws as the lead leg and one exists. */
+	TSoftObjectPtr<UAnimMontage> ResolveMontage(EOpenStanceLegSide ThrowingLeg, bool bLeadLeg, bool bAllowPlaceholder) const;
 
 	/** True when a captured montage exists for both legs. */
 	bool HasProductionAnimation() const;

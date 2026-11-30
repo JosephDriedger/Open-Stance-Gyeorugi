@@ -93,6 +93,93 @@ CLIPS = [
     dict(take='CHM_07_02', clip='Chamber_High_Rear', kind='oneshot', act='knee', row='CHM-07 (rear leg; lands forward in left lead)'),
     dict(take='CHM_09', clip='ChamberHop_Back', kind='travel_loop', section='knee', row='CHM-09'),
     dict(take='HIT_09', clip='Hit_DuringSpin', kind='oneshot', spin=True, row='HIT-09'),
+    # --- 2026-11-30 zips (CHM, DEF, HIT, KCK, PNF, FTW-22_2/28-31). What each take holds was read off the markers;
+    # right lead unless said. KCK-03 and KCK-04 came out the other way round from the shot list (KCK-03 lead leg).
+    # more chambers
+    dict(take='CHM_01', clip='Chamber_Lead', kind='oneshot', act='knee', row='CHM-01'),
+    dict(take='CHM_04', clip='Chamber_Rear', kind='oneshot', act='knee', row='CHM-04 (lands forward in left lead)'),
+    dict(take='CHM_07_01', clip='Chamber_High_Lead', kind='oneshot', act='knee', row='CHM-07 (lead leg)'),
+    dict(take='CHM_08_01', clip='ChamberHop_Forward', kind='travel_loop', section='knee', row='CHM-08 (lead leg)'),
+    dict(take='CHM_08_02', clip='ChamberHop_Forward_Rear', kind='travel_loop', section='knee', row='CHM-08 (rear leg)'),
+    dict(take='CHM_14', clip='SpinChamber', kind='oneshot', act='knee', spin=True, turns=True, row='CHM-14'),
+    # captured techniques for DT_MoveData (kind 'kick', retimed to the row's phases). `leg` throws; `lead` marks the
+    # lead-leg capture (the row's <Leg>LegLeadMontage), the rest are the back-leg throw (<Leg>LegMontage).
+    dict(take='KCK_01_2', clip='Roundhouse_Trunk', kind='kick', move='Roundhouse_Trunk', leg='L', row='KCK-01 rear leg'),
+    dict(take='KCK_01_1', clip='Roundhouse_Trunk_Lead', kind='kick', move='Roundhouse_Trunk', leg='R', lead=True, row='KCK-01 lead leg'),
+    dict(take='KCK_04', clip='Roundhouse_Head', kind='kick', move='Roundhouse_Head', leg='L', row='KCK-03 rear leg (captured as KCK-04)'),
+    dict(take='KCK_03', clip='Roundhouse_Head_Lead', kind='kick', move='Roundhouse_Head', leg='R', lead=True, row='KCK-04 lead leg (captured as KCK-03)'),
+    dict(take='KCK_09_03', clip='SideKick_Trunk', kind='kick', move='SideKick_Trunk', leg='R', row='KCK-09 rear leg, from left lead'),
+    dict(take='KCK_09_01', clip='SideKick_Trunk_Lead', kind='kick', move='SideKick_Trunk', leg='R', lead=True, row='KCK-09 lead leg'),
+    dict(take='KCK_09_04', clip='SideKick_Head', kind='kick', move='SideKick_Head', leg='R', row='KCK-09 rear leg head, from left lead'),
+    dict(take='KCK_09_02', clip='SideKick_Head_Lead', kind='kick', move='SideKick_Head', leg='R', lead=True, row='KCK-09 lead leg head'),
+    dict(take='KCK_13_02', clip='Hook_Trunk', kind='kick', move='Hook_Trunk', leg='R', row='KCK-13 rear leg, from left lead'),
+    dict(take='KCK_13_01', clip='Hook_Trunk_Lead', kind='kick', move='Hook_Trunk', leg='R', lead=True, row='KCK-13 lead leg'),
+    dict(take='KCK_13_04', clip='Hook_Head', kind='kick', move='Hook_Head', leg='R', row='KCK-13 rear leg head, from left lead'),
+    dict(take='KCK_13_03', clip='Hook_Head_Lead', kind='kick', move='Hook_Head', leg='R', lead=True, row='KCK-13 lead leg head'),
+    dict(take='KCK_12_03', clip='Axe_Head', kind='kick', move='Axe_Head', leg='L', row='KCK-12 rear leg'),
+    dict(take='KCK_12_01', clip='Axe_Head_Lead', kind='kick', move='Axe_Head', leg='L', lead=True, row='KCK-12 lead leg, from left lead'),
+    dict(take='KCK_14', clip='SpinSide_Trunk', kind='kick', move='SpinSide_Trunk', leg='L', pre=0.35, row='KCK-14'),
+    dict(take='KCK_15', clip='SpinSide_Head', kind='kick', move='SpinSide_Head', leg='R', pre=0.35, row='KCK-15 (counter, foot at head height), from left lead'),
+    dict(take='KCK_16_01', clip='SpinHook_Trunk', kind='kick', move='SpinHook_Trunk', leg='R', pre=0.35, row='KCK-16, from left lead'),
+    dict(take='KCK_16_02', clip='SpinHook_Head', kind='kick', move='SpinHook_Head', leg='R', pre=0.35, row='KCK-16 head, from left lead'),
+    dict(take='KCK_23_01', clip='Tornado_Trunk', kind='kick', move='Tornado_Trunk', leg='R', pre=0.45, row='KCK-23'),
+    dict(take='KCK_23_02', clip='Tornado_Head', kind='kick', move='Tornado_Head', leg='R', pre=0.45, row='KCK-23 head'),
+    dict(take='KCK_26_03', clip='Roundhouse_Trunk_Jump', kind='kick', move='Roundhouse_Trunk_Jump', leg='R', pre=0.35, row='KCK-26 rear leg, from left lead'),
+    dict(take='KCK_26_01', clip='Roundhouse_Trunk_Jump_Lead', kind='kick', move='Roundhouse_Trunk_Jump', leg='R', lead=True, pre=0.35, row='KCK-26 lead leg'),
+    dict(take='KCK_26_04', clip='Roundhouse_Head_Jump', kind='kick', move='Roundhouse_Head_Jump', leg='R', pre=0.35, row='KCK-26 rear leg head, from left lead'),
+    dict(take='KCK_32_02', clip='SideKick_Trunk_Jump', kind='kick', move='SideKick_Trunk_Jump', leg='R', pre=0.35, row='KCK-32 rear leg, from left lead'),
+    dict(take='KCK_32_01', clip='SideKick_Trunk_Jump_Lead', kind='kick', move='SideKick_Trunk_Jump', leg='R', lead=True, pre=0.35, row='KCK-32 lead leg'),
+    dict(take='KCK_33_02', clip='Hook_Trunk_Jump', kind='kick', move='Hook_Trunk_Jump', leg='R', pre=0.35, row='KCK-33 rear leg, from left lead'),
+    dict(take='KCK_33_01', clip='Hook_Trunk_Jump_Lead', kind='kick', move='Hook_Trunk_Jump', leg='R', lead=True, pre=0.35, row='KCK-33 lead leg'),
+    dict(take='KCK_34_02', clip='Axe_Head_Jump', kind='kick', move='Axe_Head_Jump', leg='L', pre=0.35, row='KCK-34 rear leg'),
+    dict(take='KCK_34_01', clip='Axe_Head_Jump_Lead', kind='kick', move='Axe_Head_Jump', leg='L', lead=True, pre=0.35, row='KCK-34 lead leg, from left lead'),
+    dict(take='KCK_25', clip='SpinHook_Trunk_Jump', kind='kick', move='SpinHook_Trunk_Jump', leg='R', pre=0.45, row='KCK-25, from left lead'),
+    # the punch: rear hand from right lead; the game passes the lead leg for a punch, so the clip is the right-lead montage
+    dict(take='PNF_01_01', clip='Punch_Trunk', kind='kick', move='Punch_Trunk', leg='R', hand='L', anchor='R', row='PNF-01'),
+    # other kicks (not DT_MoveData rows yet)
+    dict(take='KCK_05', clip='Roundhouse_Skip', kind='oneshot', row='KCK-05'),
+    dict(take='KCK_06', clip='Roundhouse_StepBackCounter', kind='oneshot', row='KCK-06 (lands forward in left lead)'),
+    dict(take='KCK_22', clip='Roundhouse_Switch', kind='oneshot', row='KCK-22, from left lead'),
+    dict(take='KCK_24', clip='JumpBackKick', kind='oneshot', spin=True, row='KCK-24'),
+    dict(take='KCK_30', clip='Kick_MissOvershoot', kind='oneshot', row='KCK-30'),
+    dict(take='KCK_31', clip='SpinKick_Miss', kind='oneshot', spin=True, turns=True, row='KCK-31, from left lead'),
+    # punches and feints
+    dict(take='PNF_02_01', clip='Punch_Lead', kind='oneshot', act='body', row='PNF-02'),
+    dict(take='PNF_05', clip='Punch_ClinchBreak', kind='oneshot', act='body', row='PNF-05'),
+    dict(take='PNF_06', clip='Feint_LeadLift', kind='oneshot', act='knee', row='PNF-06'),
+    dict(take='PNF_07', clip='Feint_RearLift', kind='oneshot', act='knee', row='PNF-07'),
+    dict(take='PNF_08', clip='Feint_StepIn', kind='oneshot', row='PNF-08'),
+    dict(take='PNF_09', clip='Feint_HipTurn', kind='oneshot', act='body', row='PNF-09'),
+    dict(take='PNF_10', clip='Feint_Switch', kind='oneshot', row='PNF-10'),
+    # defence and clinch
+    dict(take='DEF_01', clip='Block_Body_Lead', kind='oneshot', act='body', row='DEF-01'),
+    dict(take='DEF_02', clip='Block_Body_Rear', kind='oneshot', act='body', row='DEF-02'),
+    dict(take='DEF_03', clip='Block_Head_Lead', kind='oneshot', act='body', row='DEF-03'),
+    dict(take='DEF_04', clip='Block_Head_Rear', kind='oneshot', act='body', row='DEF-04'),
+    dict(take='DEF_05', clip='Cover_Double', kind='oneshot', act='body', row='DEF-05'),
+    dict(take='DEF_06', clip='Parry', kind='oneshot', act='body', row='DEF-06'),
+    dict(take='DEF_07', clip='LegCheck', kind='oneshot', act='knee', row='DEF-07'),
+    dict(take='DEF_08', clip='Evade_StepBack', kind='oneshot', row='DEF-08'),
+    dict(take='DEF_09', clip='Evade_Sway', kind='oneshot', act='head', row='DEF-09'),
+    dict(take='DEF_11', clip='Evade_Duck', kind='oneshot', act='head', row='DEF-11'),
+    dict(take='DEF_12', clip='Clinch_Enter', kind='oneshot', act='body', row='DEF-12'),
+    dict(take='DEF_16', clip='TurnAway', kind='oneshot', act='head', row='DEF-16'),
+    # hit reactions (from the front)
+    dict(take='HIT_01', clip='Hit_Minor_Trunk', kind='oneshot', act='head', row='HIT-01'),
+    dict(take='HIT_02', clip='Hit_Minor_Head', kind='oneshot', act='head', row='HIT-02'),
+    dict(take='HIT_03', clip='Hit_Trunk', kind='oneshot', act='head', row='HIT-03'),
+    dict(take='HIT_04', clip='Hit_Head', kind='oneshot', act='head', row='HIT-04'),
+    dict(take='HIT_05', clip='Hit_Heavy_Trunk', kind='oneshot', row='HIT-05 (staggers back)'),
+    dict(take='HIT_06', clip='Hit_Heavy_Head', kind='oneshot', row='HIT-06 (staggers back)'),
+    dict(take='HIT_08_01', clip='Hit_Chambered', kind='oneshot', act='knee', row='HIT-08'),
+    dict(take='HIT_08_02', clip='Hit_Chambered_Side', kind='oneshot', act='knee', row='HIT-08 (knocked sideways)'),
+    dict(take='HIT_08_03', clip='Hit_Chambered_Back', kind='oneshot', act='knee', row='HIT-08 (knocked back)'),
+    dict(take='HIT_13_01', clip='Hit_Groin', kind='oneshot', row='HIT-13'),
+    # more footwork
+    dict(take='FTW_22_2', clip='TurnAround_CCW', kind='oneshot', turns=True, row='FTW-22 (counter-clockwise)'),
+    dict(take='FTW_28', clip='BoundaryCheck', kind='oneshot', act='head', row='FTW-28'),
+    dict(take='FTW_29', clip='Walk', kind='travel_loop', row='FTW-29 (no guard)'),
+    dict(take='FTW_31', clip='JogInPlace', kind='hold', row='FTW-31 (no guard)'),
 ]
 # Subject 1's test session (Resources/Mocap/TestSession_2026-11-10, --subject "Subject 1"). Its kick is retimed to the
 # game's phases (`game`: startup, active, recovery seconds of the DT_MoveData row it plays for).
@@ -101,6 +188,22 @@ TEST_CLIPS = [
          row='Pipeline test kick: rear-leg roundhouse, high to the body (foot at chest height), from left lead (DT_MoveData Roundhouse_Trunk)'),
 ]
 SUBJECT_CLIPS = {'Subject 2': CLIPS, 'Subject 1': TEST_CLIPS}
+
+
+KICK_TRAVEL_MM = 150   # a kick whose support foot moves more than this steps or jumps (see the kick branch)
+
+
+def montage_names(spec):
+    """The DT_MoveData montages a technique clip plays as: {'': clip's, '_Mirror': its mirror's}. A montage is named for
+    the leg that throws it (AM_<Move>_<Leg>, the row's <Leg>LegMontage), or AM_<Move>_Lead_<Leg> for a lead-leg capture
+    (<Leg>LegLeadMontage). A punch is named for the stance's lead leg, which the game passes for it."""
+    if not spec.get('move'):
+        return None
+    leg = {'L': 'Left', 'R': 'Right'}
+    a = spec['leg']
+    b = 'L' if a == 'R' else 'R'
+    lead = '_Lead' if spec.get('lead') else ''
+    return {'': f"AM_{spec['move']}{lead}_{leg[a]}", '_Mirror': f"AM_{spec['move']}{lead}_{leg[b]}"}
 
 
 def lowpass(x, hz):
@@ -268,11 +371,44 @@ def lead_foot(take, s, e, fwd_ang):
     return round(float(d[s:s + k].mean()), 1), round(float(d[e - k:e].mean()), 1)
 
 
-def kick_window(take, lo, hi, leg, game):
+def move_timing(row):
+    """(startup, active, recovery) seconds of a DT_MoveData row, from the reviewed CSV."""
+    import csv
+    with open(ROOT / 'Data/Combat/DT_MoveData.csv', encoding='utf-8') as f:
+        for r in csv.DictReader(f):
+            if r['---'] == row:
+                return float(r['StartupSeconds']), float(r['ActiveSeconds']), float(r['RecoverySeconds'])
+    raise KeyError(row)
+
+
+def kick_window(take, lo, hi, leg, game, hand=None, pre=0.15, fwd=None):
     """A kick retimed to the game's phases: (source frames before the lift, at the impact, at the rechamber) and the
     source frame (float) for each 120 Hz frame of the game's startup + active + recovery, so the foot's highest point
     (the impact) falls in the middle of the active phase. The clip ends in the rechamber (knee still up, foot pulled
-    back): the game blends the guard back in from there, as the kick does not switch the fighter's stance."""
+    back): the game blends the guard back in from there, as the kick does not switch the fighter's stance.
+    With `hand` (a punch) the same on the wrist's reach forward of the pelvis: from the hand starting out, the full
+    extension at the impact, to the hand back at the guard. `pre` is the lead-in before the lift (longer for jumps and
+    spins, whose wind-up starts before the kicking foot leaves the floor)."""
+    pel = lowpass(take.pelvis(), 6)
+    if hand:
+        lw, rw = take.wrists()
+        w = lowpass(lw if hand == 'L' else rw, 6)
+        f = np.array([np.cos(fwd), np.sin(fwd)])
+        z = (w - pel)[:, :2] @ f
+        base = float(np.percentile(z[lo:hi], 30))
+        peak = lo + int(np.argmax(z[lo:hi]))
+        lift = peak
+        while lift > lo and z[lift] > base + 40:
+            lift -= 1
+        a0 = max(lo, lift - int(pre * RATE))
+        back = np.arange(peak + int(0.05 * RATE), min(hi, peak + int(0.8 * RATE)))
+        home = back[z[back] < base + 0.25 * (z[peak] - base)]
+        e0 = int(home[0]) if len(home) else peak + int(0.25 * RATE)
+        st, ac, rc = game
+        t_imp, total = st + ac / 2, st + ac + rc
+        m = int(round(total * RATE)) + 1
+        src = PchipInterpolator([0, t_imp, total], [a0, peak, e0])(np.arange(m) / RATE)
+        return a0, peak, e0, src
     ank = lowpass(take.m(leg + 'ANK'), 6)
     z = ank[:, 2]
     floor = float(np.median(z[lo:hi]))
@@ -280,8 +416,7 @@ def kick_window(take, lo, hi, leg, game):
     lift = peak
     while lift > lo and z[lift] > floor + 40:
         lift -= 1
-    a0 = max(lo, lift - int(0.15 * RATE))
-    pel = lowpass(take.pelvis(), 6)
+    a0 = max(lo, lift - int(pre * RATE))
     reach = np.linalg.norm((ank - pel)[:, :2], axis=1)
     knee = lowpass(take.m(leg + 'KNE')[:, 2], 6)
     after = np.arange(peak + int(0.1 * RATE), min(hi, peak + int(0.8 * RATE)))
@@ -443,7 +578,12 @@ def main():
                         speed_cm_s=round(float(np.linalg.norm(d_pos) / 10 / ((e - s) / RATE)), 1),
                         turn_deg_s=round(float(np.degrees(d_yaw) / ((e - s) / RATE)), 1))
         elif kind == 'kick':
-            a0, peak, e0, src = kick_window(take, lo, hi, spec['leg'], spec['game'])
+            if 'game' not in spec:
+                spec['game'] = move_timing(spec['move'])
+            # the fight heading before the technique (for a punch's reach)
+            h_pre = float(np.median(head[lo:lo + int(0.3 * RATE)]))
+            a0, peak, e0, src = kick_window(take, lo, hi, spec['leg'], spec['game'], hand=spec.get('hand'),
+                                            pre=spec.get('pre', 0.15), fwd=h_pre)
             k = int(0.3 * RATE)
             h0 = float(np.median(head[max(lo, a0 - k):a0 + 1]))
             centre = take.pelvis()[a0].copy()
@@ -454,10 +594,21 @@ def main():
             W = resample(P, src)
             # The game keeps the fighter where the simulation puts it through a technique, so the support foot's slide
             # into the kick is taken out (the foot stays planted; the hips still drive forward over it).
-            sup = 'L' if spec['leg'] == 'R' else 'R'
+            sup = spec.get('anchor') or ('L' if spec['leg'] == 'R' else 'R')
             foot = sum(W[:, take.idx[sup + k], :2] for k in ('TOE', 'MT5')) / 2   # the ball: the foot pivots on it
             slide = foot - foot[0]
-            W[:, :, :2] -= slide[:, None, :]
+            travels = float(np.linalg.norm(slide, axis=1).max()) > KICK_TRAVEL_MM
+            if travels:
+                # a kick that steps or jumps (tornado, skip, jump kicks): pinning the support foot would drag the body
+                # back against its own steps, so the hips' travel is taken out instead (low-passed, as the oneshots'
+                # root) and kept as root curves; the feet step and land as captured
+                pw = (W[:, take.idx['LASI'], :2] + W[:, take.idx['RASI'], :2] + W[:, take.idx['LPSI'], :2] + W[:, take.idx['RPSI'], :2]) / 4
+                travel = lowpass(pw, 1.5) - lowpass(pw, 1.5)[0]
+                W[:, :, :2] -= travel[:, None, :]
+                root_xy[a0:a0 + len(W)] = travel
+                root_xy[a0 + len(W):] = travel[-1]
+            else:
+                W[:, :, :2] -= slide[:, None, :]
             P[a0:a0 + len(W)] = W
             take.P = P
             s, e = a0, a0 + len(W) - 1
@@ -465,8 +616,11 @@ def main():
             info.update(source_frames=dict(before_lift=a0, impact=peak, rechamber=e0),
                         source_seconds=round((e0 - a0) / RATE, 3), game_seconds=[st, ac, rc],
                         impact_seconds=round(st + ac / 2, 3), leg=spec['leg'],
-                        support_slide_removed_mm=round(float(np.linalg.norm(slide[-1])), 1),
-                        foot_height_mm=round(float(take.m(spec['leg'] + 'ANK')[a0:e + 1, 2].max()), 1))
+                        support_slide_removed_mm=None if travels else round(float(np.linalg.norm(slide[-1])), 1),
+                        travels=travels,
+                        foot_height_mm=round(float(take.m(spec['leg'] + 'ANK')[a0:e + 1, 2].max()), 1),
+                        move=spec.get('move'), lead_capture=bool(spec.get('lead')), hand=spec.get('hand'),
+                        montages=montage_names(spec))
         else:   # oneshot
             s, e, a0, b0 = event_window(take, lo, hi, spec.get('act', 'feet'))
             k = int(0.3 * RATE)

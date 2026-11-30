@@ -63,6 +63,18 @@ FOpenStanceFighterBody FOpenStanceFighterSim::GetBody() const
 	Body.Facing = Motion.Facing;
 	Body.Protector = Protector;
 	FOpenStanceHitRegistry::PlaceProtector(Body, State.Guard, State.Stance == EOpenStanceStance::RightLead);
+	if (Pose.bValid)
+	{
+		// The real body: the head ball and the protector on the skeleton's spine, wherever it leans.
+		Body.bPosed = true;
+		Body.HeadCentre = Pose.HeadCentre;
+		Body.TorsoOrigin = Pose.TorsoOrigin;
+		// The shell profile's axes keep the sense PlaceProtector gave them for this stance (a mirrored clip or mesh can
+		// turn the clavicle line round).
+		Body.TorsoLateral = (Pose.TorsoLateral | Body.TorsoLateral) < 0.0 ? -Pose.TorsoLateral : Pose.TorsoLateral;
+		Body.TorsoForward = (Pose.TorsoForward | Body.TorsoForward) < 0.0 ? -Pose.TorsoForward : Pose.TorsoForward;
+		Body.TorsoUp = Pose.TorsoUp;
+	}
 
 	// The guard's limbs are only there while the fighter is in guard: throwing a technique, reeling or down leaves it open.
 	const EOpenStanceCombatState CombatState = State.CombatState;
@@ -85,6 +97,18 @@ FOpenStanceFighterBody FOpenStanceFighterSim::GetBody() const
 		if (!(Cover == EOpenStanceGuardCover::Posture && Motion.GuardTransitionLeft > 0.0f))
 		{
 			FOpenStanceHitRegistry::BuildGuard(Body, State.Guard, Cover, State.Stance == EOpenStanceStance::RightLead);
+			// Posed: the guard posture blocks with the arms where the animation holds them. (The active covers, which the
+			// view does not animate yet, keep their modelled limbs.)
+			if (Pose.bValid && Cover == EOpenStanceGuardCover::Posture)
+			{
+				const float Radius = 6.0f * Body.HeightCm / 175.0f;
+				Body.Guard.Reset();
+				for (int32 Arm = 0; Arm < 2; ++Arm)
+				{
+					Body.Guard.Add({ Pose.Shoulder[Arm], Pose.Elbow[Arm], Radius });
+					Body.Guard.Add({ Pose.Elbow[Arm], Pose.Wrist[Arm], Radius });
+				}
+			}
 		}
 	}
 	return Body;
@@ -768,6 +792,14 @@ bool FOpenStanceMatchSim::IsDefended(const FOpenStanceFighterSim& Defender, cons
 	return Defender.Guarding == EOpenStanceGuarding::Sway && Defender.SwayElapsed <= DefenseRules.SwayEvadeSeconds;
 }
 
+void FOpenStanceMatchSim::SetFighterPose(int32 Index, const FOpenStanceFighterPose& InPose)
+{
+	if (Index == 0 || Index == 1)
+	{
+		Fighters[Index].Pose = InPose;
+	}
+}
+
 void FOpenStanceMatchSim::RunTraces(int32 Index)
 {
 	FOpenStanceFighterSim& F = Fighters[Index];
@@ -793,7 +825,22 @@ void FOpenStanceMatchSim::RunTraces(int32 Index)
 	}
 	const float Progress = bActive ? FMath::Clamp(F.Machine.GetStateElapsed() / FMath::Max(Attack->Row.ActiveSeconds, 0.001f), 0.0f, 1.0f) : 0.0f;
 	const FOpenStanceFighterBody Body = F.GetBody();
-	const FVector Tip = FOpenStanceHitRegistry::SyntheticTip(Body, FVector(F.Motion.Facing.X, F.Motion.Facing.Y, 0.0), Attack->Row, Progress, Hits, Attack->Leg);
+	const float HeadHeight = FOpenStanceHitRegistry::HeadKickHeightCm(Body, D.GetBody(), bEqualTerms ? 70 : F.FlexibilityAttribute, Hits);
+	F.HeadKickHeightCm = HeadHeight;
+	FVector Tip = FOpenStanceHitRegistry::SyntheticTip(Body, FVector(F.Motion.Facing.X, F.Motion.Facing.Y, 0.0), Attack->Row, Progress, Hits, Attack->Leg, HeadHeight);
+	if (F.Pose.bValid)
+	{
+		// Collision, not prediction: the animated foot guard, or the glove further out toward the opponent.
+		if (Attack->Row.Limb == EOpenStanceStrikeLimb::Glove)
+		{
+			const FVector Toward = D.GetBody().Root - Body.Root;
+			Tip = ((F.Pose.GloveLeft - Body.Root) | Toward) > ((F.Pose.GloveRight - Body.Root) | Toward) ? F.Pose.GloveLeft : F.Pose.GloveRight;
+		}
+		else
+		{
+			Tip = Attack->Leg == EOpenStanceLegSide::Left ? F.Pose.FootLeft : F.Pose.FootRight;
+		}
+	}
 
 	// A new technique starts its sweep from its own first position, not from where the last one ended.
 	if (F.Machine.GetAttackSerial() != F.ResolvedSerial)
@@ -1297,46 +1344,46 @@ void FOpenStanceMatchSim::StartRound()
 bool FOpenStanceMatchSim::RefereeCall(EOpenStanceRefereeCommand Command, int32 FighterIndex, const FString& Reason)
 {
 	using C = EOpenStanceRefereeCommand;
-	using S = EOpenStanceMatchState;
+	using MS = EOpenStanceMatchState;
 	FighterIndex = FMath::Clamp(FighterIndex, 0, 1);
 	const EOpenStanceSide Named = Fighters[FighterIndex].Side;
 	switch (Command)
 	{
 	case C::AttentionOrBow:
 		// CHARYEOT first, then KYEONGRYE: in the opening ceremony, before a round, and for the final bow.
-		if (Match.State == S::Ready && !bCharyeotCalled)
+		if (Match.State == MS::Ready && !bCharyeotCalled)
 		{
 			bCharyeotCalled = true;
 			AddLog(EOpenStanceSide::Chung, TEXT("charyeot"));
 			return true;
 		}
-		if (Match.State == S::Ready || Match.State == S::Finished)
+		if (Match.State == MS::Ready || Match.State == MS::Finished)
 		{
 			AddLog(EOpenStanceSide::Chung, TEXT("kyeongrye"));
 			return true;
 		}
 		return false;
 	case C::Ready:
-		if (Match.State != S::Ready)
+		if (Match.State != MS::Ready)
 		{
 			return false;
 		}
 		AddLog(EOpenStanceSide::Chung, TEXT("joon-bi"));
 		return true;
 	case C::StartOrContinue:
-		if (Match.State == S::RoundBreak)
+		if (Match.State == MS::RoundBreak)
 		{
 			StartRound();   // the break cut short: the round waits on the marks for SHI-JAK
 			return true;
 		}
-		if (Match.State == S::Ready)
+		if (Match.State == MS::Ready)
 		{
-			Match.State = S::Running;
+			Match.State = MS::Running;
 			bCharyeotCalled = true;
 			AddLog(EOpenStanceSide::Chung, TEXT("shi-jak"));
 			return true;
 		}
-		if (Match.State == S::Stopped)
+		if (Match.State == MS::Stopped)
 		{
 			// Not while the fighters are still locked together or being parted, nor over a fighter still down.
 			if (IsInClinch())
@@ -1353,7 +1400,7 @@ bool FOpenStanceMatchSim::RefereeCall(EOpenStanceRefereeCommand Command, int32 F
 				bCounting = false;
 			}
 			PenaltyStopLeft = 0.0f;
-			Match.State = S::Running;
+			Match.State = MS::Running;
 			AddLog(EOpenStanceSide::Chung, TEXT("kye-sok"));
 			return true;
 		}
@@ -1364,26 +1411,26 @@ bool FOpenStanceMatchSim::RefereeCall(EOpenStanceRefereeCommand Command, int32 F
 			// The referee steps between the fighters: they are parted as for the NPC referee, then wait for KYE-SOK.
 			ClinchPhase = EOpenStanceClinchPhase::Separating;
 			ClinchElapsed = 0.0f;
-			Match.State = S::Stopped;
+			Match.State = MS::Stopped;
 			AddLog(EOpenStanceSide::Chung, TEXT("kal-yeo"));
 			return true;
 		}
-		if (Match.State == S::Running)
+		if (Match.State == MS::Running)
 		{
-			Match.State = S::Stopped;
+			Match.State = MS::Stopped;
 			AddLog(EOpenStanceSide::Chung, TEXT("kal-yeo"));
 			return true;
 		}
 		return false;
 	case C::Stop:
 		// KEU-MAN: stops play, and is the call that ends a round once the clock or the rules have ended it.
-		if (Match.State == S::Running)
+		if (Match.State == MS::Running)
 		{
-			Match.State = S::Stopped;
+			Match.State = MS::Stopped;
 			AddLog(EOpenStanceSide::Chung, TEXT("keu-man"));
 			return true;
 		}
-		if ((Match.State == S::RoundBreak || Match.State == S::Finished) && !bKeuManCalled)
+		if ((Match.State == MS::RoundBreak || Match.State == MS::Finished) && !bKeuManCalled)
 		{
 			bKeuManCalled = true;
 			AddLog(EOpenStanceSide::Chung, TEXT("keu-man"));
@@ -1391,14 +1438,14 @@ bool FOpenStanceMatchSim::RefereeCall(EOpenStanceRefereeCommand Command, int32 F
 		}
 		return false;
 	case C::GamJeom:
-		if (Match.State != S::Running && Match.State != S::Stopped)
+		if (Match.State != MS::Running && Match.State != MS::Stopped)
 		{
 			return false;
 		}
 		ApplyGamJeom(FighterIndex, Reason.IsEmpty() ? GetRefereeReasons()[0] : Reason);
 		return true;
 	case C::RaiseHand:
-		if (Match.State != S::Finished || bHandRaised)
+		if (Match.State != MS::Finished || bHandRaised)
 		{
 			return false;
 		}

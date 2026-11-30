@@ -4,7 +4,7 @@
   "calibration": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_14_1.c3d",
   "trial": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Step_BackLeft.c3d",
   "plot_fps": 60,
-  "passed": true,
+  "passed": false,
   "character": "OpenStance_Medium_Sparring",
   "rest_ball_height_cm": 1.05,
   "tpose_rotation_deg": {
@@ -260,8 +260,8 @@
     650
   ],
   "trial_frames_120hz": 293,
-  "floor_lift_cm": 6.2,
-  "lowest_ball_height_cm": 0.84,
+  "floor_lift_cm": 6.84,
+  "lowest_ball_height_cm": 0.82,
   "bone_vs_marker_distance": {
     "pelvis": {
       "median_cm": 17.2,
@@ -269,7 +269,7 @@
       "max_cm": 18.4
     },
     "head": {
-      "median_cm": 15.7,
+      "median_cm": 16.0,
       "p95_cm": 19.3,
       "max_cm": 19.3
     },
@@ -279,34 +279,34 @@
       "max_cm": 5.3
     },
     "foot_r": {
-      "median_cm": 4.0,
-      "p95_cm": 5.1,
-      "max_cm": 5.5
+      "median_cm": 6.2,
+      "p95_cm": 7.7,
+      "max_cm": 8.0
     },
     "hand_l": {
       "median_cm": 28.1,
       "p95_cm": 33.5,
-      "max_cm": 34.9
+      "max_cm": 35.2
     },
     "hand_r": {
-      "median_cm": 6.2,
-      "p95_cm": 11.6,
-      "max_cm": 11.6
+      "median_cm": 6.4,
+      "p95_cm": 11.1,
+      "max_cm": 11.4
     }
   },
   "left_right_swapped_samples": 0,
   "samples_checked": 74,
   "foot_bone_height_cm": {
     "l": {
-      "min": 14.9,
-      "median": 18.2
+      "min": 15.5,
+      "median": 18.8
     },
     "r": {
-      "min": 10.8,
-      "median": 19.0
+      "min": 11.5,
+      "median": 17.6
     }
   },
-  "worst_foot_frame_120hz": 459,
+  "worst_foot_frame_120hz": 463,
   "baked_root": {
     "was": "RIG_Body_Medium",
     "scaling": [
@@ -321,21 +321,5 @@
     ]
   },
   "editable_fbx": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Step_BackLeft_Actor.fbx",
-  "baked_fbx": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Step_BackLeft_Baked.fbx",
-  "reopened": {
-    "take": "Step_BackLeft",
-    "seconds": 2.433,
-    "pelvis_rot_keys": 147,
-    "pelvis_start_cm": [
-      10.1,
-      78.9,
-      5.9
-    ],
-    "pelvis_end_cm": [
-      10.2,
-      89.2,
-      7.4
-    ]
-  },
-  "fighter_unchanged": true
+  "baked_fbx": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Step_BackLeft_Baked.fbx"
 }

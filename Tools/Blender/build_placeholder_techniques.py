@@ -169,7 +169,8 @@ def solve(p):
     # ...and with the eyes about level: a fighter leaning back for a back kick or rolled over for a side kick still
     # watches the target, so the neck and head take back most of the tilt the hips and chest give them (the turn alone
     # left the face pointing at the ceiling in the spinning side kick).
-    for name, share in (('neck_01', .5), ('head', 1.0)):
+    # (`free_head`: a body lying or getting up keeps its head with the chest, as the neck carries it.)
+    for name, share in (() if p.get('free_head') else (('neck_01', .5), ('head', 1.0))):
         m = baseline(name)
         forward = m.to_3x3() @ (REST[name].to_3x3().inverted() @ V(0, -1, 0))
         forward.z = 0
@@ -284,16 +285,17 @@ def _fist_rotations():
 FIST = _fist_rotations()
 
 
-def key_fists(frame):
+def key_fists(frame, curl=1.0):
+    """The fists, or with curl < 1 a hand that far toward the fist (a relaxed hand, palm open to push off the mat)."""
     for name, rotation in FIST.items():
         pb = rig.pose.bones[name]
         pb.rotation_mode = 'QUATERNION'
-        pb.rotation_quaternion = rotation
+        pb.rotation_quaternion = Quaternion().slerp(rotation, curl) if curl < 1.0 else rotation
         pb.keyframe_insert('rotation_quaternion', frame=frame)
 
 
 def key_pose(p, frame):
-    key_fists(frame)
+    key_fists(frame, p.get('curl', 1.0))
     posed = solve(p)
     for name in KEYED:
         bone = bones[name]
