@@ -97,6 +97,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Match")
 	void SetCall(const FString& Term, const FString& Meaning, const FString& Separator = TEXT(": "));
 
+	/** What the referee or spectator can press now (Referee Mode, Spectator Mode), shown at the foot of the HUD; empty hides it. */
+	void SetPrompt(const FString& InPrompt) { Prompt = InPrompt; }
+	const FString& GetPrompt() const { return Prompt; }
+
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Match")
 	void SetPaused(bool bInPaused);
 
@@ -252,6 +256,7 @@ private:
 	bool bPaused = false;
 	bool bFinished = false;
 	FString CallTerm;
+	FString Prompt;
 	FString CallMeaning;
 	FString CallSeparator = TEXT(": ");
 	double ClockSeconds = 0.0;

@@ -213,7 +213,8 @@ namespace OpenStanceMenuContent
 					MakeTile(TEXT("Tournament"), TEXT("8, 16 or 32 fighter bracket"), EOpenStanceMenuScreen::Tournament, 0xc8323a, 0x4a0c12, false),
 					MakeTile(TEXT("Team Championship"), TEXT("Tag-team format, shared score"), EOpenStanceMenuScreen::Team, 0x6a35c8, 0x1c0c4a, false, true),
 					MakeTile(TEXT("Challenges"), TEXT("Set scenarios, medals"), EOpenStanceMenuScreen::Challenges, 0xc8841f, 0x4a2c08, true, true),
-					MakeTile(TEXT("Referee Mode"), TEXT("Call the match"), EOpenStanceMenuScreen::RefereeSetup, 0x1f8a62, 0x082c20, false, true)
+					MakeTile(TEXT("Referee Mode"), TEXT("Call the match"), EOpenStanceMenuScreen::RefereeSetup, 0x1f8a62, 0x082c20, false),
+					MakeTile(TEXT("Spectator Mode"), TEXT("Watch with the cameras"), EOpenStanceMenuScreen::SpectatorSetup, 0x2a6fa0, 0x0b2236, true)
 				} },
 			{ TEXT("Progress"),
 				{
@@ -289,22 +290,42 @@ namespace OpenStanceMenuContent
 			Referee.Screen = EOpenStanceMenuScreen::RefereeSetup;
 			Referee.Kicker = TEXT("Play");
 			Referee.Title = TEXT("Referee Mode Setup");
-			Referee.bFuture = true;
 			Referee.Rows =
 			{
-				MakeRow(TEXT("Match"), TEXT("Match"), { TEXT("Two AI Fighters"), TEXT("Two Local Players"), TEXT("Online [Future]") }),
-				MakeRow(TEXT("Camera"), TEXT("Camera"), { TEXT("Over-the-Shoulder"), TEXT("Side-On") }),
+				// No AI fighters yet: Two Local Players puts the fighters on controllers 2 and 3; otherwise they stand.
+				MakeRow(TEXT("Match"), TEXT("Match"), { TEXT("Two Local Players"), TEXT("Fighters Only (No AI Yet)"), TEXT("Online [Future]") }),
+				MakeRow(TEXT("Camera"), TEXT("Camera"), { TEXT("Switch at Stops"), TEXT("Third-Person"), TEXT("Side-On") }),
 				MakeRow(TEXT("Ruleset"), TEXT("Ruleset"), { TEXT("World Taekwondo"), TEXT("Casual (No Gam-jeom)") }),
 				MakeRow(TEXT("Arena"), TEXT("Arena"), { TEXT("Club Dojang"), TEXT("National Arena"), TEXT("Olympic Arena") })
 			};
-			Referee.ContinueLabel = TEXT("Start as Referee");
-			Referee.Next = EOpenStanceMenuScreen::RefereeMatch;
+			Referee.ContinueLabel = TEXT("Continue to Fighter Select");
+			Referee.Next = EOpenStanceMenuScreen::FighterSelect;
 			Referee.Cards =
 			{
 				{ TEXT("Calls Decide the Match"), { TEXT("Only the penalties you declare are applied. Automatic detection runs only as the answer key for your grade.") } },
-				{ TEXT("Players"), { TEXT("Up to three controllers: Chung, Hong and the referee. The referee has its own layout (Controls, Referee Mode).") } }
+				{ TEXT("Players"), { TEXT("Up to three controllers: the referee on the first, Chung and Hong on the second and third. The referee has its own layout (Controls, Referee Mode).") } }
 			};
 			Result.Add(Referee);
+
+			FSetupDefinition Spectator;
+			Spectator.Screen = EOpenStanceMenuScreen::SpectatorSetup;
+			Spectator.Kicker = TEXT("Play");
+			Spectator.Title = TEXT("Spectator Mode Setup");
+			Spectator.Rows =
+			{
+				MakeRow(TEXT("Match"), TEXT("Match"), { TEXT("Two Local Players"), TEXT("Fighters Only (No AI Yet)") }),
+				MakeRow(TEXT("Camera"), TEXT("Camera"), { TEXT("Match"), TEXT("Side-On"), TEXT("Referee's View"), TEXT("Overhead"), TEXT("Free") }),
+				MakeRow(TEXT("Ruleset"), TEXT("Ruleset"), { TEXT("World Taekwondo"), TEXT("Casual (No Gam-jeom)") }),
+				MakeRow(TEXT("Arena"), TEXT("Arena"), { TEXT("Club Dojang"), TEXT("National Arena"), TEXT("Olympic Arena") })
+			};
+			Spectator.ContinueLabel = TEXT("Continue to Fighter Select");
+			Spectator.Next = EOpenStanceMenuScreen::FighterSelect;
+			Spectator.Cards =
+			{
+				{ TEXT("Watch the Match"), { TEXT("The first controller runs the cameras: LB and RB change the view, LT and RT zoom. Layout: Controls, Spectator Mode.") } },
+				{ TEXT("Players"), { TEXT("Chung and Hong on the second and third controllers. With Fighters Only they stand until the AI arrives.") } }
+			};
+			Result.Add(Spectator);
 			return Result;
 		}();
 
@@ -496,7 +517,17 @@ namespace OpenStanceMenuContent
 				MakeControl(TEXT("Knockdown Count"), TEXT("Hold LT"), TEXT("")),
 				MakeControl(TEXT("Raise the Winner’s Hand"), TEXT("RT"), TEXT("After the final KEU-MAN")),
 				MakeControl(TEXT("Attention, Bow, Ready"), TEXT("D-pad ↑, D-pad ↓"), TEXT("CHARYEOT, KYEONGRYE, JOON-BI"))
-			}, true)
+			}),
+			MakeTab(TEXT("Spectator Mode"), TEXT("Action"), TEXT("Input"), TEXT("Effect"),
+			{
+				MakeControl(TEXT("Change Camera"), TEXT("LB, RB"), TEXT("Match, Side-On, Referee's View, Overhead, Free")),
+				MakeControl(TEXT("Zoom"), TEXT("LT out, RT in"), TEXT("")),
+				MakeControl(TEXT("Orbit or Look"), TEXT("RS"), TEXT("Around the fighters; looks in Free")),
+				MakeControl(TEXT("Move the Free Camera"), TEXT("LS, D-pad ↑ / ↓"), TEXT("Free camera only")),
+				MakeControl(TEXT("Other Side of the Mat"), TEXT("X"), TEXT("")),
+				MakeControl(TEXT("Show or Hide Prompts"), TEXT("Y"), TEXT("")),
+				MakeControl(TEXT("Skip the Break"), TEXT("A"), TEXT("Between rounds"))
+			})
 		};
 		return Tabs;
 	}

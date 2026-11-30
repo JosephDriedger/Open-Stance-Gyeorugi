@@ -37,6 +37,8 @@ protected:
 	TSharedRef<SWidget> BuildReviewBox();
 	TSharedRef<SWidget> BuildScorePop(const TWeakObjectPtr<UOpenStanceMatchModel>& Model, EOpenStanceSide Side);
 	TSharedRef<SWidget> BuildCallBanner(const TWeakObjectPtr<UOpenStanceMatchModel>& Model);
+	/** The referee's or spectator's controls for this moment (UOpenStanceMatchModel::GetPrompt), hidden when empty. */
+	TSharedRef<SWidget> BuildPrompt(const TWeakObjectPtr<UOpenStanceMatchModel>& Model);
 	TSharedRef<SWidget> BuildFighter(EOpenStanceSide Side);
 
 	/** The match model the menu owns, or null when the screen has no menu. */

@@ -142,6 +142,33 @@ enum class EOpenStanceClinchPhase : uint8
 	Separating
 };
 
+/** What the referee player calls in Referee Mode (GDD 3.5, 8.5). */
+enum class EOpenStanceRefereeCommand : uint8
+{
+	/** D-pad Up: CHARYEOT, then KYEONGRYE (in the ceremony, and the final bow). */
+	AttentionOrBow,
+	/** D-pad Down: JOON-BI. */
+	Ready,
+	/** A: SHI-JAK to start a round, KYE-SOK to continue after a stop. */
+	StartOrContinue,
+	/** B: KAL-YEO, stopping play (and parting a clinch). */
+	Break,
+	/** Y: KEU-MAN, stopping play, and the call that ends a round. */
+	Stop,
+	/** X, released: GAM-JEOM to the selected fighter, for a reason off the wheel. */
+	GamJeom,
+	/** RT, after the final KEU-MAN: the selected fighter's hand raised as the winner. */
+	RaiseHand
+};
+
+/** A foul the automatic detection saw while the referee player had the calls: the answer key their calls are graded on. */
+struct OPENSTANCE_API FOpenStanceAnswerKeyEntry
+{
+	double Time = 0.0;
+	int32 Fighter = 0;
+	FString Reason;
+};
+
 /** One line of what happened in a match, for the overlay's feed and the greybox proof's record. */
 struct OPENSTANCE_API FOpenStanceMatchLogEntry
 {
@@ -291,6 +318,35 @@ public:
 	bool bNoGamJeom = false;
 
 	/**
+	 * Referee Mode (GDD 3.5): the player is the referee and their calls run the match. Nothing starts, stops or resumes
+	 * play on its own: the ceremony, each round's start, separating a clinch, the resume after any stop, the knockdown
+	 * count (while the referee holds LT), the call that ends a round and the winner's hand all wait for RefereeCall. The
+	 * automatic penalty detection (8.4) still runs, but only fills AnswerKey; only the referee's gam-jeom count. Set
+	 * before StartMatch.
+	 */
+	bool bRefereeCalls = false;
+
+	/**
+	 * The referee player's call. FighterIndex names the fighter for a gam-jeom or the raised hand (0 Chung, 1 Hong), and
+	 * Reason the gam-jeom's reason (GetRefereeReasons). Returns false for a call that does nothing at this moment of the
+	 * match (KYE-SOK in a held clinch, a raised hand before the end), which the referee's grade can count as a wrong call.
+	 */
+	bool RefereeCall(EOpenStanceRefereeCommand Command, int32 FighterIndex = 0, const FString& Reason = FString());
+
+	/** Referee Mode: the referee holds LT over a knocked-down fighter, and the count runs while it is held. */
+	void SetRefereeCounting(bool bHeld) { bRefereeCounting = bHeld; }
+
+	/** The gam-jeom reasons on the referee's wheel, clockwise from RS Up (GDD 8.4). */
+	static const TArray<FString>& GetRefereeReasons();
+
+	/** Referee Mode: every foul the detection saw, for grading the referee's calls. */
+	TArray<FOpenStanceAnswerKeyEntry> AnswerKey;
+
+	/** Referee Mode: the referee raised a hand after the final KEU-MAN, and whether it was the match winner's. */
+	bool bHandRaised = false;
+	bool bRaisedRightHand = false;
+
+	/**
 	 * Sets the rules from the setup screen's choices, as shown on screen (FOpenStanceMatchSetup::Choices): Ruleset
 	 * ("World Taekwondo", "Casual (No Gam-jeom)", "Golden Point"), Rounds ("Best of 3", "Single Round"), RoundLength
 	 * ("2:00", "1:30", "1:00") and PointGap ("12", "20", "Off"). Missing rows keep the WT default. Call before StartMatch.
@@ -420,6 +476,12 @@ private:
 
 	/** Seconds left in a referee's stop to declare a gam-jeom; kye-sok when it runs out. */
 	float PenaltyStopLeft = 0.0f;
+	/** Referee Mode: LT is held, so the count runs; the ceremony's charyeot has been called; this round's KEU-MAN too. */
+	bool bRefereeCounting = false;
+	bool bCharyeotCalled = false;
+	bool bKeuManCalled = false;
+	/** A gam-jeom given to fighter Index, whoever called it (AddGamJeom sends the detection's to AnswerKey in Referee Mode). */
+	void ApplyGamJeom(int32 Index, const FString& Reason);
 	bool bCounting = false;
 	int32 CountFighter = 0;
 	int32 CountSaid = 0;

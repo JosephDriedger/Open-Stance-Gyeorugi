@@ -93,6 +93,11 @@ TSharedRef<SWidget> UOpenStanceFighterSelectScreen::BuildSidePanel(EOpenStanceSi
 						// The side you chose on Side Select is yours; the other is the AI's or player 2's.
 						const UOpenStanceFighterSelectScreen* Screen = WeakThis.Get();
 						const UOpenStanceMenuSubsystem* MenuSubsystem = Screen ? Screen->GetMenu() : nullptr;
+						// The referee and the spectator play neither side: the fighters are controllers 2 and 3.
+						if (MenuSubsystem && (MenuSubsystem->GetSession().Mode == EOpenStanceMatchMode::Referee || MenuSubsystem->GetSession().Mode == EOpenStanceMatchMode::Spectator))
+						{
+							return FString(Side == EOpenStanceSide::Chung ? TEXT("Controller 2") : TEXT("Controller 3"));
+						}
 						return MenuSubsystem && MenuSubsystem->GetSession().PlayerSide == Side ? FString(TEXT("You")) : FString(TEXT("Opponent"));
 					})
 				]
@@ -241,7 +246,9 @@ TSharedRef<SWidget> UOpenStanceFighterSelectScreen::BuildContent()
 			.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [this, bOpponent]() { bChoosingOpponent = bOpponent; }));
 	};
 
-	const FString ModeName = Menu && Menu->GetSession().Mode == EOpenStanceMatchMode::Tournament ? TEXT("Tournament") : TEXT("Sparring");
+	const EOpenStanceMatchMode Mode = Menu ? Menu->GetSession().Mode : EOpenStanceMatchMode::Sparring;
+	const FString ModeName = Mode == EOpenStanceMatchMode::Tournament ? TEXT("Tournament") : Mode == EOpenStanceMatchMode::Referee ? TEXT("Referee Mode")
+		: Mode == EOpenStanceMatchMode::Spectator ? TEXT("Spectator Mode") : TEXT("Sparring");
 
 	TSharedRef<SWidgetSwitcher> Rosters = SNew(SWidgetSwitcher)
 		.WidgetIndex_Lambda([GetCategory]() { return GetCategory() == EOpenStanceSex::Female ? 1 : 0; });

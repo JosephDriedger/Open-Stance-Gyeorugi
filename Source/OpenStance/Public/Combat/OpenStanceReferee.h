@@ -115,11 +115,23 @@ public:
 
 	const TArray<FOpenStanceRefereeCall>& GetNewCalls() const { return NewCalls; }
 
+	/**
+	 * Referee Mode (GDD 3.5): the player walks and turns the referee. Move is on the mat (cm/s as a share of the walking
+	 * pace, -1..1 on each axis) and TurnDegPerSecond turns the facing; with no turn the referee keeps looking where they
+	 * were. The calls still come from the simulation's log, so the gestures and voice follow the player's calls.
+	 */
+	void SetPlayerControl(bool bOn) { bPlayerControlled = bOn; }
+	bool IsPlayerControlled() const { return bPlayerControlled; }
+	void SetPlayerInput(const FVector2D& Move, float TurnDegPerSecond) { PlayerMove = Move; PlayerTurnDegPerSecond = TurnDegPerSecond; }
+
 	/** Where the referee is heading: the spot for the current moment of the match. */
 	FVector2D GetTarget(const FOpenStanceMatchSim& Sim, int32 PlayerIndex) const;
 
 private:
 	int32 RefereeIndex = 0;
+	bool bPlayerControlled = false;
+	FVector2D PlayerMove = FVector2D::ZeroVector;
+	float PlayerTurnDegPerSecond = 0.0f;
 	FVector2D Position = FVector2D::ZeroVector;
 	FVector2D Facing = FVector2D(1.0, 0.0);
 	EOpenStanceRefereePose Pose = EOpenStanceRefereePose::Idle;

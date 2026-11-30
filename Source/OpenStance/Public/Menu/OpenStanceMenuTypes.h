@@ -33,7 +33,8 @@ enum class EOpenStanceMenuScreen : uint8
 	LongTerm,
 	RefereeSetup,
 	RefereeMatch,
-	RefereeGrade
+	RefereeGrade,
+	SpectatorSetup
 };
 
 /** Which mode the player entered from the Play hub. Decides what follows fighter select and the results page. */
@@ -43,7 +44,9 @@ enum class EOpenStanceMatchMode : uint8
 	Sparring,
 	Tournament,
 	Career,
-	Referee
+	Referee,
+	/** Watch a match with the spectator's cameras; the fighters on controllers 2 and 3, or standing (no AI yet). */
+	Spectator
 };
 
 /** Chung is blue and starts on the left, Hong is red and starts on the right (GDD 4.1). The player picks a side on Side Select. */

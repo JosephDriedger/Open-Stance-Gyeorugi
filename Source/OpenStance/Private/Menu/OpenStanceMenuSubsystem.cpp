@@ -39,6 +39,7 @@ TSubclassOf<UOpenStanceScreen> UOpenStanceMenuSubsystem::GetScreenClass(EOpenSta
 	case EOpenStanceMenuScreen::Sparring:
 	case EOpenStanceMenuScreen::Tournament:
 	case EOpenStanceMenuScreen::RefereeSetup:
+	case EOpenStanceMenuScreen::SpectatorSetup:
 		return UOpenStanceSetupScreen::StaticClass();
 	case EOpenStanceMenuScreen::SideSelect:
 		return UOpenStanceSideSelectScreen::StaticClass();
@@ -385,6 +386,7 @@ FOpenStanceMatchSetup UOpenStanceMenuSubsystem::BuildMatchSetup() const
 
 	const EOpenStanceMenuScreen SetupScreen = Session.Mode == EOpenStanceMatchMode::Tournament ? EOpenStanceMenuScreen::Tournament
 		: Session.Mode == EOpenStanceMatchMode::Referee ? EOpenStanceMenuScreen::RefereeSetup
+		: Session.Mode == EOpenStanceMatchMode::Spectator ? EOpenStanceMenuScreen::SpectatorSetup
 		: EOpenStanceMenuScreen::Sparring;
 	if (const OpenStanceMenuContent::FSetupDefinition* Definition = OpenStanceMenuContent::FindSetup(SetupScreen))
 	{
