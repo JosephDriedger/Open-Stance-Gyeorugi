@@ -156,9 +156,20 @@ void FOpenStanceMatchSim::StartMatch(float DistanceCm)
 	CountElapsed = 0.0f;
 	PreviousClinchPhase = EOpenStanceClinchPhase::None;
 	RestartPassivity();
+	AnswerKey.Reset();
+	bRefereeCounting = false;
+	bCharyeotCalled = false;
+	bKeuManCalled = false;
+	bHandRaised = false;
+	bRaisedRightHand = false;
 	Match = FOpenStanceMatchStatus();
 	Match.ClockSeconds = RoundRules.RoundSeconds;
-	if (RoundRules.CeremonySeconds > 0.0f)
+	if (bRefereeCalls)
+	{
+		// Referee Mode: the fighters wait on their marks for the referee's CHARYEOT, KYEONGRYE, JOON-BI and SHI-JAK.
+		Match.State = EOpenStanceMatchState::Ready;
+	}
+	else if (RoundRules.CeremonySeconds > 0.0f)
 	{
 		// Charyeot first; kyeongrye, joon-bi and shi-jak follow through the ceremony (GDD 8.5).
 		Match.State = EOpenStanceMatchState::Ready;
@@ -193,7 +204,32 @@ void FOpenStanceMatchSim::ApplyChoices(const TMap<FName, FString>& Choices)
 	}
 }
 
+const TArray<FString>& FOpenStanceMatchSim::GetRefereeReasons()
+{
+	// Clockwise from RS Up, one per eighth of the stick's turn, in the GDD's words (3.5, 8.4).
+	static const TArray<FString> Reasons =
+	{
+		TEXT("Boundary"), TEXT("Grabbing or pushing"), TEXT("Kick below the waist"), TEXT("Punch to the head"),
+		TEXT("Falling"), TEXT("Leg lifting"), TEXT("Avoiding or delaying"), TEXT("Turning the back")
+	};
+	return Reasons;
+}
+
 void FOpenStanceMatchSim::AddGamJeom(int32 Index, const FString& Reason)
+{
+	if (bRefereeCalls)
+	{
+		// Referee Mode: the detection only keeps the answer key; the referee player's call gives the gam-jeom (GDD 3.5).
+		FOpenStanceAnswerKeyEntry& Entry = AnswerKey.AddDefaulted_GetRef();
+		Entry.Time = Time;
+		Entry.Fighter = Index;
+		Entry.Reason = Reason;
+		return;
+	}
+	ApplyGamJeom(Index, Reason);
+}
+
+void FOpenStanceMatchSim::ApplyGamJeom(int32 Index, const FString& Reason)
 {
 	if (bNoGamJeom)
 	{
@@ -222,12 +258,13 @@ void FOpenStanceMatchSim::AddGamJeom(int32 Index, const FString& Reason)
 
 void FOpenStanceMatchSim::StopForPenalty()
 {
-	if (Match.State != EOpenStanceMatchState::Running || IsInClinch() || PenaltyRules.StopSeconds <= 0.0f)
+	if (Match.State != EOpenStanceMatchState::Running || IsInClinch() || (!bRefereeCalls && PenaltyRules.StopSeconds <= 0.0f))
 	{
 		return;
 	}
 	Match.State = EOpenStanceMatchState::Stopped;
-	PenaltyStopLeft = PenaltyRules.StopSeconds;
+	// Referee Mode: play stays stopped until the referee's KYE-SOK.
+	PenaltyStopLeft = bRefereeCalls ? 0.0f : PenaltyRules.StopSeconds;
 	AddLog(EOpenStanceSide::Chung, TEXT("kal-yeo"));
 }
 
@@ -255,7 +292,11 @@ void FOpenStanceMatchSim::StepCount(float DeltaSeconds)
 	{
 		return;
 	}
-	CountElapsed += DeltaSeconds;
+	// Referee Mode: the count runs while the referee holds LT.
+	if (!bRefereeCalls || bRefereeCounting)
+	{
+		CountElapsed += DeltaSeconds;
+	}
 	const FOpenStanceFighterSim& Down = Fighters[CountFighter];
 	while (CountSaid < CountRules.CountTo && CountElapsed >= (CountSaid + 1) * CountRules.SecondsPerCount)
 	{
@@ -264,7 +305,7 @@ void FOpenStanceMatchSim::StepCount(float DeltaSeconds)
 	}
 	// WT counts to eight even when the fighter is already up; play goes on once it has and the fighter is ready.
 	const bool bUp = Down.State.CombatState != EOpenStanceCombatState::KnockedDown && Down.State.CombatState != EOpenStanceCombatState::Recovering;
-	if (CountSaid >= CountRules.CountTo && CountElapsed >= CountRules.CountTo * CountRules.SecondsPerCount + CountRules.ResumeAfterSeconds && bUp)
+	if (!bRefereeCalls && CountSaid >= CountRules.CountTo && CountElapsed >= CountRules.CountTo * CountRules.SecondsPerCount + CountRules.ResumeAfterSeconds && bUp)
 	{
 		bCounting = false;
 		if (Match.State == EOpenStanceMatchState::Stopped)
@@ -437,7 +478,8 @@ float FOpenStanceMatchSim::GetPauseSecondsLeft() const
 {
 	switch (Match.State)
 	{
-	case EOpenStanceMatchState::Ready: return FMath::Max(0.0f, RoundRules.CeremonySeconds - CeremonyElapsed);
+	// Referee Mode: the ceremony waits for the referee's calls, so it has no time left to count down.
+	case EOpenStanceMatchState::Ready: return bRefereeCalls ? 0.0f : FMath::Max(0.0f, RoundRules.CeremonySeconds - CeremonyElapsed);
 	case EOpenStanceMatchState::RoundBreak: return FMath::Max(0.0f, RoundRules.BreakSeconds - RoundBreakElapsed);
 	default: return 0.0f;
 	}
@@ -943,8 +985,9 @@ void FOpenStanceMatchSim::StepClinch(float DeltaSeconds, const FOpenStanceFighte
 			}
 		}
 
-		// The referee calls kal-yeo and steps between them: play stops and the clock holds.
-		if (ClinchElapsed >= ClinchRules.RefereeCallSeconds)
+		// The referee calls kal-yeo and steps between them: play stops and the clock holds. In Referee Mode the clinch holds
+		// until the referee player's KAL-YEO (RefereeCall).
+		if (!bRefereeCalls && ClinchElapsed >= ClinchRules.RefereeCallSeconds)
 		{
 			ClinchPhase = EOpenStanceClinchPhase::Separating;
 			ClinchElapsed = 0.0f;
@@ -970,8 +1013,12 @@ void FOpenStanceMatchSim::StepClinch(float DeltaSeconds, const FOpenStanceFighte
 		{
 			ClinchPhase = EOpenStanceClinchPhase::None;
 			ClinchElapsed = 0.0f;
-			Match.State = EOpenStanceMatchState::Running;
-			AddLog(EOpenStanceSide::Chung, TEXT("kye-sok"));
+			// Referee Mode: parted, the fighters wait for the referee's KYE-SOK.
+			if (!bRefereeCalls)
+			{
+				Match.State = EOpenStanceMatchState::Running;
+				AddLog(EOpenStanceSide::Chung, TEXT("kye-sok"));
+			}
 		}
 		break;
 	}
@@ -1053,6 +1100,10 @@ void FOpenStanceMatchSim::StepRules(float DeltaSeconds)
 	{
 	case EOpenStanceMatchState::Ready:
 	{
+		if (bRefereeCalls)
+		{
+			return;   // Referee Mode: the referee player calls the ceremony and SHI-JAK (RefereeCall)
+		}
 		// The opening ceremony: charyeot (logged at the start), kyeongrye at a quarter, joon-bi at half, shi-jak at the end.
 		const float Before = CeremonyElapsed;
 		CeremonyElapsed += DeltaSeconds;
@@ -1137,7 +1188,11 @@ void FOpenStanceMatchSim::EndRound(EOpenStanceSide Winner, EOpenStanceRoundEnd R
 	PenaltyStopLeft = 0.0f;
 	bCounting = false;
 
-	AddLog(EOpenStanceSide::Chung, TEXT("keu-man"));
+	// Referee Mode: the referee player calls KEU-MAN (Y), unless they already stopped play with it.
+	if (!bRefereeCalls)
+	{
+		AddLog(EOpenStanceSide::Chung, TEXT("keu-man"));
+	}
 	if (Reason == EOpenStanceRoundEnd::RefereeDecision)
 	{
 		// Woo-se-girok: the referee records superiority, and the votes go in the log.
@@ -1168,6 +1223,10 @@ void FOpenStanceMatchSim::FinishMatch(EOpenStanceSide Winner, EOpenStanceRoundEn
 	Match.State = EOpenStanceMatchState::Finished;
 	MatchWinner = Winner;
 	MatchEnd = Reason;
+	if (bRefereeCalls)
+	{
+		return;   // Referee Mode: the referee player raises the winner's hand (RT) and calls the bow
+	}
 	// The winner's hand goes up with the side named, then the final bow (GDD 8.5).
 	AddLog(Winner, Winner == EOpenStanceSide::Chung ? TEXT("chung seung") : TEXT("hong seung"));
 	AddLog(EOpenStanceSide::Chung, TEXT("kyeongrye"));
@@ -1210,7 +1269,9 @@ void FOpenStanceMatchSim::StartRound()
 	// marks facing each other (GDD 8.2, 8.9). Round wins, match gam-jeom and the history carry on.
 	++Match.Round;
 	Match.ClockSeconds = RoundRules.RoundSeconds;
-	Match.State = EOpenStanceMatchState::Running;
+	// Referee Mode: the round waits on the marks for the referee's SHI-JAK.
+	Match.State = bRefereeCalls ? EOpenStanceMatchState::Ready : EOpenStanceMatchState::Running;
+	bKeuManCalled = false;
 	RoundPlayed = 0.0f;
 	for (int32 Index = 0; Index < 2; ++Index)
 	{
@@ -1227,5 +1288,124 @@ void FOpenStanceMatchSim::StartRound()
 	}
 	SyncFighterNumbers();
 	RestartPassivity();
-	AddLog(EOpenStanceSide::Chung, TEXT("shi-jak"));
+	if (!bRefereeCalls)
+	{
+		AddLog(EOpenStanceSide::Chung, TEXT("shi-jak"));
+	}
+}
+
+bool FOpenStanceMatchSim::RefereeCall(EOpenStanceRefereeCommand Command, int32 FighterIndex, const FString& Reason)
+{
+	using C = EOpenStanceRefereeCommand;
+	using S = EOpenStanceMatchState;
+	FighterIndex = FMath::Clamp(FighterIndex, 0, 1);
+	const EOpenStanceSide Named = Fighters[FighterIndex].Side;
+	switch (Command)
+	{
+	case C::AttentionOrBow:
+		// CHARYEOT first, then KYEONGRYE: in the opening ceremony, before a round, and for the final bow.
+		if (Match.State == S::Ready && !bCharyeotCalled)
+		{
+			bCharyeotCalled = true;
+			AddLog(EOpenStanceSide::Chung, TEXT("charyeot"));
+			return true;
+		}
+		if (Match.State == S::Ready || Match.State == S::Finished)
+		{
+			AddLog(EOpenStanceSide::Chung, TEXT("kyeongrye"));
+			return true;
+		}
+		return false;
+	case C::Ready:
+		if (Match.State != S::Ready)
+		{
+			return false;
+		}
+		AddLog(EOpenStanceSide::Chung, TEXT("joon-bi"));
+		return true;
+	case C::StartOrContinue:
+		if (Match.State == S::RoundBreak)
+		{
+			StartRound();   // the break cut short: the round waits on the marks for SHI-JAK
+			return true;
+		}
+		if (Match.State == S::Ready)
+		{
+			Match.State = S::Running;
+			bCharyeotCalled = true;
+			AddLog(EOpenStanceSide::Chung, TEXT("shi-jak"));
+			return true;
+		}
+		if (Match.State == S::Stopped)
+		{
+			// Not while the fighters are still locked together or being parted, nor over a fighter still down.
+			if (IsInClinch())
+			{
+				return false;
+			}
+			if (bCounting)
+			{
+				const EOpenStanceCombatState Down = Fighters[CountFighter].State.CombatState;
+				if (Down == EOpenStanceCombatState::KnockedDown || Down == EOpenStanceCombatState::Recovering)
+				{
+					return false;
+				}
+				bCounting = false;
+			}
+			PenaltyStopLeft = 0.0f;
+			Match.State = S::Running;
+			AddLog(EOpenStanceSide::Chung, TEXT("kye-sok"));
+			return true;
+		}
+		return false;
+	case C::Break:
+		if (ClinchPhase == EOpenStanceClinchPhase::Held)
+		{
+			// The referee steps between the fighters: they are parted as for the NPC referee, then wait for KYE-SOK.
+			ClinchPhase = EOpenStanceClinchPhase::Separating;
+			ClinchElapsed = 0.0f;
+			Match.State = S::Stopped;
+			AddLog(EOpenStanceSide::Chung, TEXT("kal-yeo"));
+			return true;
+		}
+		if (Match.State == S::Running)
+		{
+			Match.State = S::Stopped;
+			AddLog(EOpenStanceSide::Chung, TEXT("kal-yeo"));
+			return true;
+		}
+		return false;
+	case C::Stop:
+		// KEU-MAN: stops play, and is the call that ends a round once the clock or the rules have ended it.
+		if (Match.State == S::Running)
+		{
+			Match.State = S::Stopped;
+			AddLog(EOpenStanceSide::Chung, TEXT("keu-man"));
+			return true;
+		}
+		if ((Match.State == S::RoundBreak || Match.State == S::Finished) && !bKeuManCalled)
+		{
+			bKeuManCalled = true;
+			AddLog(EOpenStanceSide::Chung, TEXT("keu-man"));
+			return true;
+		}
+		return false;
+	case C::GamJeom:
+		if (Match.State != S::Running && Match.State != S::Stopped)
+		{
+			return false;
+		}
+		ApplyGamJeom(FighterIndex, Reason.IsEmpty() ? GetRefereeReasons()[0] : Reason);
+		return true;
+	case C::RaiseHand:
+		if (Match.State != S::Finished || bHandRaised)
+		{
+			return false;
+		}
+		bHandRaised = true;
+		bRaisedRightHand = Named == MatchWinner;
+		AddLog(Named, Named == EOpenStanceSide::Chung ? TEXT("chung seung") : TEXT("hong seung"));
+		return true;
+	}
+	return false;
 }

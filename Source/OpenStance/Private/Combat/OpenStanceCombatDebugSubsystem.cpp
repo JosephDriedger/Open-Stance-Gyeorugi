@@ -332,7 +332,10 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		bShowcase = false;
 		ProofCaption.Reset();
 		RemovePlayerTwo();
+		RemoveFighterPads();
 		bTwoPlayers = false;
+		bRefereeMode = bSpectatorMode = bFighterPads = false;
+		Sim.bRefereeCalls = false;
 		return;
 	}
 
@@ -382,6 +385,43 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 	{
 		RemovePlayerTwo();
 	}
+	// Referee Mode and Spectator Mode (GDD 3.5): the first controller officiates or watches with a full-screen camera; the
+	// fighters are played on controllers 2 and 3 (Match: Two Local Players), or stand, as there is no AI yet.
+	{
+		const UOpenStanceMenuSubsystem* ModeMenu = bPlayingProof ? nullptr : GetMenu();
+		const EOpenStanceMatchMode Mode = ModeMenu ? ModeMenu->GetSession().Mode : EOpenStanceMatchMode::Sparring;
+		bRefereeMode = Mode == EOpenStanceMatchMode::Referee;
+		bSpectatorMode = Mode == EOpenStanceMatchMode::Spectator;
+		const TMap<FName, FString> ModeChoices = ModeMenu ? ModeMenu->BuildMatchSetup().Choices : TMap<FName, FString>();
+		const FString* MatchChoice = ModeChoices.Find(TEXT("Match"));
+		const FString* CameraChoice = ModeChoices.Find(TEXT("Camera"));
+		bFighterPads = (bRefereeMode || bSpectatorMode) && MatchChoice && MatchChoice->StartsWith(TEXT("Two Local"));
+		RefereeCameraMode = !bRefereeMode || !CameraChoice ? 0 : CameraChoice->StartsWith(TEXT("Third")) ? 1 : CameraChoice->StartsWith(TEXT("Side")) ? 2 : 0;
+		ShownViewerView.Reset();
+		ViewerCamera = bSpectatorMode && CameraChoice ? FMath::Max(0, GetSpectatorCameraNames().IndexOfByKey(*CameraChoice)) : 0;
+		ViewerZoom = 1.0f;
+		ViewerOrbitDeg = 0.0f;
+		bViewerFlip = false;
+		bViewerPrompts = true;
+		RefereeSelected = 0;
+		bReasonWheelOpen = false;
+		ReasonIndex = 0;
+		LastRefereeCall.Reset();
+		PrevViewer = FOpenStanceFighterControls();
+		RemoveFighterPads();
+		if (bRefereeMode || bSpectatorMode)
+		{
+			bTwoPlayers = false;
+			RemovePlayerTwo();
+			PlayerIndex = 0;
+			if (bFighterPads)
+			{
+				GetFighterPad(0, true);
+				GetFighterPad(1, true);
+			}
+		}
+		Sim.bRefereeCalls = bRefereeMode;
+	}
 	if (!DeviceConnectionHandle.IsValid())
 	{
 		DeviceConnectionHandle = IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddUObject(this, &UOpenStanceCombatDebugSubsystem::HandleInputDeviceConnection);
@@ -407,6 +447,8 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		Referee.SetRefereeIndex(CVarReferee.GetValueOnGameThread());
 	}
 #endif
+	Referee.SetPlayerControl(bRefereeMode);
+	Referee.SetPlayerInput(FVector2D::ZeroVector, 0.0f);
 
 	// The Skill Stick follows the Options screen: the dead zone and the input window, 0.20 to 0.40 s (GDD 7.8).
 	if (const UOpenStanceUserSettings* Settings = bPlayingProof ? nullptr : UOpenStanceUserSettings::Get())
@@ -439,6 +481,8 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		GetFollowCameraPose(Position, Rotation);
 		Camera = World->SpawnActor<ACameraActor>(Position, Rotation);
 		Camera->FindComponentByClass<UCameraComponent>()->SetFieldOfView(GetCameraPreset().FieldOfViewDeg);
+		FreeCameraPosition = Position;
+		FreeCameraRotation = Rotation;
 		Controller->SetViewTargetWithBlend(Camera);
 
 		// Split screen: each half is 8:9, and player 2 gets a camera of their own behind their fighter.
@@ -1644,6 +1688,11 @@ void UOpenStanceCombatDebugSubsystem::UpdateCamera(float DeltaTime)
 	{
 		return;
 	}
+	if (bRefereeMode || bSpectatorMode)
+	{
+		DriveViewerCamera(DeltaTime);
+		return;
+	}
 	if (CameraTwo)
 	{
 		// Player 2's half of the split screen: the same shots, framed from behind player 2's fighter.
@@ -2050,6 +2099,361 @@ void UOpenStanceCombatDebugSubsystem::DrawProofCaption(UCanvas* Canvas) const
 	Canvas->DrawItem(Item);
 }
 
+APlayerController* UOpenStanceCombatDebugSubsystem::GetFighterPad(int32 FighterIndex, bool bCreate)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+	APlayerController* Pad = UGameplayStatics::GetPlayerController(World, FighterIndex + 1);
+	if (!Pad && bCreate)
+	{
+		// One full-screen view, the referee's or spectator's: the fighters' players have no view of their own.
+		if (UGameViewportClient* Viewport = World->GetGameViewport())
+		{
+			Viewport->SetForceDisableSplitscreen(true);
+		}
+		Pad = UGameplayStatics::CreatePlayer(World, FighterIndex + 1, true);
+		UE_LOG(LogOpenStanceCombat, Display, TEXT("Greybox: %s on controller %d %s"), FighterIndex == 0 ? TEXT("Chung") : TEXT("Hong"), FighterIndex + 2,
+			Pad ? TEXT("joined") : TEXT("could not be created"));
+	}
+	return Pad;
+}
+
+void UOpenStanceCombatDebugSubsystem::RemoveFighterPads()
+{
+	UWorld* World = GetWorld();
+	for (int32 Index = 2; Index >= 1 && World; --Index)
+	{
+		// Player 2 in a 1P vs 2P match is RemovePlayerTwo's; these are only the fighters' pads of the referee and spectator.
+		if (Index == 1 && bTwoPlayers)
+		{
+			continue;
+		}
+		if (APlayerController* Pad = UGameplayStatics::GetPlayerController(World, Index))
+		{
+			UGameplayStatics::RemovePlayer(Pad, true);
+		}
+	}
+	if (UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr)
+	{
+		Viewport->SetForceDisableSplitscreen(false);
+	}
+}
+
+void UOpenStanceCombatDebugSubsystem::DevSetMatchMode(const FString& ModeName)
+{
+	if (UOpenStanceMenuSubsystem* Menu = GetMenu())
+	{
+		Menu->GetSession().Mode = ModeName.Equals(TEXT("Referee"), ESearchCase::IgnoreCase) ? EOpenStanceMatchMode::Referee
+			: ModeName.Equals(TEXT("Spectator"), ESearchCase::IgnoreCase) ? EOpenStanceMatchMode::Spectator : EOpenStanceMatchMode::Sparring;
+	}
+	SetGreyboxActive(false);
+	SetGreyboxActive(true);
+}
+
+bool UOpenStanceCombatDebugSubsystem::DevRefereeCall(const FString& CallName, int32 FighterIndex)
+{
+	if (!bRefereeMode)
+	{
+		return false;
+	}
+	RefereeSelected = FMath::Clamp(FighterIndex, 0, 1);
+	using C = EOpenStanceRefereeCommand;
+	const FString Name = CallName.ToLower();
+	if (Name == TEXT("charyeot") || Name == TEXT("kyeongrye") || Name == TEXT("bow")) { MakeRefereeCall(C::AttentionOrBow, CallName.ToUpper()); }
+	else if (Name == TEXT("joonbi") || Name == TEXT("ready")) { MakeRefereeCall(C::Ready, TEXT("JOON-BI")); }
+	else if (Name == TEXT("shijak") || Name == TEXT("kyesok") || Name == TEXT("start")) { MakeRefereeCall(C::StartOrContinue, CallName.ToUpper()); }
+	else if (Name == TEXT("kalyeo") || Name == TEXT("break")) { MakeRefereeCall(C::Break, TEXT("KAL-YEO")); }
+	else if (Name == TEXT("keuman") || Name == TEXT("stop")) { MakeRefereeCall(C::Stop, TEXT("KEU-MAN")); }
+	else if (Name == TEXT("gamjeom")) { MakeRefereeCall(C::GamJeom, TEXT("GAM-JEOM"), FOpenStanceMatchSim::GetRefereeReasons()[0]); }
+	else if (Name == TEXT("seung") || Name == TEXT("raise")) { MakeRefereeCall(C::RaiseHand, TEXT("SEUNG")); }
+	else if (Name == TEXT("wheel")) { bReasonWheelOpen = !bReasonWheelOpen; }   // shows the gam-jeom wheel, for captures
+	else { return false; }
+	return true;
+}
+
+void UOpenStanceCombatDebugSubsystem::DevSetSpectatorCamera(int32 View)
+{
+	ViewerCamera = FMath::Clamp(View, 0, GetSpectatorCameraNames().Num() - 1);
+}
+
+const TArray<FString>& UOpenStanceCombatDebugSubsystem::GetSpectatorCameraNames()
+{
+	static const TArray<FString> Names = { TEXT("Match"), TEXT("Side-On"), TEXT("Referee's View"), TEXT("Overhead"), TEXT("Free") };
+	return Names;
+}
+
+void UOpenStanceCombatDebugSubsystem::MakeRefereeCall(EOpenStanceRefereeCommand Command, const FString& Term, const FString& Reason)
+{
+	const bool bTook = Sim.RefereeCall(Command, RefereeSelected, Reason);
+	LastRefereeCall = bTook ? Term : FString::Printf(TEXT("%s: not now"), *Term);
+	const UWorld* World = GetWorld();
+	LastRefereeCallTime = World ? World->GetTimeSeconds() : 0.0;
+}
+
+void UOpenStanceCombatDebugSubsystem::UpdateViewerInput(const FOpenStanceFighterControls& Viewer, float DeltaTime)
+{
+	const FOpenStanceFighterControls& Before = PrevViewer;
+	const auto Pressed = [](bool bNow, bool bWas) { return bNow && !bWas; };
+	constexpr float StickDead = 0.25f;
+	const auto Dead = [StickDead](float Value) { return FMath::Abs(Value) < StickDead ? 0.0f : Value; };
+
+	if (bRefereeMode)
+	{
+		// Walk (LS) in the camera's frame and turn (RS); RS picks the gam-jeom reason instead while X is held.
+		FVector Forward = Camera ? Camera->GetActorForwardVector() : FVector::ForwardVector;
+		FVector Right = Camera ? Camera->GetActorRightVector() : FVector::RightVector;
+		Forward.Z = Right.Z = 0.0;
+		Forward.Normalize();
+		Right.Normalize();
+		const FVector Move = Forward * Dead(Viewer.LeftStick.Y) + Right * Dead(Viewer.LeftStick.X);
+		const float Turn = Viewer.bX ? 0.0f : Dead(Viewer.RightStick.X) * 120.0f;
+		Referee.SetPlayerInput(FVector2D(Move.X, Move.Y), Turn);
+
+		if (Pressed(Viewer.bLB, Before.bLB)) { RefereeSelected = 0; }
+		if (Pressed(Viewer.bRB, Before.bRB)) { RefereeSelected = 1; }
+		if (Pressed(Viewer.bA, Before.bA)) { MakeRefereeCall(EOpenStanceRefereeCommand::StartOrContinue, Sim.Match.State == EOpenStanceMatchState::Stopped ? TEXT("KYE-SOK") : TEXT("SHI-JAK")); }
+		if (Pressed(Viewer.bB, Before.bB)) { MakeRefereeCall(EOpenStanceRefereeCommand::Break, TEXT("KAL-YEO")); }
+		if (Pressed(Viewer.bY, Before.bY)) { MakeRefereeCall(EOpenStanceRefereeCommand::Stop, TEXT("KEU-MAN")); }
+		if (Pressed(Viewer.bRT, Before.bRT))
+		{
+			MakeRefereeCall(EOpenStanceRefereeCommand::RaiseHand, RefereeSelected == 0 ? TEXT("CHUNG SEUNG") : TEXT("HONG SEUNG"));
+		}
+		if (Viewer.DPad == EOpenStanceDPad::Up && Before.DPad != EOpenStanceDPad::Up)
+		{
+			MakeRefereeCall(EOpenStanceRefereeCommand::AttentionOrBow, TEXT("CHARYEOT / KYEONGRYE"));
+		}
+		if (Viewer.DPad == EOpenStanceDPad::Down && Before.DPad != EOpenStanceDPad::Down)
+		{
+			MakeRefereeCall(EOpenStanceRefereeCommand::Ready, TEXT("JOON-BI"));
+		}
+		Sim.SetRefereeCounting(Viewer.bLT);
+
+		// GAM-JEOM: hold X, point RS at a reason on the wheel (Up first, clockwise), release X to call it.
+		if (Viewer.bX)
+		{
+			if (!bReasonWheelOpen)
+			{
+				bReasonWheelOpen = true;
+				ReasonIndex = 0;
+			}
+			if (Viewer.RightStick.Size() > 0.5f)
+			{
+				const float Clockwise = FMath::RadiansToDegrees(FMath::Atan2(Viewer.RightStick.X, Viewer.RightStick.Y));
+				ReasonIndex = (FMath::RoundToInt((Clockwise + 360.0f) / 45.0f)) % FOpenStanceMatchSim::GetRefereeReasons().Num();
+			}
+		}
+		else if (bReasonWheelOpen)
+		{
+			bReasonWheelOpen = false;
+			const FString& Reason = FOpenStanceMatchSim::GetRefereeReasons()[ReasonIndex];
+			MakeRefereeCall(EOpenStanceRefereeCommand::GamJeom, FString::Printf(TEXT("GAM-JEOM, %s: %s"), RefereeSelected == 0 ? TEXT("Chung") : TEXT("Hong"), *Reason), Reason);
+		}
+		return;
+	}
+
+	// Spectator: LB and RB through the views, LT and RT zoom, RS orbits (or looks, in Free), LS moves the free camera,
+	// X shows the other side of the mat, Y hides these prompts, A skips the break between rounds.
+	const int32 Views = GetSpectatorCameraNames().Num();
+	if (Pressed(Viewer.bLB, Before.bLB)) { ViewerCamera = (ViewerCamera + Views - 1) % Views; }
+	if (Pressed(Viewer.bRB, Before.bRB)) { ViewerCamera = (ViewerCamera + 1) % Views; }
+	if (Pressed(Viewer.bX, Before.bX)) { bViewerFlip = !bViewerFlip; ViewerOrbitDeg = 0.0f; }
+	if (Pressed(Viewer.bY, Before.bY)) { bViewerPrompts = !bViewerPrompts; }
+	if (Pressed(Viewer.bA, Before.bA)) { Sim.SkipBreak(); }
+	const float ZoomRate = (Viewer.bRT ? 1.0f : 0.0f) - (Viewer.bLT ? 1.0f : 0.0f);
+	ViewerZoom = FMath::Clamp(ViewerZoom * FMath::Exp(ZoomRate * 0.9f * DeltaTime), 0.5f, 2.5f);
+	if (GetSpectatorCameraNames()[ViewerCamera] == TEXT("Free"))
+	{
+		FreeCameraRotation.Yaw += Dead(Viewer.RightStick.X) * 90.0f * DeltaTime;
+		FreeCameraRotation.Pitch = FMath::Clamp(FreeCameraRotation.Pitch + Dead(Viewer.RightStick.Y) * 70.0f * DeltaTime, -80.0f, 60.0f);
+		const FRotator YawOnly(0.0f, FreeCameraRotation.Yaw, 0.0f);
+		FreeCameraPosition += (YawOnly.Vector() * Dead(Viewer.LeftStick.Y) + FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y) * Dead(Viewer.LeftStick.X)) * 400.0f * DeltaTime;
+		if (Viewer.DPad == EOpenStanceDPad::Up) { FreeCameraPosition.Z += 200.0f * DeltaTime; }
+		if (Viewer.DPad == EOpenStanceDPad::Down) { FreeCameraPosition.Z = FMath::Max(Origin.Z + 30.0f, FreeCameraPosition.Z - 200.0f * DeltaTime); }
+	}
+	else
+	{
+		ViewerOrbitDeg += Dead(Viewer.RightStick.X) * 90.0f * DeltaTime;
+	}
+}
+
+void UOpenStanceCombatDebugSubsystem::DriveViewerCamera(float DeltaTime)
+{
+	// Referee Mode switches by default: side-on while the fighters exchange, over the referee's shoulder when play stops.
+	const bool bLive = Sim.Match.State == EOpenStanceMatchState::Running && !Sim.IsInClinch();
+	const FString View = !bRefereeMode ? GetSpectatorCameraNames()[ViewerCamera]
+		: RefereeCameraMode == 1 ? TEXT("Third-Person") : RefereeCameraMode == 2 ? TEXT("Side-On")
+		: bLive ? TEXT("Side-On") : TEXT("Third-Person");
+	const bool bViewChanged = !ShownViewerView.IsEmpty() && View != ShownViewerView;
+	ShownViewerView = View;
+	if (View == TEXT("Match"))
+	{
+		DriveCamera(Camera, Director, 0, DeltaTime);   // the combat camera, from behind Chung
+		return;
+	}
+	const FVector A = ToWorld(Sim.Fighters[0].Motion.Position);
+	const FVector B = ToWorld(Sim.Fighters[1].Motion.Position);
+	const FVector Mid = (A + B) * 0.5f + FVector(0.0, 0.0, 110.0);
+	FVector Line = B - A;
+	Line.Z = 0.0;
+	Line = Line.IsNearlyZero() ? FVector::ForwardVector : Line.GetSafeNormal();
+	const FVector Across = FVector::CrossProduct(FVector::UpVector, Line) * (bViewerFlip ? -1.0 : 1.0);
+	const float Spread = static_cast<float>(FVector::Dist2D(A, B));
+
+	FVector Position;
+	FRotator Rotation;
+	float FieldOfView = 55.0f;
+	bool bSnap = false;
+	if (View == TEXT("Side-On"))
+	{
+		const FVector Direction = Across.RotateAngleAxis(ViewerOrbitDeg, FVector::UpVector);
+		const float Distance = FMath::Clamp(Spread * 1.1f + 320.0f, 380.0f, 900.0f) / ViewerZoom;
+		Position = Mid + Direction * Distance + FVector(0.0, 0.0, 40.0);
+		Rotation = (Mid - Position).Rotation();
+	}
+	else if (View == TEXT("Third-Person") || View == TEXT("Referee's View"))
+	{
+		const FVector Ref = ToWorld(Referee.GetPosition());
+		FVector Forward(Referee.GetFacing().X, Referee.GetFacing().Y, 0.0);
+		Forward = Forward.IsNearlyZero() ? FVector::ForwardVector : Forward.GetSafeNormal();
+		if (View == TEXT("Third-Person"))
+		{
+			// A third-person camera centred behind the referee, high enough to see over them to the fighters (GDD 3.5).
+			Position = Ref - Forward * (420.0f / ViewerZoom) + FVector(0.0, 0.0, 290.0);
+			Rotation = (Ref + Forward * 260.0f + FVector(0.0, 0.0, 90.0) - Position).Rotation();
+			FieldOfView = 65.0f;
+		}
+		else
+		{
+			// The referee's eyes, on the fighters.
+			Position = Ref + FVector(0.0, 0.0, 168.0);
+			Rotation = (Mid - Position).Rotation();
+			FieldOfView = 55.0f / ViewerZoom;
+		}
+	}
+	else if (View == TEXT("Overhead"))
+	{
+		FieldOfView = FMath::Clamp(75.0f / ViewerZoom, 30.0f, 90.0f);
+		// Steeply down from under the ceiling (the venues' ceilings start at about 4.5 m), the zoom bringing it lower.
+		Position = Mid + Across * 140.0f + FVector(0.0, 0.0, FMath::Clamp(230.0f + Spread * 0.3f, 240.0f, 320.0f) / FMath::Max(ViewerZoom, 1.0f));
+		Rotation = (Mid - Position).Rotation();
+	}
+	else
+	{
+		Position = FreeCameraPosition;
+		Rotation = FreeCameraRotation;
+		FieldOfView = FMath::Clamp(60.0f / ViewerZoom, 20.0f, 100.0f);
+		bSnap = true;
+	}
+	UCameraComponent* Lens = Camera->FindComponentByClass<UCameraComponent>();
+	if (bSnap || bViewChanged)
+	{
+		// A new view is a cut, as a broadcast cuts to the referee at a stop.
+		Camera->SetActorLocationAndRotation(Position, Rotation);
+		if (Lens && bViewChanged)
+		{
+			Lens->SetFieldOfView(FieldOfView);
+		}
+	}
+	else
+	{
+		Camera->SetActorLocationAndRotation(FMath::VInterpTo(Camera->GetActorLocation(), Position, DeltaTime, FollowCameraSpeed),
+			FMath::RInterpTo(Camera->GetActorRotation(), Rotation, DeltaTime, FollowCameraSpeed));
+	}
+	if (Lens)
+	{
+		Lens->SetFieldOfView(FMath::FInterpTo(Lens->FieldOfView, FieldOfView, DeltaTime, FollowCameraSpeed));
+	}
+}
+
+FString UOpenStanceCombatDebugSubsystem::BuildViewerPrompt() const
+{
+	if (bSpectatorMode)
+	{
+		if (!bViewerPrompts)
+		{
+			return FString();
+		}
+		const bool bFree = GetSpectatorCameraNames()[ViewerCamera] == TEXT("Free");
+		FString Text = FString::Printf(TEXT("SPECTATOR  \u00b7  Camera: %s (LB / RB)\n%s"), *GetSpectatorCameraNames()[ViewerCamera],
+			bFree ? TEXT("LS move   RS look   D-pad \u2191 / \u2193 height   LT / RT zoom   X other side   Y hide   A skip break")
+				: TEXT("RS orbit   LT / RT zoom   X other side   Y hide   A skip break"));
+		if (!bFighterPads)
+		{
+			Text += TEXT("\nNo fighters on controllers 2 and 3: they stand (no AI yet)");
+		}
+		return Text;
+	}
+	if (!bRefereeMode)
+	{
+		return FString();
+	}
+
+	// Referee: who is selected, what can be called now, and the last call.
+	const FString Selected = RefereeSelected == 0 ? TEXT("CHUNG") : TEXT("HONG");
+	FString Now;
+	switch (Sim.Match.State)
+	{
+	case EOpenStanceMatchState::Ready:
+		Now = TEXT("D-pad \u2191 CHARYEOT, KYEONGRYE   D-pad \u2193 JOON-BI   A SHI-JAK");
+		break;
+	case EOpenStanceMatchState::Running:
+		Now = Sim.IsInClinch() ? TEXT("Clinch: B KAL-YEO") : TEXT("B KAL-YEO   Y KEU-MAN   Hold X GAM-JEOM");
+		break;
+	case EOpenStanceMatchState::Stopped:
+		Now = Sim.IsCounting() ? FString::Printf(TEXT("Knockdown: hold LT to count (%d)   A KYE-SOK once up"), Sim.GetCount())
+			: Sim.IsInClinch() ? FString(TEXT("Parting the fighters")) : FString(TEXT("A KYE-SOK   Hold X GAM-JEOM"));
+		break;
+	case EOpenStanceMatchState::RoundBreak:
+		Now = TEXT("Round over: Y KEU-MAN   A next round");
+		break;
+	case EOpenStanceMatchState::Finished:
+		Now = Sim.bHandRaised ? TEXT("D-pad \u2191 KYEONGRYE") : TEXT("Match over: Y KEU-MAN   RT raise the selected fighter's hand");
+		break;
+	default:
+		break;
+	}
+	if (bReasonWheelOpen)
+	{
+		Now = FString::Printf(TEXT("GAM-JEOM to %s:  %s   (RS chooses, release X to call)"), *Selected, *FOpenStanceMatchSim::GetRefereeReasons()[ReasonIndex]);
+	}
+	FString Text = FString::Printf(TEXT("REFEREE  \u00b7  Selected: %s (LB Chung / RB Hong)\n%s\nLS walk   RS turn"), *Selected, *Now);
+	const UWorld* World = GetWorld();
+	if (!LastRefereeCall.IsEmpty() && World && World->GetTimeSeconds() - LastRefereeCallTime < 2.5)
+	{
+		Text += FString::Printf(TEXT("   \u00b7   You called: %s"), *LastRefereeCall);
+	}
+	return Text;
+}
+
+void UOpenStanceCombatDebugSubsystem::DrawViewerPrompts(UCanvas* Canvas) const
+{
+	if (!bRefereeMode || !bReasonWheelOpen)
+	{
+		return;
+	}
+	// The gam-jeom wheel: RS points at a reason, release X to call it on the selected fighter.
+	UFont* Font = GEngine->GetMediumFont();
+	const float Scale = FMath::Clamp(Canvas->SizeY / 720.0f, 0.8f, 2.0f);
+	const TArray<FString>& Reasons = FOpenStanceMatchSim::GetRefereeReasons();
+	const FVector2D Centre(Canvas->SizeX * 0.5f, Canvas->SizeY * 0.45f);
+	const float Radius = 150.0f * Scale;
+	for (int32 Index = 0; Index < Reasons.Num(); ++Index)
+	{
+		const float Angle = FMath::DegreesToRadians(45.0f * Index);
+		const FVector2D At = Centre + FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) * Radius;
+		float Width = 0.0f, Height = 0.0f;
+		Canvas->StrLen(Font, Reasons[Index], Width, Height);
+		FCanvasTextItem Item(FVector2D(At.X - Width * Scale * 0.5f, At.Y - Height * Scale * 0.5f), FText::FromString(Reasons[Index]), Font,
+			Index == ReasonIndex ? FColor(255, 214, 120) : FColor(200, 200, 200));
+		Item.Scale = FVector2D(Scale, Scale);
+		Item.EnableShadow(FLinearColor::Black);
+		Canvas->DrawItem(Item);
+	}
+}
+
 FOpenStanceFighterControls UOpenStanceCombatDebugSubsystem::PollController() const
 {
 	return PollPad(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr);
@@ -2183,7 +2587,19 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 	Accumulator = bHeld ? 0.0f : Accumulator + FMath::Min(DeltaTime, 0.1f);
 	FOpenStanceFighterControls PlayerControls = PollController();
 	FOpenStanceFighterControls OpponentControls;
-	if (bTwoPlayers)
+	if (bRefereeMode || bSpectatorMode)
+	{
+		// The first controller officiates or watches; the fighters are on controllers 2 and 3, or stand.
+		const FOpenStanceFighterControls Viewer = PlayerControls;
+		if (!bHeld)
+		{
+			UpdateViewerInput(Viewer, DeltaTime);
+		}
+		PrevViewer = Viewer;
+		PlayerControls = PollPad(GetFighterPad(0, false));
+		OpponentControls = PollPad(GetFighterPad(1, false));
+	}
+	else if (bTwoPlayers)
 	{
 		// Player 2's own pad, through player 2's controller.
 		const APlayerController* Two = GetPlayerTwo(false);
@@ -2204,7 +2620,8 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 		OpponentControls.bLT = AIMode == EOpenStanceAIMode::Block;
 	}
 	// A in the break between rounds skips it, once per press, from either player (GDD 8.2); in play A switches sides.
-	const bool bSkipPressed = PlayerControls.bA || (bTwoPlayers && OpponentControls.bA);
+	// (In Referee Mode the referee's A starts the next round; in Spectator Mode the spectator's A skips the break.)
+	const bool bSkipPressed = !bRefereeMode && !bSpectatorMode && (PlayerControls.bA || (bTwoPlayers && OpponentControls.bA));
 	if (!bHeld && bSkipPressed && !bPrevSkipBreak)
 	{
 		Sim.SkipBreak();
@@ -2252,7 +2669,12 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 	}
 	if (Model)
 	{
-		ModelSync.Update(Sim, *Model);
+		// Referee Mode: the match is over for the HUD (and Results) once the referee has raised the winner's hand.
+		if (!(bRefereeMode && Sim.Match.State == EOpenStanceMatchState::Finished && !Sim.bHandRaised))
+		{
+			ModelSync.Update(Sim, *Model);
+		}
+		Model->SetPrompt(BuildViewerPrompt());
 	}
 	UpdateCamera(DeltaTime);
 	UpdateBodies();
@@ -2369,6 +2791,10 @@ void UOpenStanceCombatDebugSubsystem::DrawOverlay(UCanvas* Canvas, APlayerContro
 	{
 		DrawInputPanel(Canvas, Controller);
 	}
+	if (bGreybox && Canvas && GEngine && (bRefereeMode || bSpectatorMode))
+	{
+		DrawViewerPrompts(Canvas);
+	}
 	if (bGreybox && Canvas)
 	{
 		DrawProofCaption(Canvas);
@@ -2422,6 +2848,36 @@ namespace
 		bOut = Args[0] != TEXT("0") && !Args[0].Equals(TEXT("false"), ESearchCase::IgnoreCase);
 		return true;
 	}
+
+	FAutoConsoleCommandWithWorldAndArgs MatchModeCommand(TEXT("os.MatchMode"),
+		TEXT("os.MatchMode Sparring|Referee|Spectator - restart the match in that mode (Referee and Spectator: fighters on controllers 2 and 3)"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World); Subsystem && Args.Num() >= 1)
+			{
+				Subsystem->DevSetMatchMode(Args[0]);
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs RefereeCallCommand(TEXT("os.RefereeCall"),
+		TEXT("os.RefereeCall charyeot|kyeongrye|joonbi|shijak|kyesok|kalyeo|keuman|gamjeom|seung|wheel [0|1] - a Referee Mode call (fighter 0 Chung, 1 Hong)"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World); Subsystem && Args.Num() >= 1)
+			{
+				Subsystem->DevRefereeCall(Args[0], Args.Num() >= 2 ? FCString::Atoi(*Args[1]) : 0);
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs SpectatorCameraCommand(TEXT("os.SpectatorCamera"),
+		TEXT("os.SpectatorCamera <0-4> - Spectator Mode view: Match, Side-On, Referee's View, Overhead, Free"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World); Subsystem && Args.Num() >= 1)
+			{
+				Subsystem->DevSetSpectatorCamera(FCString::Atoi(*Args[0]));
+			}
+		}));
 
 	FAutoConsoleCommandWithWorldAndArgs GreyboxCommand(TEXT("os.Greybox"), TEXT("os.Greybox 0|1 - start or stop the Milestone 1 greybox match (player 1 is Chung)"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)

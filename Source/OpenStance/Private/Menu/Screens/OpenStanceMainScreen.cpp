@@ -198,6 +198,9 @@ void UOpenStanceMainScreen::OpenTile(int32 HubIndex, int32 TileIndex)
 	case EOpenStanceMenuScreen::RefereeSetup:
 		Menu->GetSession().Mode = EOpenStanceMatchMode::Referee;
 		break;
+	case EOpenStanceMenuScreen::SpectatorSetup:
+		Menu->GetSession().Mode = EOpenStanceMatchMode::Spectator;
+		break;
 	default:
 		break;
 	}

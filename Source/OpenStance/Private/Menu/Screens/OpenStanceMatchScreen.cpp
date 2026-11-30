@@ -333,6 +333,21 @@ TSharedRef<SWidget> UOpenStanceMatchScreen::BuildCallBanner(const TWeakObjectPtr
 		];
 }
 
+TSharedRef<SWidget> UOpenStanceMatchScreen::BuildPrompt(const TWeakObjectPtr<UOpenStanceMatchModel>& Model)
+{
+	const FTextSpec Spec{ EFont::Body, 1.0f };
+	return SNew(SBox)
+		.Visibility_Lambda([Model]() { return Model.IsValid() && !Model->GetPrompt().IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+		[
+			SNew(SOpenStanceFrame)
+			.Fill(Hex(0x05070b, 0.72f))
+			.Padding(FMargin(U(1.4f), U(0.5f)))
+			[
+				MakeLiveText([Model]() { return Model.IsValid() ? Model->GetPrompt() : FString(); }, Spec, Palette::Bone)
+			]
+		];
+}
+
 TSharedRef<SWidget> UOpenStanceMatchScreen::BuildContent()
 {
 	UOpenStanceMenuSubsystem* Menu = GetMenu();
@@ -349,7 +364,8 @@ TSharedRef<SWidget> UOpenStanceMatchScreen::BuildContent()
 		+ PlaceAt(0.0f, U(54.0f), U(17.75f), 0.0f)[BuildFighter(EOpenStanceSide::Hong)]
 		+ PlaceAt(0.0f, U(30.0f), DesignHeight * 0.3f, 0.0f)[BuildScorePop(Model, EOpenStanceSide::Chung)]
 		+ PlaceAt(1.0f, -U(30.0f), DesignHeight * 0.3f, 1.0f)[BuildScorePop(Model, EOpenStanceSide::Hong)]
-		+ PlaceAt(0.5f, 0.0f, -U(7.5f), 0.5f, 1.0f, 1.0f)[BuildCallBanner(Model)];
+		+ PlaceAt(0.5f, 0.0f, -U(7.5f), 0.5f, 1.0f, 1.0f)[BuildCallBanner(Model)]
+		+ PlaceAt(0.5f, 0.0f, -U(1.2f), 0.5f, 1.0f, 1.0f)[BuildPrompt(Model)];
 }
 
 void UOpenStanceMatchScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)

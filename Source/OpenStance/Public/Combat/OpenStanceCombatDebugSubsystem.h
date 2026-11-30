@@ -46,6 +46,14 @@ class OPENSTANCE_API UOpenStanceCombatDebugSubsystem : public UTickableWorldSubs
 	GENERATED_BODY()
 
 public:
+	/**
+	 * Development (os.MatchMode, os.RefereeCall, os.SpectatorCamera): restart the match in a mode as if from its setup
+	 * screen (Referee and Spectator with their first setup choices), make a referee call, pick a spectator view.
+	 */
+	void DevSetMatchMode(const FString& ModeName);
+	bool DevRefereeCall(const FString& CallName, int32 FighterIndex);
+	void DevSetSpectatorCamera(int32 View);
+
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
@@ -158,6 +166,26 @@ private:
 	/** Player 2's controller, made when a 1P vs 2P match starts (no split screen: both share the match camera). */
 	APlayerController* GetPlayerTwo(bool bCreate);
 	void RemovePlayerTwo();
+
+	/**
+	 * Referee Mode and Spectator Mode: the fighters' controllers, local players 2 and 3 (controllers 2 and 3), made when
+	 * the setup's Match is Two Local Players; null otherwise, and the fighter stands (there is no AI yet).
+	 */
+	APlayerController* GetFighterPad(int32 FighterIndex, bool bCreate);
+	void RemoveFighterPads();
+
+	/** The referee's or spectator's controller this step: their calls and the camera (GDD 3.5). */
+	void UpdateViewerInput(const FOpenStanceFighterControls& Viewer, float DeltaTime);
+	/** The referee's or spectator's camera. */
+	void DriveViewerCamera(float DeltaTime);
+	/** What the referee or spectator can press now and the last call, for the HUD's prompt line. */
+	FString BuildViewerPrompt() const;
+	/** The gam-jeom wheel while X is held (Referee Mode). */
+	void DrawViewerPrompts(UCanvas* Canvas) const;
+	/** The spectator's views, LB and RB through them. */
+	static const TArray<FString>& GetSpectatorCameraNames();
+	/** The referee player makes a call; LastRefereeCall says what it was, or that it does nothing now. */
+	void MakeRefereeCall(EOpenStanceRefereeCommand Command, const FString& Term, const FString& Reason = FString());
 
 	/** A pad dropped out mid-match: the match pauses until the player resumes it (GDD 7.10). */
 	void HandleInputDeviceConnection(EInputDeviceConnectionState NewState, FPlatformUserId User, FInputDeviceId Device);
@@ -328,6 +356,38 @@ private:
 
 	/** This match is 1P vs 2P: the other fighter reads player 2's pad instead of the AI. */
 	bool bTwoPlayers = false;
+
+	/**
+	 * Referee Mode (GDD 3.5) and Spectator Mode: the first controller officiates or watches; the fighters are played on
+	 * controllers 2 and 3 when bFighterPads (the setup's Two Local Players), and stand otherwise.
+	 */
+	bool bRefereeMode = false;
+	bool bSpectatorMode = false;
+	bool bFighterPads = false;
+	/** Referee Mode: the selected fighter (LB Chung, RB Hong), the gam-jeom wheel while X is held. */
+	int32 RefereeSelected = 0;
+	bool bReasonWheelOpen = false;
+	int32 ReasonIndex = 0;
+	/**
+	 * Referee Mode's camera (setup's Camera): 0 switches, side-on while play is live and third-person behind the referee
+	 * at every stop (the ceremony, kal-yeo, a gam-jeom, a count, the round's end); 1 always third-person, behind the referee; 2 side-on.
+	 */
+	int32 RefereeCameraMode = 0;
+	/** The view the referee's or spectator's camera showed last tick: a change of view cuts instead of panning. */
+	FString ShownViewerView;
+	/** The referee's or spectator's controls on the last step, for presses. */
+	FOpenStanceFighterControls PrevViewer;
+	/** The referee's last call (or that it did nothing then), shown for a moment. */
+	FString LastRefereeCall;
+	double LastRefereeCallTime = -10.0;
+	/** Spectator Mode: the view, its zoom and orbit, the other side of the mat, the free camera, the prompts on or off. */
+	int32 ViewerCamera = 0;
+	float ViewerZoom = 1.0f;
+	float ViewerOrbitDeg = 0.0f;
+	bool bViewerFlip = false;
+	bool bViewerPrompts = true;
+	FVector FreeCameraPosition = FVector::ZeroVector;
+	FRotator FreeCameraRotation = FRotator::ZeroRotator;
 
 	FDelegateHandle DeviceConnectionHandle;
 

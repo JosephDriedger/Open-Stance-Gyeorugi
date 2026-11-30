@@ -240,19 +240,32 @@ void FOpenStanceReferee::Update(float DeltaSeconds, const FOpenStanceMatchSim& S
 		bHasNamedSide = false;
 	}
 
-	// Walk toward the spot for this moment, at walking pace.
-	const FVector2D Target = GetTarget(Sim, PlayerIndex);
-	const FVector2D Step = Target - Position;
-	const double MaxStep = Tuning.WalkCmPerSecond * DeltaSeconds;
-	Position = Step.Size() <= MaxStep ? Target : Position + Step.GetSafeNormal() * MaxStep;
-
-	// Face the fighters, or the one being counted; gesture with the arm on the named fighter's side.
-	const FVector2D Mid = (Spot(Sim.Fighters[0]) + Spot(Sim.Fighters[1])) * 0.5;
-	const FVector2D Look = Sim.IsCounting() ? Spot(Sim.Fighters[Sim.GetCountedFighter()]) : Mid;
-	const FVector2D ToLook = (Look - Position).GetSafeNormal();
-	if (!ToLook.IsNearlyZero())
+	if (bPlayerControlled)
 	{
-		Facing = ToLook;
+		// Referee Mode: the player's sticks walk and turn the referee, inside the mat.
+		Position += PlayerMove.ClampAxes(-1.0, 1.0) * Tuning.WalkCmPerSecond * DeltaSeconds;
+		if (Position.Size() > Tuning.MatLimitCm)
+		{
+			Position = Position.GetSafeNormal() * Tuning.MatLimitCm;
+		}
+		Facing = Facing.GetRotated(PlayerTurnDegPerSecond * DeltaSeconds).GetSafeNormal();
+	}
+	else
+	{
+		// Walk toward the spot for this moment, at walking pace.
+		const FVector2D Target = GetTarget(Sim, PlayerIndex);
+		const FVector2D Step = Target - Position;
+		const double MaxStep = Tuning.WalkCmPerSecond * DeltaSeconds;
+		Position = Step.Size() <= MaxStep ? Target : Position + Step.GetSafeNormal() * MaxStep;
+
+		// Face the fighters, or the one being counted; gesture with the arm on the named fighter's side.
+		const FVector2D Mid = (Spot(Sim.Fighters[0]) + Spot(Sim.Fighters[1])) * 0.5;
+		const FVector2D Look = Sim.IsCounting() ? Spot(Sim.Fighters[Sim.GetCountedFighter()]) : Mid;
+		const FVector2D ToLook = (Look - Position).GetSafeNormal();
+		if (!ToLook.IsNearlyZero())
+		{
+			Facing = ToLook;
+		}
 	}
 	if (bHasNamedSide)
 	{
