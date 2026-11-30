@@ -53,6 +53,56 @@ void UOpenStanceClothLibrary::RemoveUnusedClothingAssets(USkeletalMesh* Mesh)
 FString UOpenStanceClothLibrary::SetupSectionCloth(USkeletalMesh* Mesh, int32 SectionIndex, UPhysicsAsset* PhysicsAsset,
 	float PinZ, float FreeZ, float MaxDistance, FVector BoxMin, FVector BoxMax)
 {
+	FOpenStanceClothRule Rule;
+	Rule.PinZ = PinZ;
+	Rule.FreeZ = FreeZ;
+	Rule.MaxDistance = MaxDistance;
+	Rule.BoxMin = BoxMin;
+	Rule.BoxMax = BoxMax;
+	return SetupSectionClothRules(Mesh, SectionIndex, PhysicsAsset, { Rule });
+}
+
+int32 UOpenStanceClothLibrary::FindSectionForMaterialSlot(USkeletalMesh* Mesh, FName SlotName)
+{
+	if (!Mesh || !Mesh->GetImportedModel() || !Mesh->GetImportedModel()->LODModels.IsValidIndex(0))
+	{
+		return -1;
+	}
+	const TArray<FSkeletalMaterial>& Materials = Mesh->GetMaterials();
+	const TArray<FSkelMeshSection>& Sections = Mesh->GetImportedModel()->LODModels[0].Sections;
+	for (int32 Index = 0; Index < Sections.Num(); ++Index)
+	{
+		const int32 Slot = Sections[Index].MaterialIndex;
+		if (Materials.IsValidIndex(Slot) && Materials[Slot].MaterialSlotName == SlotName)
+		{
+			return Index;
+		}
+	}
+	return -1;
+}
+
+FBox UOpenStanceClothLibrary::GetSectionBounds(USkeletalMesh* Mesh, int32 SectionIndex)
+{
+	FBox Bounds(ForceInit);
+	if (!Mesh || !Mesh->GetImportedModel() || !Mesh->GetImportedModel()->LODModels.IsValidIndex(0))
+	{
+		return Bounds;
+	}
+	const FSkeletalMeshLODModel& LodModel = Mesh->GetImportedModel()->LODModels[0];
+	if (!LodModel.Sections.IsValidIndex(SectionIndex))
+	{
+		return Bounds;
+	}
+	for (const FSoftSkinVertex& Vertex : LodModel.Sections[SectionIndex].SoftVertices)
+	{
+		Bounds += FVector(Vertex.Position);
+	}
+	return Bounds;
+}
+
+FString UOpenStanceClothLibrary::SetupSectionClothRules(USkeletalMesh* Mesh, int32 SectionIndex, UPhysicsAsset* PhysicsAsset,
+	const TArray<FOpenStanceClothRule>& Rules)
+{
 	if (!Mesh || !Mesh->GetImportedModel() || !Mesh->GetImportedModel()->LODModels.IsValidIndex(0))
 	{
 		return TEXT("ERROR: invalid mesh");
@@ -104,16 +154,18 @@ FString UOpenStanceClothLibrary::SetupSectionCloth(USkeletalMesh* Mesh, int32 Se
 	MaxDistances.bEnabled = true;
 	const int32 NumVerts = PhysMesh.Vertices.Num();
 	MaxDistances.Values.SetNum(NumVerts);
-	const FBox Box(BoxMin, BoxMax);
 	int32 NumDynamic = 0;
 	for (int32 Index = 0; Index < NumVerts; ++Index)
 	{
 		const FVector Position(PhysMesh.Vertices[Index]);
 		float Value = 0.0f;
-		if (Box.IsInsideOrOn(Position))
+		for (const FOpenStanceClothRule& Rule : Rules)
 		{
-			// PinZ is above FreeZ: weight rises from 0 at PinZ to 1 at FreeZ as the vertex gets lower
-			Value = MaxDistance * OpenStanceCloth::SmoothStep(PinZ, FreeZ, Position.Z);
+			if (FBox(Rule.BoxMin, Rule.BoxMax).IsInsideOrOn(Position))
+			{
+				// PinZ is above FreeZ: weight rises from 0 at PinZ to 1 at FreeZ as the vertex gets lower
+				Value = FMath::Max(Value, Rule.MaxDistance * OpenStanceCloth::SmoothStep(Rule.PinZ, Rule.FreeZ, Position.Z));
+			}
 		}
 		MaxDistances.Values[Index] = Value;
 		NumDynamic += Value > 0.1f ? 1 : 0;

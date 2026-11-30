@@ -8,6 +8,31 @@ class USkeletalMesh;
 class USkeletalMeshComponent;
 class UPhysicsAsset;
 
+/** One Max Distance rule (see UOpenStanceClothLibrary::SetupSectionClothRules). */
+USTRUCT(BlueprintType)
+struct FOpenStanceClothRule
+{
+	GENERATED_BODY()
+
+	/** Vertices at or above PinZ stay skinned. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float PinZ = 0.0f;
+
+	/** Vertices at or below FreeZ may move MaxDistance cm (smoothstep in between). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float FreeZ = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float MaxDistance = 0.0f;
+
+	/** The rule only applies inside this box (mesh space, cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	FVector BoxMin = FVector(-1.0e5);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	FVector BoxMax = FVector(1.0e5);
+};
+
 /**
  * Editor scripting for cloth physics (Python: unreal.OpenStanceClothLibrary).
  *
@@ -39,6 +64,22 @@ public:
 	 * Use it on a copy of the body physics asset for cloth collision: the body capsules sit inside the garments, so
 	 * cloth colliding with them can slip behind the trouser surface. Returns "<bone> <old>-><new>" per shape.
 	 */
+	/**
+	 * Like SetupSectionCloth with several rules: each simulation vertex takes the largest Max Distance any rule gives it,
+	 * so one section (a merged mesh's jacket and trousers) can sway in one place and flap in another.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
+	static FString SetupSectionClothRules(USkeletalMesh* Mesh, int32 SectionIndex, UPhysicsAsset* PhysicsAsset,
+		const TArray<FOpenStanceClothRule>& Rules);
+
+	/** The LOD 0 section drawn with the material slot named SlotName, or -1. */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
+	static int32 FindSectionForMaterialSlot(USkeletalMesh* Mesh, FName SlotName);
+
+	/** Bounds (mesh space, cm) of a LOD 0 section's vertices at rest. */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
+	static FBox GetSectionBounds(USkeletalMesh* Mesh, int32 SectionIndex);
+
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
 	static FString InflateCapsules(UPhysicsAsset* PhysicsAsset, const TArray<FString>& BonePrefixes, float Delta);
 

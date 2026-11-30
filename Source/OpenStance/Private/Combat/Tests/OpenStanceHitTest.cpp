@@ -1,4 +1,5 @@
 #include "Combat/OpenStanceHit.h"
+#include "Combat/OpenStanceProtectorProfiles.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -335,6 +336,167 @@ bool FOpenStanceHitAlignmentTest::RunTest(const FString& Parameters)
 	FHitRig Short(140.0f);
 	Short.Throw(FHitRig::Request(TEXT("SideKick_Trunk")));
 	TestEqual(TEXT("the 175 cm fighter's does not"), Short.Contacts.Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceHitProtectorTest, "OpenStance.Hit.Protector", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceHitProtectorTest::RunTest(const FString& Parameters)
+{
+	const FOpenStanceHitTuning Tuning;
+	const FOpenStanceProtectorProfile* Tall = OpenStanceProtectorProfiles::Find(TEXT("Tall_Male"));
+	if (!TestNotNull(TEXT("the Tall_Male build has a measured protector"), Tall))
+	{
+		return false;
+	}
+
+	// A 193 cm fighter facing +X, its torso frame upright at 130 cm: Lateral (its right) +Y, Forward +X.
+	FOpenStanceFighterBody Body;
+	Body.HeightCm = 193.0f;
+	Body.Protector = Tall;
+	Body.TorsoOrigin = FVector(0.0, 0.0, 130.0);
+	Body.TorsoUp = FVector::UpVector;
+	Body.TorsoLateral = FVector(0.0, 1.0, 0.0);
+	Body.TorsoForward = FVector(1.0, 0.0, 0.0);
+	const float Shell = Tall->RadiusAt(1.4f, PI * 0.5f);
+	TestTrue(TEXT("the shell is there at the front of the chest"), Shell > 10.0f);
+
+	const auto Zone = [&](const FVector& Point, EOpenStanceStrikeLimb Limb)
+	{
+		FOpenStanceLimbTrace Trace;
+		Trace.Start = Trace.End = Point;
+		Trace.Limb = Limb;
+		FVector Hit;
+		bool bBlocked = false;
+		return FOpenStanceHitRegistry::FindContact(Trace, Body, Tuning, Hit, bBlocked);
+	};
+	const EOpenStanceStrikeLimb Foot = EOpenStanceStrikeLimb::FootGuard;
+
+	TestEqual(TEXT("a foot guard against the front of the protector scores on the trunk"), Zone(FVector(Shell + 5.0f, 0.0, 131.4), Foot), EOpenStanceBodyZone::Trunk);
+	TestEqual(TEXT("a foot guard 40 cm in front touches nothing"), Zone(FVector(40.0, 0.0, 131.4), Foot), EOpenStanceBodyZone::None);
+	// The side panel, 20 degrees round from straight out at the fighter's right towards the front.
+	const float SideAngle = FMath::DegreesToRadians(20.0f);
+	const float Side = Tall->RadiusAt(1.4f, SideAngle);
+	TestTrue(TEXT("the shell is there at the side"), Side > 10.0f);
+	const FVector SidePoint = FVector(FMath::Sin(SideAngle), FMath::Cos(SideAngle), 0.0) * (Side + 6.0f) + FVector(0.0, 0.0, 131.4);
+	TestEqual(TEXT("a foot guard against the side panel scores"), Zone(SidePoint, Foot), EOpenStanceBodyZone::Trunk);
+	// The shell itself, with no alignment tolerance: the lacing over the spine is an opening between the back panels
+	// (about 8 cm across on the rebuilt shell, Tools/Blender/build_protector.py), and so is the gap above the top edge.
+	TestFalse(TEXT("a fingertip on the spine, in the lacing gap, touches no shell"), FOpenStanceHitRegistry::TouchesProtector(Body, FVector(-22.0, 0.0, 131.4), 2.0f));
+	TestTrue(TEXT("a glove on a back panel does"), FOpenStanceHitRegistry::TouchesProtector(Body, FVector(-21.0, 12.0, 131.4), 7.0f));
+	// The top edge at the front of the chest, measured off the shell: the highest point it is there.
+	float Top = 60.0f;
+	while (Top > 0.0f && Tall->RadiusAt(Top, PI * 0.5f) <= 0.0f)
+	{
+		Top -= 0.5f;
+	}
+	TestTrue(TEXT("the shell's top edge is up at the collarbones"), Top > 12.0f);
+	const float TopFront = Tall->RadiusAt(Top - 1.0f, PI * 0.5f);
+	TestFalse(TEXT("a foot guard at the throat, well above the top edge, touches no shell"), FOpenStanceHitRegistry::TouchesProtector(Body, FVector(TopFront, 0.0, 130.0 + Top + 20.0), 9.0f));
+	TestTrue(TEXT("one resting on the top edge does"), FOpenStanceHitRegistry::TouchesProtector(Body, FVector(TopFront, 0.0, 130.0 + Top + 6.0), 9.0f));
+	TestEqual(TEXT("and the throat is the head's zone, not the trunk"), Zone(FVector(20.0, 0.0, 130.0 + 42.0), Foot) == EOpenStanceBodyZone::Trunk, false);
+	TestEqual(TEXT("the head is still the head"), Zone(FVector(5.0, 0.0, 180.0), Foot), EOpenStanceBodyZone::Head);
+	TestEqual(TEXT("below the belt is still below the belt"), Zone(FVector(5.0, 0.0, 60.0), Foot), EOpenStanceBodyZone::BelowBelt);
+
+	// The alignment tolerance widens the shell like any zone: 4 cm short of touching is nudged in, 12 cm is not.
+	FOpenStanceLimbTrace Near;
+	Near.Start = Near.End = FVector(Shell + 9.0f + 4.0f, 0.0, 131.4);
+	FVector Point;
+	TestEqual(TEXT("a near miss at the front is nudged onto the protector"), FOpenStanceHitRegistry::FindContact(Near, Body, Tuning, Point), EOpenStanceBodyZone::Trunk);
+	FOpenStanceLimbTrace Far;
+	Far.Start = Far.End = FVector(Shell + 9.0f + 12.0f, 0.0, 131.4);
+	TestEqual(TEXT("a wider miss is not"), FOpenStanceHitRegistry::FindContact(Far, Body, Tuning, Point), EOpenStanceBodyZone::None);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceHitProtectorPlaceTest, "OpenStance.Hit.ProtectorPlace", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceHitProtectorPlaceTest::RunTest(const FString& Parameters)
+{
+	const FOpenStanceProtectorProfile* Tall = OpenStanceProtectorProfiles::Find(TEXT("Tall_Male"));
+	if (!TestNotNull(TEXT("profile"), Tall))
+	{
+		return false;
+	}
+	// A made-up guard: the torso 5 cm forward, 3 cm to the right and 120 cm up on a build of the profile's height,
+	// turned so its right points a little forward.
+	FOpenStanceProtectorProfile Fake = *Tall;
+	FOpenStanceProtectorProfile::FGuardTorso& Guard = Fake.Guards[static_cast<int32>(EOpenStanceGuard::Mixed)];
+	const float Origin[3] = { 5.0f, 3.0f, 120.0f }, Up[3] = { 0.0f, 0.0f, 1.0f }, Lateral[3] = { 0.6f, 0.8f, 0.0f }, Forward[3] = { 0.8f, -0.6f, 0.0f };
+	FMemory::Memcpy(Guard.Origin, Origin, sizeof(Origin));
+	FMemory::Memcpy(Guard.Up, Up, sizeof(Up));
+	FMemory::Memcpy(Guard.Lateral, Lateral, sizeof(Lateral));
+	FMemory::Memcpy(Guard.Forward, Forward, sizeof(Forward));
+	Fake.HeightCm = 200.0f;
+
+	FOpenStanceFighterBody Body;
+	Body.Root = FVector(100.0, 50.0, 0.0);
+	Body.Facing = FVector2D(0.0, 1.0);      // facing +Y: its right is -X
+	Body.HeightCm = 100.0f;                // half the build: everything halves
+	Body.Protector = &Fake;
+	FOpenStanceHitRegistry::PlaceProtector(Body, EOpenStanceGuard::Mixed, true);
+	TestEqual(TEXT("scaled to the fighter"), Body.ProtectorScale, 0.5f);
+	TestTrue(TEXT("right lead: origin forward, right and up from the floor point"), Body.TorsoOrigin.Equals(FVector(100.0 - 1.5, 50.0 + 2.5, 60.0), 0.01));
+	TestTrue(TEXT("right lead: lateral as measured"), Body.TorsoLateral.Equals(FVector(-0.8, 0.6, 0.0), 0.001));
+	TestTrue(TEXT("right lead: forward as measured"), Body.TorsoForward.Equals(FVector(0.6, 0.8, 0.0), 0.001));
+
+	FOpenStanceHitRegistry::PlaceProtector(Body, EOpenStanceGuard::Mixed, false);
+	TestTrue(TEXT("left lead: mirrored to the other side"), Body.TorsoOrigin.Equals(FVector(100.0 + 1.5, 50.0 + 2.5, 60.0), 0.01));
+	TestTrue(TEXT("left lead: lateral still points to the fighter's anatomical right"), Body.TorsoLateral.Equals(FVector(-0.8, -0.6, 0.0), 0.001));
+	TestTrue(TEXT("left lead: forward mirrored"), Body.TorsoForward.Equals(FVector(-0.6, 0.8, 0.0), 0.001));
+
+	FOpenStanceFighterBody Unmeasured;
+	Unmeasured.Protector = &Fake;
+	Fake.Guards[static_cast<int32>(EOpenStanceGuard::Low)] = FOpenStanceProtectorProfile::FGuardTorso{};
+	FOpenStanceHitRegistry::PlaceProtector(Unmeasured, EOpenStanceGuard::Low, true);
+	TestNull(TEXT("an unmeasured guard falls back to the trunk cylinder"), Unmeasured.Protector);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceHitProtectorPointsTest, "OpenStance.Hit.ProtectorPoints", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceHitProtectorPointsTest::RunTest(const FString& Parameters)
+{
+	// The sim's standard trunk techniques still land when the defender wears a measured protector, in every build,
+	// guard and lead: they aim at the protector's middle and the shell is where the fighter's torso is.
+	struct FCase
+	{
+		const TCHAR* Name;
+		FOpenStanceAttackRequest Request;
+		float Gap;
+	};
+	const FCase Cases[] = {
+		{ TEXT("punch to the trunk"), FHitRig::PunchRequest(EOpenStanceTarget::Trunk), 70.0f },
+		{ TEXT("body kick"), FHitRig::Request(TEXT("SideKick_Trunk")), 100.0f },
+		{ TEXT("spinning body kick"), FHitRig::Request(TEXT("SpinSide_Trunk")), 110.0f },
+	};
+	const TCHAR* Builds[] = { TEXT("Compact_Female"), TEXT("Stocky_Male"), TEXT("LeanTall_Female"), TEXT("Tall_Male") };
+	const EOpenStanceGuard Guards[] = { EOpenStanceGuard::High, EOpenStanceGuard::Cross, EOpenStanceGuard::Mixed, EOpenStanceGuard::Low };
+	for (const TCHAR* Build : Builds)
+	{
+		const FOpenStanceProtectorProfile* Profile = OpenStanceProtectorProfiles::Find(Build);
+		if (!TestNotNull(*FString::Printf(TEXT("%s has a protector"), Build), Profile))
+		{
+			continue;
+		}
+		for (const EOpenStanceGuard Guard : Guards)
+		{
+			for (const bool bRightLead : { true, false })
+			{
+				for (const FCase& Case : Cases)
+				{
+					FHitRig Rig(Case.Gap);
+					Rig.Defender.Facing = FVector2D(-1.0, 0.0);
+					Rig.Defender.Protector = Profile;
+					FOpenStanceHitRegistry::PlaceProtector(Rig.Defender, Guard, bRightLead);
+					TestNotNull(TEXT("the guard is measured"), Rig.Defender.Protector);
+					Rig.Throw(Case.Request);
+					const FString Name = FString::Printf(TEXT("%s, %s, guard %d, %s lead"), Case.Name, Build, static_cast<int32>(Guard), bRightLead ? TEXT("right") : TEXT("left"));
+					if (TestEqual(*FString::Printf(TEXT("%s: one score"), *Name), Rig.Count(EOpenStanceContactType::Score), 1))
+					{
+						TestEqual(*FString::Printf(TEXT("%s: on the trunk"), *Name), Rig.Contacts[0].Zone, EOpenStanceBodyZone::Trunk);
+					}
+				}
+			}
+		}
+	}
 	return true;
 }
 

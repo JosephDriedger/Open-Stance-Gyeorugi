@@ -1,0 +1,87 @@
+{
+ "Subject 2_IDL-16": {
+  "suspect_share": 0.0001,
+  "worst": {},
+  "bone_length_shift_mm": {}
+ },
+ "Subject 2_IDL-17": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 39,
+   "CLAV": 39,
+   "RHIP": 31,
+   "LHIP": 31
+  }
+ },
+ "Subject 2_IDL-18": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 39,
+   "CLAV": 39,
+   "C7": 28
+  }
+ },
+ "Subject 2_IDL-19": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 38,
+   "CLAV": 38,
+   "C7": 31
+  }
+ },
+ "Subject 2_IDL-20": {
+  "suspect_share": 0.0,
+  "worst": {},
+  "bone_length_shift_mm": {
+   "STRN": 39,
+   "CLAV": 39,
+   "C7": 29
+  }
+ },
+ "Subject 2_CHM_07_02": {
+  "suspect_share": 0.0086,
+  "worst": {
+   "LKNE": 0.133,
+   "LTHI": 0.122,
+   "LTIB": 0.107
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 68,
+   "RKNE": 68,
+   "RTHI": 58,
+   "STRN": 41
+  }
+ },
+ "Subject 2_CHM_09": {
+  "suspect_share": 0.0325,
+  "worst": {
+   "RTIB": 0.387,
+   "RKNE": 0.373,
+   "LTHI": 0.111,
+   "LWRA": 0.089
+  },
+  "bone_length_shift_mm": {
+   "RTHI": 173,
+   "RTIB": 148,
+   "RKNE": 148,
+   "RANK": 141
+  }
+ },
+ "Subject 2_HIT_09": {
+  "suspect_share": 0.0013,
+  "worst": {
+   "RKNE": 0.02,
+   "LKNE": 0.014,
+   "RTHI": 0.012
+  },
+  "bone_length_shift_mm": {
+   "RTIB": 76,
+   "RKNE": 76,
+   "RTHI": 68,
+   "RANK": 52
+  }
+ }
+}

@@ -6,7 +6,7 @@ The Actor is fitted from joint centres estimated from the calibration pose marke
 knee/ankle/elbow markers shifted medially), the marker set offsets are snapped on that pose, then the trial's
 markers replace the calibration markers by name. The character is driven by the Actor and plotted to its
 skeleton. Writes <trial>_Actor.fbx (editable: optical data, Actor, character) and <trial>_Baked.fbx (character
-and baked skeleton only), plus report.json. The source fighter FBX is opened read-only and never saved over.
+and baked skeleton only), plus <stem>_report.json. --range cuts the plot to a frame range and --name sets <stem>. The source fighter FBX is opened read-only and never saved over.
 """
 import argparse
 import hashlib
@@ -26,11 +26,18 @@ ap.add_argument('--trial', required=True)
 ap.add_argument('--out-dir', required=True)
 ap.add_argument('--cal-frame', type=int, default=None, help='calibration frame (120 Hz) to fit on; default middle')
 ap.add_argument('--plot-fps', type=int, default=60, choices=[30, 60, 120])
+ap.add_argument('--range', type=int, nargs=2, default=None, metavar=('FIRST', 'LAST'),
+                help='trial frames (120 Hz, counted from the first sample) to plot; default the whole take')
+ap.add_argument('--name', default=None, help='output file stem; default the trial file name')
+ap.add_argument('--no-floor', dest='floor', action='store_false', help='skip the floor lift after plotting')
+ap.add_argument('--snap-pose', default='calibration', choices=['calibration', 'ideal'],
+                help='Actor pose the marker offsets are snapped on (see stage 5)')
 args = ap.parse_args()
 
 FIGHTER = (ROOT / args.fighter).resolve()
 OUT = Path(args.out_dir).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
+STEM = args.name or Path(args.trial).stem.replace(' ', '_')
 app = FBApplication()
 sysm = FBSystem()
 player = FBPlayerControl()
@@ -113,6 +120,8 @@ try:
     char.InputType = FBCharacterInputType.kFBCharacterInputStance
     char.ActiveInput = True
     sysm.Scene.Evaluate()
+    rest_ball = min(world(FBFindModelByLabelName(b))[1] for b in ('ball_l', 'ball_r'))
+    report['rest_ball_height_cm'] = round(rest_ball, 2)
     char.ActiveInput = False
     char.SetCharacterizeOff()
     sysm.Scene.Evaluate()
@@ -138,9 +147,15 @@ try:
     goto_frame(cal_frame)
     P = {k: world(m) for k, m in mk.items()}
 
-    # Face the Actor's stance (+Z forward, performer's left = +X): yaw the optical root about Y.
-    fwd = unit(sub(mean(P['LASI'], P['RASI']), mean(P['LPSI'], P['RPSI'])))
-    fwd = unit((fwd[0], 0.0, fwd[2]))
+    # Face the Actor's stance (+Z forward, performer's left = +X): yaw the optical root about Y. The facing is square
+    # to the mean left-right line of the ASIS, shoulder, knee and ankle markers. The ASIS-to-PSIS line is not used:
+    # one PSIS marker placed off the midline (Subject 2, 2026-11-23: ~7 cm) skewed it ~10 degrees, which the Actor
+    # snap then baked into the arm offsets as an 18 degree sweep.
+    lat = (0.0, 0.0, 0.0)
+    for k in ('ASI', 'SHO', 'KNE', 'ANK'):
+        d = sub(P['L' + k], P['R' + k])
+        lat = add(lat, unit((d[0], 0.0, d[2])))
+    fwd = unit(cross(unit(lat), (0.0, 1.0, 0.0)))
     yaw = math.degrees(math.atan2(fwd[0], fwd[2]))   # rotation that brings +Z onto fwd
     opt.Rotation = FBVector3d(0, -yaw, 0)
     sysm.Scene.Evaluate()
@@ -153,7 +168,8 @@ try:
     fwd = unit(sub(mean(P['LASI'], P['RASI']), mean(P['LPSI'], P['RPSI'])))
     report['calibration_frame_120hz'] = cal_frame
     report['optical_yaw_deg'] = -yaw
-    report['facing_check'] = {'forward': fwd, 'left': left}
+    report['facing_check'] = {'pelvis_forward': fwd, 'left': left,
+                              'pelvis_marker_skew_deg': round(math.degrees(math.atan2(fwd[0], fwd[2])), 1)}
     assert fwd[2] > 0.9 and left[0] > 0.9, f'orientation fix failed: fwd {fwd} left {left}'
 
     # 3. Joint centres from markers (cm). Marker radius ~0.7 cm.
@@ -225,6 +241,15 @@ try:
     report['segment_lengths_cm'] = {k: round(v, 1) for k, v in dict(thigh=thigh, shank=shank, upperarm=upper,
                                                                      forearm=fore, hip_half_width=hip_w,
                                                                      shoulder_half_width=sho_w).items()}
+    J_cal = dict(J)   # the performer's real calibration pose, for the marker snap
+    for s_ in 'LR':
+        # The arms are straight in the T-pose: the elbow goes on the shoulder-wrist line at the elbow marker's
+        # projection. The marker-offset estimate above sits ~11 cm low there and bent the snapped arm ~40 degrees.
+        sw = sub(J_cal[s_ + 'Wrist'], J_cal[s_ + 'Shoulder'])
+        t = dot(sub(P[s_ + 'ELB'], J_cal[s_ + 'Shoulder']), sw) / dot(sw, sw)
+        J_cal[s_ + 'Elbow'] = add(J_cal[s_ + 'Shoulder'], mul(sw, t))
+    report['calibration_arm_direction'] = {s_: [round(c, 3) for c in unit(sub(J_cal[s_ + 'Wrist'], J_cal[s_ + 'Shoulder']))]
+                                           for s_ in 'LR'}
     J = S
 
     # 4. Actor fitted to the joint centres
@@ -238,10 +263,14 @@ try:
     for s, side in (('L', 'Left'), ('R', 'Right')):
         for part in ('Hip', 'Knee', 'Ankle', 'Foot', 'Collar', 'Shoulder', 'Elbow', 'Wrist'):
             node[s + part] = getattr(N, f'kFBSkeleton{side}{part}Index')
-    for _ in range(3):   # parents first, repeated so later sets cannot drag earlier ones
-        for name, nid in node.items():
-            actor.SetDefinitionTranslationVector(nid, FBVector3d(*J[name]))
-    sysm.Scene.Evaluate()
+    def define(pose):
+        for _ in range(3):   # parents first, repeated so later sets cannot drag earlier ones
+            for name, nid in node.items():
+                # last argument False: no symmetric edit (otherwise each side is mirrored onto the other and the
+                # side set last wins; the SymmetryEdit* attributes do not stop it)
+                actor.SetDefinitionTranslationVector(nid, FBVector3d(*pose[name]), False)
+        sysm.Scene.Evaluate()
+    define(J)
     fit_err = {}
     for name, nid in node.items():
         v = FBVector3d(); actor.GetDefinitionTranslationVector(nid, v)
@@ -267,8 +296,20 @@ try:
     report['markers_assigned'] = len(used)
     report['markers_unassigned'] = sorted(set(mk) - set(used))
     goto_frame(cal_frame)
+    # The marker offsets are snapped with the Actor in the performer's real calibration pose (joint centres from the
+    # markers), then the definition goes back to the ideal T-stance the solve measures rotations from. Snapping on the
+    # ideal stance instead bakes how the real pose differs from it (Subject 2: arms swept and dropped ~25 degrees)
+    # into every marker offset, and the solved limbs carry that error through the whole take.
+    if args.snap_pose == 'calibration':
+        define(J_cal)
     # Snap() can return False headless while still computing the offsets, so verify the offsets instead.
     report['snap_returned'] = bool(actor.Snap(FBRecalcMarkerSetOffset.kFBRecalcMarkerSetOffsetTR))
+    report['snap_pose'] = args.snap_pose
+    if args.snap_pose == 'calibration':
+        before = [tuple(v) for v in (lambda: [(ms.GetMarkerTOffset(node['RElbow'], 0, x), x)[1] for x in [FBVector3d()]])()]
+        define(J)
+        after = [tuple(v) for v in (lambda: [(ms.GetMarkerTOffset(node['RElbow'], 0, x), x)[1] for x in [FBVector3d()]])()]
+        report['offsets_kept_after_redefine'] = before == after
     zero = []
     for seg, labels in seg_markers.items():
         for i in range(len([l for l in labels if l in mk])):
@@ -277,7 +318,7 @@ try:
                 zero.append(f'{seg}[{i}]')
     report['zero_marker_offsets'] = zero
     assert not zero, f'marker offsets not computed: {zero}'
-    (OUT / 'report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    (OUT / f'{STEM}_report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     actor.Active = True
     sysm.Scene.Evaluate()
 
@@ -292,10 +333,15 @@ try:
     mk = markers(opt)
     take = sysm.CurrentTake
     start = opt.SamplingStart; stop = opt.SamplingStop
+    if args.range:
+        f0 = start.GetFrame(FBTimeMode.kFBTimeMode120Frames)
+        start = FBTime(0, 0, 0, f0 + args.range[0], 0, FBTimeMode.kFBTimeMode120Frames)
+        stop = FBTime(0, 0, 0, f0 + args.range[1], 0, FBTimeMode.kFBTimeMode120Frames)
+        report['trial_range_120hz'] = list(args.range)
     take.LocalTimeSpan = FBTimeSpan(start, stop)
     nframes = stop.GetFrame(FBTimeMode.kFBTimeMode120Frames) - start.GetFrame(FBTimeMode.kFBTimeMode120Frames) + 1
     report['trial_frames_120hz'] = nframes
-    take.Name = Path(args.trial).stem.replace(' ', '_')
+    take.Name = STEM
 
     # 7. Drive the character from the Actor and plot to its skeleton
     print('STAGE 7', flush=True)
@@ -314,6 +360,25 @@ try:
     assert char.PlotAnimation(FBCharacterPlotWhere.kFBCharacterPlotOnSkeleton, po), 'plot failed'
     char.ActiveInput = False
     sysm.Scene.Evaluate()
+
+    # Floor: the character's limbs are not the performer's, so its planted feet can end up in or above the floor.
+    # Lift (or lower) the optical data so the lowest ball-of-foot in the take is at its rest height, and plot again.
+    if args.floor:
+        balls = [FBFindModelByLabelName(b) for b in ('ball_l', 'ball_r')]
+        f0 = start.GetFrame(FBTimeMode.kFBTimeMode120Frames)
+        low = min(min(world(b)[1] for b in balls) for f in range(f0, f0 + nframes, 2) if goto_frame(f) is None)
+        lift = rest_ball - low
+        report['floor_lift_cm'] = round(lift, 2)
+        if abs(lift) > 0.3:
+            t = opt.Translation
+            opt.Translation = FBVector3d(t[0], t[1] + lift, t[2])
+            char.ActiveInput = True
+            sysm.Scene.Evaluate()
+            assert char.PlotAnimation(FBCharacterPlotWhere.kFBCharacterPlotOnSkeleton, po), 'floor re-plot failed'
+            char.ActiveInput = False
+            sysm.Scene.Evaluate()
+            low = min(min(world(b)[1] for b in balls) for f in range(f0, f0 + nframes, 2) if goto_frame(f) is None)
+        report['lowest_ball_height_cm'] = round(low, 2)
 
     # 8. Compare plotted skeleton with marker-derived joint centres through the trial
     print('STAGE 8', flush=True)
@@ -368,8 +433,8 @@ try:
 
     # 9. Save editable scene, then a baked character-only file
     print('STAGE 9', flush=True)
-    (OUT / 'report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
-    stem = Path(args.trial).stem.replace(' ', '_')
+    (OUT / f'{STEM}_report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    stem = STEM
     opts = FBFbxOptions(False)
     editable = OUT / f'{stem}_Actor.fbx'
     assert app.FileSave(str(editable), opts), 'editable save failed'
@@ -388,7 +453,7 @@ try:
 
     # 10. Reopen the baked file and confirm the motion is on the skeleton
     print('STAGE 10', flush=True)
-    (OUT / 'report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    (OUT / f'{STEM}_report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     app.FileNew()
     assert app.FileOpen(str(baked), False), 'baked reopen failed'
     pel = FBFindModelByLabelName('pelvis')
@@ -409,5 +474,5 @@ except Exception as exc:
     report['error'] = f'{exc}\n{traceback.format_exc()}'
     raise
 finally:
-    (OUT / 'report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    (OUT / f'{STEM}_report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(json.dumps(report, indent=2), flush=True)

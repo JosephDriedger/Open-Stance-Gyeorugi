@@ -2,6 +2,8 @@
 
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Combat/OpenStanceFighterAnimInstance.h"
+#include "Combat/OpenStanceProtectorProfiles.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/OpenStanceCameraPresets.h"
@@ -34,6 +36,10 @@
 #include "Menu/OpenStanceMenuContent.h"
 #include "Menu/OpenStanceMenuSubsystem.h"
 #include "Menu/OpenStanceUserSettings.h"
+#include "AnimationRuntime.h"
+#include "GroomAsset.h"
+#include "GroomBindingAsset.h"
+#include "GroomComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -58,6 +64,9 @@ namespace
 
 	TAutoConsoleVariable<int32> CVarGreyboxAutoStart(TEXT("os.GreyboxAutoStart"), 1,
 		TEXT("1 starts the greybox when Play begins on any map except the main menu, so no console command is needed; 0 leaves it to os.Greybox."), ECVF_Default);
+
+	TAutoConsoleVariable<int32> CVarReferee(TEXT("os.Referee"), -1,
+		TEXT("-1 picks the match's referee at random (GDD 11.2); 0-5 puts that one on the mat (Bo, Jorge, Kelvin, Omari, Vivian, Walter). Takes effect when a match starts."), ECVF_Default);
 #endif
 
 	// Shown on every build, so a demo can switch between the character fighters and the shapes.
@@ -73,6 +82,79 @@ namespace
 		TEXT("/Game/Characters/Fighters/Gear/Clean/MI_FighterGear_Hong.MI_FighterGear_Hong") };
 	const TCHAR* StanceAnimationPath = TEXT("/Game/Animation/Moves/Placeholder/AS_Placeholder_Stance.AS_Placeholder_Stance");
 
+	// The captured guard clips (Tools/Mocap/prepare_guard_takes.py, retarget_guard_takes.py, Tools/Unreal/import_mocap_clip.py),
+	// recorded right lead; each has a _Mirror copy beside it for left lead. Indexed like EOpenStanceGuard.
+	const TCHAR* GuardLoopNames[4] = { TEXT("Guard_High"), TEXT("Guard_Cross"), TEXT("Guard_Mixed"), TEXT("Guard_Low") };
+	const TCHAR* MocapFolder = TEXT("/Game/Animation/Mocap");
+
+	UAnimSequenceBase* LoadMocapClip(const TCHAR* Name)
+	{
+		return LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("%s/AS_Mocap_%s.AS_Mocap_%s"), MocapFolder, Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+
+	// Crossfade times (seconds) for the fighter body (UOpenStanceFighterAnimInstance).
+	constexpr float BlendIntoTechnique = 0.10f;
+	constexpr float BlendOutOfTechnique = 0.20f;
+	constexpr float BlendGuardChange = 0.25f;      // a change with no captured clip: about the simulation's 0.15-0.25 s
+	constexpr float BlendStance = 0.20f;           // stance switch (the mirror clip) and flat-footed <-> guard
+
+	// The captured changes are cut with 0.3 s held either side of the hands moving (prepare_guard_takes.py): the game starts
+	// a little into that lead-in, so the hands answer the press at once, and leaves the settle to the blend into the loop.
+	constexpr float GuardChangeLeadIn = 0.22f;
+	constexpr float GuardChangeSettle = 0.15f;
+
+	// The other captured clips (Tools/Mocap/prepare_takes.py, Resources/Mocap/Session_2026-11-23/Prepared/prepared_takes.json).
+	// Times are seconds from the clip's start: the one-shots are cut 0.5 s before their event (the step, the switch) and
+	// held 0.8 s after it; the travel loops' speeds are what the performer travelled.
+	struct FMotionClipInfo
+	{
+		const TCHAR* Name;
+		float EventStart;
+		float EventEnd;
+		float SpeedCmPerSec;
+	};
+	const FMotionClipInfo MotionClipInfo[] = {
+		{ TEXT("Charyeot"), 0.0f, 0.0f, 0.0f },
+		{ TEXT("Bow"), 0.5f, 1.008f, 0.0f },
+		{ TEXT("Joonbi"), 0.0f, 0.0f, 0.0f },
+		{ TEXT("Joonbi_ToGuard"), 0.5f, 1.283f, 0.0f },
+		{ TEXT("StanceSwitch"), 0.5f, 0.833f, 0.0f },
+		{ TEXT("Step_Forward"), 0.5f, 1.025f, 0.0f },
+		{ TEXT("Step_Back"), 0.5f, 1.133f, 0.0f },
+		{ TEXT("SideStep_Left"), 0.5f, 1.333f, 0.0f },
+		{ TEXT("SideStep_Right"), 0.5f, 1.967f, 0.0f },
+		{ TEXT("Advance"), 0.0f, 0.0f, 67.1f },
+		{ TEXT("Retreat"), 0.0f, 0.0f, 62.7f },
+		{ TEXT("Strafe_Left"), 0.0f, 0.0f, 63.6f },
+		{ TEXT("Strafe_Right"), 0.0f, 0.0f, 71.3f },
+		{ TEXT("GuardChange_CrossToLow"), 0.0f, 0.0f, 0.0f },
+		{ TEXT("GuardChange_HighToCross"), 0.0f, 0.0f, 0.0f },
+		{ TEXT("GuardChange_CrossToHigh"), 0.0f, 0.0f, 0.0f },
+		{ TEXT("GuardChange_LowToMixed"), 0.0f, 0.0f, 0.0f },
+		{ TEXT("GuardChange_MixedToLow"), 0.0f, 0.0f, 0.0f },
+	};
+
+	const FMotionClipInfo* FindMotionInfo(const UAnimSequenceBase* Clip)
+	{
+		if (!Clip)
+		{
+			return nullptr;
+		}
+		const FString Name = Clip->GetName();
+		for (const FMotionClipInfo& Info : MotionClipInfo)
+		{
+			if (Name == FString(TEXT("AS_Mocap_")) + Info.Name)
+			{
+				return &Info;
+			}
+		}
+		return nullptr;
+	}
+
+	constexpr float BlendIntoTravel = 0.15f;
+	constexpr float BlendCeremony = 0.30f;
+	constexpr float TravelMinSpeed = 25.0f;   // cm/s: slower than this is standing (the bounce)
+
 	/**
 	 * The match fighter for a roster fighter and side: the suite body in the layered dobok with its sparring gear in the
 	 * side's colour (Tools/Blender/build_match_fighters.sh, Tools/Unreal/import_match_fighters.py), on the rig the
@@ -82,6 +164,14 @@ namespace
 	{
 		const FString Name = FString::Printf(TEXT("SK_Match_%s_%s"), *PortraitKey, Side == 0 ? TEXT("Chung") : TEXT("Hong"));
 		return FString::Printf(TEXT("/Game/Characters/Fighters/Match/%s/%s.%s"), *Name.RightChop(9), *Name, *Name);
+	}
+
+	/** The match build a roster fighter is made on (Resources/Models/FinalRefinement/Match/<Kind>_<Sex>). */
+	FString MatchBuildKey(const FOpenStanceFighterProfile& Fighter)
+	{
+		static const TCHAR* Kinds[] = { TEXT("Compact"), TEXT("LeanTall"), TEXT("Stocky"), TEXT("Tall") };
+		const int32 Kind = FMath::Clamp(static_cast<int32>(Fighter.BodyType), 0, 3);
+		return FString::Printf(TEXT("%s_%s"), Kinds[Kind], Fighter.Sex == EOpenStanceSex::Female ? TEXT("Female") : TEXT("Male"));
 	}
 
 	/**
@@ -239,6 +329,7 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		SetDefaultPawnHidden(false);
 		bModelLinked = false;
 		bPlayingProof = false;
+		bShowcase = false;
 		ProofCaption.Reset();
 		RemovePlayerTwo();
 		bTwoPlayers = false;
@@ -272,6 +363,10 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 	if (bPlayingProof)
 	{
 		FOpenStanceGreyboxProof::UseProofRules(Sim);
+		if (bShowcase)
+		{
+			Sim.RoundRules.CeremonySeconds = FOpenStanceRoundTuning().CeremonySeconds;   // the showcase opens with the ceremony
+		}
 	}
 	else
 	{
@@ -291,10 +386,27 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 	{
 		DeviceConnectionHandle = IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddUObject(this, &UOpenStanceCombatDebugSubsystem::HandleInputDeviceConnection);
 	}
-	Sim.StartMatch(bPlayingProof ? FOpenStanceGreyboxProof::StartDistanceCm : 200.0f);
+	// Each fighter scores on its own build's chest protector and stands at that build's height (the match bodies'
+	// measured shells, OpenStanceProtectorProfiles), the same build BuildBodies shows.
+	{
+		const UOpenStanceMenuSubsystem* Menu = GetMenu();
+		const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
+		for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+		{
+			const int32 RosterIndex = Menu ? (Fighter == 0 ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter) : Fighter;
+			Sim.Fighters[Fighter].Protector = Roster.IsValidIndex(RosterIndex) ? OpenStanceProtectorProfiles::Find(MatchBuildKey(Roster[RosterIndex])) : nullptr;
+		}
+	}
+	Sim.StartMatch(bShowcase ? 300.0f : bPlayingProof ? FOpenStanceGreyboxProof::StartDistanceCm : 200.0f);
 	Director.Reset(Sim);
 	// A referee picked at random for each match (GDD 11.2).
 	Referee.Reset(Sim, PlayerIndex, FMath::Rand());
+#if !UE_BUILD_SHIPPING
+	if (CVarReferee.GetValueOnGameThread() >= 0)
+	{
+		Referee.SetRefereeIndex(CVarReferee.GetValueOnGameThread());
+	}
+#endif
 
 	// The Skill Stick follows the Options screen: the dead zone and the input window, 0.20 to 0.40 s (GDD 7.8).
 	if (const UOpenStanceUserSettings* Settings = bPlayingProof ? nullptr : UOpenStanceUserSettings::Get())
@@ -463,6 +575,34 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 {
 	USkeletalMesh* BodyMesh = LoadObject<USkeletalMesh>(nullptr, FighterBodyPath);
 	StanceAnimation = LoadObject<UAnimSequenceBase>(nullptr, StanceAnimationPath);
+	for (int32 Guard = 0; Guard < 4; ++Guard)
+	{
+		GuardLoops[Guard] = LoadMocapClip(GuardLoopNames[Guard]);
+	}
+	FlatFootedLoop = LoadMocapClip(TEXT("Guard_FlatFooted"));
+	GuardChangeLowToHigh = LoadMocapClip(TEXT("GuardChange_LowToHigh"));
+	GuardChangeLowToCross = LoadMocapClip(TEXT("GuardChange_LowToCross"));
+	for (FGuardView& View : GuardView)
+	{
+		View = FGuardView();
+	}
+	MotionClips.Reset();
+	int32 MotionFound = 0;
+	for (const FMotionClipInfo& Info : MotionClipInfo)
+	{
+		UAnimSequenceBase* Clip = LoadMocapClip(Info.Name);
+		MotionClips.Add(Info.Name, Clip);
+		MotionFound += Clip ? 1 : 0;
+	}
+	for (FMotionView& View : MotionView)
+	{
+		View = FMotionView();
+	}
+	UE_LOG(LogOpenStanceCombat, Log, TEXT("Greybox: %d of %d captured footwork, switch, ceremony and guard-change clips found."), MotionFound, UE_ARRAY_COUNT(MotionClipInfo));
+	UE_LOG(LogOpenStanceCombat, Log, TEXT("Greybox: captured guard loops High %s, Cross %s, Mixed %s, Low %s, flat-footed %s; changes Low-High %s, Low-Cross %s."),
+		GuardLoops[0] ? TEXT("yes") : TEXT("no"), GuardLoops[1] ? TEXT("yes") : TEXT("no"), GuardLoops[2] ? TEXT("yes") : TEXT("no"),
+		GuardLoops[3] ? TEXT("yes") : TEXT("no"), FlatFootedLoop ? TEXT("yes") : TEXT("no"), GuardChangeLowToHigh ? TEXT("yes") : TEXT("no"),
+		GuardChangeLowToCross ? TEXT("yes") : TEXT("no"));
 	if (!BodyMesh || !StanceAnimation || BodyActors.Num() != 2)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Greybox: character fighters unavailable (body %s, stance animation %s); showing the shapes."),
@@ -476,9 +616,14 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 	for (int32 Fighter = 0; Fighter < 2; ++Fighter)
 	{
 		const int32 RosterIndex = Menu ? (Fighter == 0 ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter) : Fighter;
-		USkeletalMesh* MatchMesh = Roster.IsValidIndex(RosterIndex)
-			? LoadObject<USkeletalMesh>(nullptr, *MatchFighterPath(OpenStanceMenuContent::GetPortraitKey(Roster[RosterIndex]), Fighter), nullptr, LOAD_NoWarn | LOAD_Quiet)
-			: nullptr;
+		// The match fighter as separate assets when they are built: its body with the dobok, and its build's gear
+		// (Tools/Unreal/import_match_split.py). Otherwise the older single mesh with everything in the side's colour.
+		const FString Key = Roster.IsValidIndex(RosterIndex) ? OpenStanceMenuContent::GetPortraitKey(Roster[RosterIndex]) : FString();
+		const FString Build = Roster.IsValidIndex(RosterIndex) ? MatchBuildKey(Roster[RosterIndex]) : FString();
+		USkeletalMesh* SplitBody = Key.IsEmpty() ? nullptr
+			: LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/Characters/Fighters/Match/%s/SK_Match_%s_Body.SK_Match_%s_Body"), *Key, *Key, *Key), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		USkeletalMesh* MatchMesh = SplitBody ? SplitBody : Key.IsEmpty() ? nullptr
+			: LoadObject<USkeletalMesh>(nullptr, *MatchFighterPath(Key, Fighter), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		AActor* Actor = BodyActors[Fighter];
 		USceneComponent* Pivot = NewObject<USceneComponent>(Actor, TEXT("FighterPivot"));
 		Pivot->SetMobility(EComponentMobility::Movable);
@@ -492,10 +637,19 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 		Body->SetRelativeRotation(FRotator(0.0, -90.0, 0.0));
 		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-		Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		// The greybox picks the clip and time every tick; the anim instance crossfades when the clip changes.
+		Body->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		Body->SetAnimInstanceClass(UOpenStanceFighterAnimInstance::StaticClass());
 		Body->RegisterComponent();
-		Body->SetAnimation(StanceAnimation);
-		Body->SetPlayRate(0.0f);
+		if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
+		{
+			Anim->ShowClip(StanceAnimation, 0.0f, 0.0f);
+			// The match fighter's arms rest on its build's chest protector (each build has its own fit).
+			if (MatchMesh)
+			{
+				Anim->SetProtectorProfile(OpenStanceProtectorProfiles::Find(MatchBuildKey(Roster[RosterIndex])));
+			}
+		}
 
 		const auto Follower = [Actor, Body](USkeletalMesh* Mesh, const TCHAR* Name) -> USkeletalMeshComponent*
 		{
@@ -511,9 +665,28 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 			Part->SetLeaderPoseComponent(Body);
 			return Part;
 		};
+		if (SplitBody)
+		{
+			// The build's sparring gear, each piece its own asset following the body's pose. The protector and helmet are
+			// imported in Chung blue; for Hong each slot whose material has a same-named Hong one swaps to it.
+			const FString GearFolder = FString::Printf(TEXT("/Game/Characters/Fighters/Match/Gear/%s"), *Build);
+			for (const TCHAR* Part : { TEXT("Protector"), TEXT("Helmet"), TEXT("Gloves"), TEXT("FootGuards") })
+			{
+				const FString Name = FString::Printf(TEXT("SK_MatchGear_%s_%s"), *Build, Part);
+				// Hong wears the red protector and helmet, imported as meshes of their own (Gear/<Build>/Hong/<Name>_Hong).
+				USkeletalMesh* Mesh = Fighter == 1
+					? LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/Hong/%s_Hong.%s_Hong"), *GearFolder, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet)
+					: nullptr;
+				if (!Mesh)
+				{
+					Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *GearFolder, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				}
+				Follower(Mesh, *FString::Printf(TEXT("Fighter%s"), Part));
+			}
+		}
 		if (MatchMesh)
 		{
-			// One mesh: body, head, hair, dobok and gear (already in the side's colour)
+			// One mesh: body, head, hair, dobok and gear (already in the side's colour), or the split body with its gear
 			FighterPivots.Add(Pivot);
 			FighterBodies.Add(Body);
 			ShownAnimation[Fighter] = StanceAnimation;
@@ -545,7 +718,264 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 	return true;
 }
 
-void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVector& Base, const FQuat& BodyRotation, bool bMirror,
+UAnimSequenceBase* UOpenStanceCombatDebugSubsystem::PickGuardClip(int32 Index, const FOpenStanceFighterSim& Fighter, float& OutTime, float& OutBlend)
+{
+	const UWorld* World = GetWorld();
+	const double Now = World ? World->GetTimeSeconds() : 0.0;
+	FGuardView& View = GuardView[Index];
+	const EOpenStanceGuard Guard = Fighter.State.Guard;
+	const bool bLive = Sim.Match.IsPlayLive();
+	OutBlend = BlendStance;
+
+	// A new guard plays the captured change into it when there is one for the pair (forwards from Low, backwards into
+	// Low); any other pair crossfades between the two loops.
+	if (!View.bStarted)
+	{
+		View.bStarted = true;
+		View.Shown = Guard;
+	}
+	else if (Guard != View.Shown)
+	{
+		const EOpenStanceGuard From = View.Shown;
+		View.Shown = Guard;
+		View.Change = nullptr;
+		const auto Pair = [From, Guard](EOpenStanceGuard A, EOpenStanceGuard B) { return From == A && Guard == B; };
+		// A change captured in this direction plays forwards; otherwise the opposite capture plays backwards.
+		using G = EOpenStanceGuard;
+		UAnimSequenceBase* Direct = Pair(G::Cross, G::Low) ? MotionClip(TEXT("GuardChange_CrossToLow"))
+			: Pair(G::High, G::Cross) ? MotionClip(TEXT("GuardChange_HighToCross"))
+			: Pair(G::Cross, G::High) ? MotionClip(TEXT("GuardChange_CrossToHigh"))
+			: Pair(G::Low, G::Mixed) ? MotionClip(TEXT("GuardChange_LowToMixed"))
+			: Pair(G::Mixed, G::Low) ? MotionClip(TEXT("GuardChange_MixedToLow")) : nullptr;
+		View.bReverse = false;
+		if (Direct)
+		{
+			View.Change = Direct;
+		}
+		else if (Pair(G::Low, G::High) || Pair(G::High, G::Low))
+		{
+			View.Change = GuardChangeLowToHigh;
+			View.bReverse = Guard == G::Low;
+		}
+		else if (Pair(G::Low, G::Cross))
+		{
+			View.Change = GuardChangeLowToCross;
+		}
+		View.ChangeStart = Now;
+		OutBlend = BlendGuardChange;
+	}
+
+	if (View.Change && bLive)
+	{
+		const float Length = View.Change->GetPlayLength();
+		const float First = FMath::Min(GuardChangeLeadIn, Length);
+		const float Last = FMath::Max(First, Length - GuardChangeSettle);
+		const float Elapsed = static_cast<float>(Now - View.ChangeStart);
+		if (Elapsed < Last - First)
+		{
+			OutTime = View.bReverse ? Last - Elapsed : First + Elapsed;
+			OutBlend = 0.08f;
+			return View.Change;
+		}
+		View.Change = nullptr;
+	}
+
+	UAnimSequenceBase* Loop = bLive ? GuardLoops[static_cast<int32>(Guard)].Get() : FlatFootedLoop.Get();
+	if (!Loop)
+	{
+		return nullptr;
+	}
+	// Each fighter starts the loop at a different point so the two do not bounce in step.
+	const float Length = FMath::Max(Loop->GetPlayLength(), 0.01f);
+	OutTime = FMath::Fmod(static_cast<float>(Now) + 0.37f * Length * Index, Length);
+	return Loop;
+}
+
+UAnimSequenceBase* UOpenStanceCombatDebugSubsystem::MotionClip(const TCHAR* Name) const
+{
+	const TObjectPtr<UAnimSequenceBase>* Found = MotionClips.Find(Name);
+	return Found ? Found->Get() : nullptr;
+}
+
+UAnimSequenceBase* UOpenStanceCombatDebugSubsystem::PickMotionClip(int32 Index, const FOpenStanceFighterSim& Fighter, float& OutTime, float& OutBlend,
+	bool& bOutMirror)
+{
+	const UWorld* World = GetWorld();
+	const double Now = World ? World->GetTimeSeconds() : 0.0;
+	FMotionView& View = MotionView[Index];
+	const float Delta = View.LastTime < 0.0 ? 0.0f : FMath::Clamp(static_cast<float>(Now - View.LastTime), 0.0f, 0.1f);
+	View.LastTime = Now;
+	const FOpenStanceMotionState& Motion = Fighter.Motion;
+	const FOpenStanceMovementTuning& Tuning = Sim.Movement;
+	const bool bRightLead = Fighter.State.Stance == EOpenStanceStance::RightLead;
+	const auto Info = [](const UAnimSequenceBase* Clip) { return FindMotionInfo(Clip); };
+	// The guard view follows along, so the guard picked meanwhile does not play its change late.
+	const auto Settle = [this, Index, &Fighter]()
+	{
+		GuardView[Index].bStarted = true;
+		GuardView[Index].Shown = Fighter.State.Guard;
+		GuardView[Index].Change = nullptr;
+	};
+
+	// The opening ceremony, timed to the referee's commands (OpenStanceMatchSim: charyeot, kyeongrye at a quarter,
+	// joon-bi at half, shi-jak at the end): attention, the bow, the ready stance, and into the guard on shi-jak.
+	if (Sim.Match.State == EOpenStanceMatchState::Ready)
+	{
+		View.OneShot = nullptr;
+		View.Travel = nullptr;
+		const float Length = FMath::Max(Sim.RoundRules.CeremonySeconds, 0.01f);
+		const float T = Length - Sim.GetPauseSecondsLeft();
+		UAnimSequenceBase* Charyeot = MotionClip(TEXT("Charyeot"));
+		UAnimSequenceBase* Bow = MotionClip(TEXT("Bow"));
+		UAnimSequenceBase* Joonbi = MotionClip(TEXT("Joonbi"));
+		UAnimSequenceBase* ToGuard = MotionClip(TEXT("Joonbi_ToGuard"));
+		const float BowStart = 0.25f * Length;
+		const float BowLength = Bow ? Bow->GetPlayLength() : 0.0f;
+		const float IntoGuard = 0.9f;   // the step into the guard, from just before Joonbi_ToGuard's event, ends on shi-jak
+		OutBlend = BlendCeremony;
+		bOutMirror = false;
+		Settle();
+		if (ToGuard && T >= Length - IntoGuard)
+		{
+			OutTime = FMath::Min(0.4f + (T - (Length - IntoGuard)), ToGuard->GetPlayLength());
+			bOutMirror = !bRightLead;   // it ends in the guard: in the fighter's stance
+			return ToGuard;
+		}
+		if (Bow && T >= BowStart && T < BowStart + BowLength)
+		{
+			OutTime = T - BowStart;
+			return Bow;
+		}
+		UAnimSequenceBase* Hold = T < BowStart ? Charyeot : Joonbi;
+		if (Hold)
+		{
+			OutTime = FMath::Fmod(T + 0.5f * Index, FMath::Max(Hold->GetPlayLength(), 0.01f));
+			return Hold;
+		}
+		return nullptr;
+	}
+	if (!Sim.Match.IsPlayLive())
+	{
+		View.OneShot = nullptr;
+		View.Travel = nullptr;
+		return nullptr;
+	}
+
+	// Fighter frame: forward toward the opponent, right as the footwork has it (Unreal is left-handed).
+	const FVector2D Facing = Motion.Facing.GetSafeNormal();
+	const FVector2D Right(-Facing.Y, Facing.X);
+
+	// Switch Sides: the captured switch (recorded right lead to left lead) over the simulation's switch time; the legs swap
+	// halfway in both. It starts in the stance the fighter had when the switch began, so its mirror is fixed for it.
+	if (Motion.bSwitching)
+	{
+		UAnimSequenceBase* Switch = MotionClip(TEXT("StanceSwitch"));
+		if (Switch)
+		{
+			const float Duration = FMath::Max(Tuning.StanceSwitchSeconds, UE_SMALL_NUMBER);
+			const bool bStartedRight = (Motion.SwitchElapsed < 0.5f * Duration) == bRightLead;
+			const FMotionClipInfo* I = Info(Switch);
+			const float Alpha = FMath::Clamp(Motion.SwitchElapsed / Duration, 0.0f, 1.0f);
+			View.OneShot = Switch;
+			View.OneShotTime = FMath::Lerp(I->EventStart - 0.05f, I->EventEnd + 0.05f, Alpha);
+			View.OneShotEnd = FMath::Min(I->EventEnd + 0.35f, Switch->GetPlayLength());
+			View.bOneShotMirror = !bStartedRight;
+			View.Travel = nullptr;
+			Settle();
+			OutTime = View.OneShotTime;
+			OutBlend = 0.06f;
+			bOutMirror = View.bOneShotMirror;
+			return Switch;
+		}
+	}
+
+	// Dash: a captured step in the dash's direction, its step squeezed into the dash's time.
+	if (Motion.DashRemaining > 0.0f)
+	{
+		const float Ahead = FVector2D::DotProduct(Motion.DashDirection, Facing);
+		const float Side = FVector2D::DotProduct(Motion.DashDirection, Right);
+		const TCHAR* Name = nullptr;
+		if (FMath::Abs(Ahead) >= FMath::Abs(Side))
+		{
+			Name = Ahead >= 0.0f ? TEXT("Step_Forward") : TEXT("Step_Back");
+		}
+		else
+		{
+			// The mirror (left lead) steps the other way: pick the capture that, mirrored or not, goes where the dash goes.
+			Name = (Side > 0.0f) == bRightLead ? TEXT("SideStep_Right") : TEXT("SideStep_Left");
+		}
+		if (UAnimSequenceBase* Step = MotionClip(Name))
+		{
+			const FMotionClipInfo* I = Info(Step);
+			const float Progress = 1.0f - Motion.DashRemaining / FMath::Max(Tuning.DashSeconds, UE_SMALL_NUMBER);
+			const bool bNew = View.OneShot != Step;
+			View.OneShot = Step;
+			View.OneShotTime = FMath::Lerp(I->EventStart - 0.1f, I->EventEnd, FMath::Clamp(Progress, 0.0f, 1.0f));
+			View.OneShotEnd = FMath::Min(I->EventEnd + 0.4f, Step->GetPlayLength());
+			View.bOneShotMirror = !bRightLead;
+			View.Travel = nullptr;
+			Settle();
+			OutTime = View.OneShotTime;
+			OutBlend = bNew ? 0.08f : 0.0f;
+			bOutMirror = View.bOneShotMirror;
+			return Step;
+		}
+	}
+
+	// Held movement: the travel loop for the direction, played on by the distance covered, so the steps keep pace.
+	const FVector2D Velocity = Motion.Velocity;
+	const float Speed = Velocity.Size();
+	if (Speed > TravelMinSpeed)
+	{
+		const float Ahead = FVector2D::DotProduct(Velocity, Facing);
+		const float Side = FVector2D::DotProduct(Velocity, Right);
+		const TCHAR* Name = FMath::Abs(Ahead) >= FMath::Abs(Side) ? (Ahead >= 0.0f ? TEXT("Advance") : TEXT("Retreat"))
+			: ((Side > 0.0f) == bRightLead ? TEXT("Strafe_Right") : TEXT("Strafe_Left"));
+		if (UAnimSequenceBase* Loop = MotionClip(Name))
+		{
+			const FMotionClipInfo* I = Info(Loop);
+			const float Length = FMath::Max(Loop->GetPlayLength(), 0.01f);
+			if (View.Travel != Loop)
+			{
+				OutBlend = BlendIntoTravel;
+				if (!View.Travel)
+				{
+					View.TravelTime = 0.0f;
+				}
+			}
+			else
+			{
+				OutBlend = 0.0f;
+			}
+			View.Travel = Loop;
+			View.TravelTime = FMath::Fmod(View.TravelTime + Delta * Speed / FMath::Max(I->SpeedCmPerSec, 1.0f), Length);
+			View.OneShot = nullptr;
+			Settle();
+			OutTime = View.TravelTime;
+			bOutMirror = !bRightLead;
+			return Loop;
+		}
+	}
+	View.Travel = nullptr;
+
+	// A switch or dash step that has finished plays on at its own speed into its settle, then the guard blends in.
+	if (View.OneShot)
+	{
+		View.OneShotTime += Delta;
+		if (View.OneShotTime < View.OneShotEnd)
+		{
+			Settle();
+			OutTime = View.OneShotTime;
+			OutBlend = 0.0f;
+			bOutMirror = View.bOneShotMirror;
+			return View.OneShot;
+		}
+		View.OneShot = nullptr;
+	}
+	return nullptr;
+}
+
+void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVector& Base, const FQuat& BodyRotation, const FOpenStanceFighterSim& Fighter,
 	const FOpenStanceAttackRequest* Attack, float Overall)
 {
 	if (!FighterBodies.IsValidIndex(Index) || !FighterPivots.IsValidIndex(Index))
@@ -554,9 +984,16 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	}
 	USkeletalMeshComponent* Body = FighterBodies[Index];
 	FighterPivots[Index]->SetWorldLocationAndRotation(Base, BodyRotation);
+	const bool bRightLead = Fighter.State.Stance == EOpenStanceStance::RightLead;
+	// A technique clip (not the placeholder stance) was showing: the guard comes back in a little slower.
+	const bool bWasTechnique = ShownAnimation[Index] && ShownAnimation[Index]->GetPathName().Contains(TEXT("/Moves/"))
+		&& !ShownAnimation[Index]->GetName().StartsWith(TEXT("AS_Placeholder_Stance"));
 
 	UAnimSequenceBase* Clip = nullptr;
 	float Time = 0.0f;
+	float Blend = BlendStance;
+	bool bMirror = false;
+	bool bKick = false;
 	if (Attack)
 	{
 		UAnimMontage* Montage = Attack->Row.ResolveMontage(Attack->Leg, true).LoadSynchronous();
@@ -566,13 +1003,44 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 			// A feint only gets as far as the chamber.
 			const float Fraction = Attack->bFake ? 0.5f * FMath::Clamp(Overall, 0.0f, 1.0f) : FMath::Clamp(Overall, 0.0f, 1.0f);
 			Time = Fraction * Clip->GetPlayLength();
+			// The placeholder clips are authored right-leg from a left-lead stance, so a left-leg throw plays them mirrored.
+			// A row's captured montage for the throwing leg is already that leg's (AM_<Row>_Left is the capture's
+			// mirror, Tools/Unreal/import_mocap_takes.py) and plays as it is.
+			const bool bCapturedForLeg = !(Attack->Leg == EOpenStanceLegSide::Left ? Attack->Row.LeftLegMontage : Attack->Row.RightLegMontage).IsNull();
+			bMirror = Attack->Leg == EOpenStanceLegSide::Left && !bCapturedForLeg;
+			Blend = BlendIntoTechnique;
+			bKick = Attack->Row.Limb == EOpenStanceStrikeLimb::FootGuard;
+		}
+	}
+	if (Clip)
+	{
+		MotionView[Index].OneShot = nullptr;   // a technique cuts a step or switch short
+	}
+	if (!Clip)
+	{
+		Clip = PickMotionClip(Index, Fighter, Time, Blend, bMirror);
+		if (Clip && bWasTechnique)
+		{
+			Blend = BlendOutOfTechnique;
 		}
 	}
 	if (!Clip)
 	{
+		Clip = PickGuardClip(Index, Fighter, Time, Blend);
+		// The captured guards are recorded right lead.
+		bMirror = !bRightLead;
+		if (bWasTechnique)
+		{
+			Blend = BlendOutOfTechnique;
+		}
+	}
+	if (!Clip)
+	{
+		// No captured guard: the placeholder stance, authored left lead.
 		Clip = StanceAnimation;
 		const UWorld* World = GetWorld();
 		Time = World && Clip ? FMath::Fmod(static_cast<float>(World->GetTimeSeconds()), FMath::Max(Clip->GetPlayLength(), 0.01f)) : 0.0f;
+		bMirror = bRightLead;
 	}
 	if (!Clip)
 	{
@@ -587,13 +1055,27 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 		Clip = Mirrored;
 	}
 	Body->SetRelativeScale3D(FVector(bMirror && !Mirrored ? -1.0 : 1.0, 1.0, 1.0));
-	if (ShownAnimation[Index] != Clip)
+	if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
 	{
-		Body->SetAnimation(Clip);
-		Body->SetPlayRate(0.0f);
-		ShownAnimation[Index] = Clip;
+		Anim->ShowClip(Clip, Time, Blend);
+		// A kick is thrown from whatever guard the fighter holds, and holds it: the arms keep the guard loop (in the
+		// fighter's stance) that would show without the kick, on its own clock, so they run on unbroken in and out.
+		// Not with a -1 scale (no mirrored clip): the guard would be mirrored with the kick.
+		if (bKick && !(bMirror && !Mirrored))
+		{
+			float GuardTime = 0.0f, GuardBlend = 0.0f;
+			UAnimSequenceBase* Guard = PickGuardClip(Index, Fighter, GuardTime, GuardBlend);
+			if (Guard && !bRightLead)
+			{
+				// The captured guards are recorded right lead.
+				UAnimSequenceBase* Left = MirrorClip(Guard);
+				GuardTime = Left ? GuardTime / FMath::Max(Guard->GetPlayLength(), 0.01f) * Left->GetPlayLength() : GuardTime;
+				Guard = Left;
+			}
+			Anim->ShowGuardLayer(Guard ? Clip : nullptr, Guard, GuardTime);
+		}
 	}
-	Body->SetPosition(Time, false);
+	ShownAnimation[Index] = Clip;
 }
 
 void UOpenStanceCombatDebugSubsystem::DestroyBodies()
@@ -624,8 +1106,20 @@ void UOpenStanceCombatDebugSubsystem::BuildReferee()
 {
 	UWorld* World = GetWorld();
 	const FString Name = FOpenStanceReferee::GetRefereeName(Referee.GetRefereeIndex());
-	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/Characters/Officials/Export/MH_Referee_%s_FullBody.MH_Referee_%s_FullBody"), *Name, *Name),
-		nullptr, LOAD_NoWarn | LOAD_Quiet);
+	const auto RefereeMesh = [&Name](const TCHAR* Part)
+	{
+		return LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/Characters/Officials/Export/MH_Referee_%s_%s.MH_Referee_%s_%s"), *Name, Part, *Name, Part),
+			nullptr, LOAD_NoWarn | LOAD_Quiet);
+	};
+	// The body and head apart, each in its own skin (Tools/Unreal/make_referee_materials.py); the merged _FullBody, which
+	// has one material for both, only when they are missing.
+	USkeletalMesh* HeadMesh = RefereeMesh(TEXT("Head"));
+	USkeletalMesh* Mesh = HeadMesh ? RefereeMesh(TEXT("Body")) : nullptr;
+	if (!Mesh)
+	{
+		HeadMesh = nullptr;
+		Mesh = RefereeMesh(TEXT("FullBody"));
+	}
 	if (!World || !Mesh)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Greybox: referee %s unavailable; the match runs without one on the mat."), *Name);
@@ -643,8 +1137,73 @@ void UOpenStanceCombatDebugSubsystem::BuildReferee()
 	RefereeBody->SetRelativeRotation(FRotator(0.0, -90.0, 0.0));
 	RefereeBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	RefereeBody->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-	RefereeBody->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	// The fighters' anim instance: it crossfades from one clip to the next (and breathes). No protector, so it leaves
+	// the arms as the clips have them.
+	RefereeBody->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+	RefereeBody->SetAnimInstanceClass(UOpenStanceFighterAnimInstance::StaticClass());
 	RefereeBody->RegisterComponent();
+	if (HeadMesh)
+	{
+		// The head follows the body's pose by bone name (its face bones keep their rest pose).
+		USkeletalMeshComponent* Head = NewObject<USkeletalMeshComponent>(RefereeActor, TEXT("RefereeHead"));
+		Head->SetSkeletalMesh(HeadMesh);
+		Head->SetupAttachment(RefereeBody);
+		Head->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Head->RegisterComponent();
+		Head->SetLeaderPoseComponent(RefereeBody);
+		// Hair, eyebrows and facial hair: MetaHuman grooms, coloured per referee (Tools/Unreal/make_referee_grooms.py).
+		// They ride the head bone rigidly (the bindings' transfer does not take on these newer heads; the bindings name
+		// the grooms and keep them cooked), each fitted from the head it is authored on onto this head at its bind pose:
+		// anchored between the eyes and scaled by the height from the eyes to the crown, relative to the head bone's
+		// bind pose so the hair follows the face wherever the body's clips put the head. MetaHuman's grooms are
+		// authored on one of two heads, named per referee and slot in DefaultGame.ini [OpenStance.RefereeGrooms]
+		// (Tools/Unreal/make_referee_grooms.py): its older groom head, or MetaHuman Creator's default head.
+		const FReferenceSkeleton& RefSkeleton = HeadMesh->GetRefSkeleton();
+		const auto BindPose = [&RefSkeleton](const TCHAR* Bone)
+		{
+			const int32 Index = RefSkeleton.FindBoneIndex(Bone);
+			return Index == INDEX_NONE ? FTransform::Identity : FAnimationRuntime::GetComponentSpaceTransformRefPose(RefSkeleton, Index);
+		};
+		const FVector Eyes = (BindPose(TEXT("FACIAL_L_Eye")).GetLocation() + BindPose(TEXT("FACIAL_R_Eye")).GetLocation()) * 0.5;
+		const FBoxSphereBounds HeadBounds = HeadMesh->GetBounds();
+		const double Crown = HeadBounds.Origin.Z + HeadBounds.BoxExtent.Z;
+		const FTransform HeadBind = BindPose(TEXT("head"));
+		const auto FitFor = [&](const TCHAR* Slot)
+		{
+			FString Space;
+			const bool bLegacy = GConfig && GConfig->GetString(TEXT("OpenStance.RefereeGrooms"), *FString::Printf(TEXT("%s_%s"), *Name, Slot), Space, GGameIni)
+				&& Space == TEXT("Legacy");
+			// the authoring head's eye midpoint and crown (cm)
+			const FVector GroomEyes = bLegacy ? FVector(0.0, 7.99, 149.01) : FVector(0.0, 9.3, 160.0);
+			const double GroomCrown = bLegacy ? 159.9 : 171.6;
+			const double Scale = FMath::Clamp((Crown - Eyes.Z) / (GroomCrown - GroomEyes.Z), 0.7, 1.4);
+			return FTransform(FQuat::Identity, Eyes - GroomEyes * Scale, FVector(Scale)).GetRelativeTransform(HeadBind);
+		};
+		for (const TCHAR* Slot : { TEXT("Hair"), TEXT("Eyebrows"), TEXT("Mustache"), TEXT("Beard") })
+		{
+			const FString Base = FString::Printf(TEXT("/Game/Characters/Officials/Grooms/%s/"), *Name);
+			const FString BindingName = FString::Printf(TEXT("GB_Referee_%s_%s"), *Name, Slot);
+			UGroomBindingAsset* Binding = LoadObject<UGroomBindingAsset>(nullptr, *(Base + BindingName + TEXT(".") + BindingName), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (!Binding || !Binding->GetGroom())
+			{
+				continue;
+			}
+			UGroomComponent* Groom = NewObject<UGroomComponent>(RefereeActor, FName(*FString::Printf(TEXT("Referee%s"), Slot)));
+			Groom->SetGroomAsset(Binding->GetGroom());
+			Groom->SetupAttachment(Head, TEXT("head"));
+			Groom->SetRelativeTransform(FitFor(Slot));
+			Groom->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			for (int32 Index = 0; Index < 4; ++Index)
+			{
+				const FString MaterialName = FString::Printf(TEXT("MI_Referee_%s_%s_%d"), *Name, Slot, Index);
+				if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *(Base + MaterialName + TEXT(".") + MaterialName), nullptr, LOAD_NoWarn | LOAD_Quiet))
+				{
+					Groom->SetMaterial(Index, Material);
+				}
+			}
+			Groom->RegisterComponent();
+		}
+	}
 	// The referee's outfit, each piece following the body's pose.
 	for (const TCHAR* Piece : { TEXT("Shirt"), TEXT("Trousers"), TEXT("Shoes"), TEXT("Belt"), TEXT("Tie") })
 	{
@@ -679,17 +1238,38 @@ void UOpenStanceCombatDebugSubsystem::UpdateReferee(float DeltaSeconds)
 	const FVector2D Facing = Referee.GetFacing();
 	RefereeActor->SetActorLocationAndRotation(ToWorld(Referee.GetPosition()), FRotator(0.0, FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X)), 0.0));
 
-	// The gesture's pose clip; the mirrored copy when the arm on the named fighter's side is the left.
+	// The gesture's clip; the mirrored copy when the arm on the named fighter's side is the left. Each referee has
+	// their own set, built on their body (Tools/Blender/build_placeholder_referee.py --referee); the shared set is the
+	// fallback. Idle is a breathing loop; a gesture moves into its pose once and holds it.
 	static const TCHAR* PoseNames[] = { TEXT("Idle"), TEXT("Attention"), TEXT("Bow"), TEXT("Ready"), TEXT("Start"), TEXT("Separate"), TEXT("Stop"),
 		TEXT("Point"), TEXT("Count"), TEXT("RaiseWinner") };
-	const FString Clip = FString::Printf(TEXT("AS_Placeholder_Referee_%s%s"), PoseNames[static_cast<int32>(Referee.GetPose())], Referee.IsGestureRight() ? TEXT("") : TEXT("_Mirror"));
-	UAnimSequenceBase* Sequence = LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Animation/Referee/Placeholder/%s.%s"), *Clip, *Clip), nullptr,
-		LOAD_NoWarn | LOAD_Quiet);
+	const EOpenStanceRefereePose Pose = Referee.GetPose();
+	const FString PoseName = FString::Printf(TEXT("%s%s"), PoseNames[static_cast<int32>(Pose)], Referee.IsGestureRight() ? TEXT("") : TEXT("_Mirror"));
+	const FString RefereeName = FOpenStanceReferee::GetRefereeName(Referee.GetRefereeIndex());
+	const FString Own = FString::Printf(TEXT("AS_Placeholder_Referee_%s_%s"), *RefereeName, *PoseName);
+	const FString Shared = FString::Printf(TEXT("AS_Placeholder_Referee_%s"), *PoseName);
+	UAnimSequenceBase* Sequence = LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Animation/Referee/Placeholder/%s/%s.%s"), *RefereeName, *Own, *Own),
+		nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Sequence)
+	{
+		Sequence = LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Animation/Referee/Placeholder/%s.%s"), *Shared, *Shared), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+	const UWorld* RefereeWorld = GetWorld();
+	const double Now = RefereeWorld ? RefereeWorld->GetTimeSeconds() : 0.0;
 	if (Sequence && Sequence != RefereeShownClip)
 	{
-		RefereeBody->SetAnimation(Sequence);
-		RefereeBody->SetPlayRate(0.0f);
 		RefereeShownClip = Sequence;
+		RefereeClipStart = Now;
+	}
+	if (RefereeShownClip)
+	{
+		const float Length = FMath::Max(RefereeShownClip->GetPlayLength(), 0.01f);
+		const float Elapsed = static_cast<float>(Now - RefereeClipStart);
+		const float Time = Pose == EOpenStanceRefereePose::Idle ? FMath::Fmod(Elapsed, Length) : FMath::Min(Elapsed, Length);
+		if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(RefereeBody->GetAnimInstance()))
+		{
+			Anim->ShowClip(RefereeShownClip, Time, 0.2f);
+		}
 	}
 }
 
@@ -836,12 +1416,10 @@ void UOpenStanceCombatDebugSubsystem::UpdateBodies()
 			Component->SetWorldScale3D(Size / 100.0f);
 		};
 
-		// The character fighter: authored right-leg from a left-lead stance, so a left-leg technique (or, idle, a right-lead
-		// stance) is the mirror image.
+		// The character fighter: the technique clip while attacking, otherwise the guard (UpdateFighterMesh picks the mirrors).
 		const bool bAttacking = Attack && (CombatState == EOpenStanceCombatState::AttackStartup || CombatState == EOpenStanceCombatState::AttackActive
 			|| CombatState == EOpenStanceCombatState::AttackRecovery);
-		const bool bMirror = bAttacking ? Attack->Leg == EOpenStanceLegSide::Left : bRightLead;
-		UpdateFighterMesh(Index, Base, BodyRotation, bMirror, bAttacking ? Attack : nullptr, Overall);
+		UpdateFighterMesh(Index, Base, BodyRotation, F, bAttacking ? Attack : nullptr, Overall);
 
 		const FVector HipLeft = Hip - Right * (0.055f * H), HipRight = Hip + Right * (0.055f * H);
 		const FVector Shoulder = Hip + Up * (0.30f * H);
@@ -1287,8 +1865,155 @@ bool UOpenStanceCombatDebugSubsystem::PlayProof()
 	return true;
 }
 
+namespace
+{
+	/** The os.PlayShowcase script: Chung's controller input per 60 Hz step, with a caption where each part starts. */
+	void BuildShowcaseTrack(FOpenStanceGreyboxProof::FTrack& Track)
+	{
+		Track = FOpenStanceGreyboxProof::FTrack();
+		const FOpenStanceFighterControls Idle;
+		const auto Hold = [&Track](float Seconds, const FOpenStanceFighterControls& Controls)
+		{
+			for (int32 Step = FMath::RoundToInt(Seconds * 60.0f); Step > 0; --Step)
+			{
+				Track.Chung.Add(Controls);
+			}
+		};
+		const auto Caption = [&Track](const TCHAR* Text) { Track.Captions.Emplace(Track.Chung.Num(), Text); };
+		const auto Stick = [](float X, float Y)
+		{
+			FOpenStanceFighterControls C;
+			C.LeftStick = FVector2D(X, Y);
+			return C;
+		};
+		const auto Dash = [](float X, float Y)
+		{
+			FOpenStanceFighterControls C;
+			C.bB = true;
+			C.LeftStick = FVector2D(X, Y);
+			return C;
+		};
+		const auto Pad = [](EOpenStanceDPad D)
+		{
+			FOpenStanceFighterControls C;
+			C.DPad = D;
+			return C;
+		};
+		const auto Press = [&Hold, &Idle](const FOpenStanceFighterControls& C, float Then)
+		{
+			Hold(1.0f / 60.0f, C);
+			Hold(Then, Idle);
+		};
+		FOpenStanceFighterControls Switch;
+		Switch.bA = true;
+
+		Caption(TEXT("Opening ceremony: charyeot, kyeongrye, joon-bi, into the guard on shi-jak"));
+		Hold(4.3f, Idle);
+		Caption(TEXT("High guard bounce"));
+		Hold(1.2f, Idle);
+		Caption(TEXT("Advance (left stick held forward)"));
+		Hold(1.4f, Stick(0.0f, 1.0f));
+		Hold(0.5f, Idle);
+		Caption(TEXT("Retreat"));
+		Hold(1.4f, Stick(0.0f, -1.0f));
+		Hold(0.5f, Idle);
+		Caption(TEXT("Strafe right, circling the opponent"));
+		Hold(1.6f, Stick(1.0f, 0.0f));
+		Hold(0.5f, Idle);
+		Caption(TEXT("Strafe left"));
+		Hold(1.6f, Stick(-1.0f, 0.0f));
+		Hold(0.5f, Idle);
+		Caption(TEXT("Dash forward (B): the captured step"));
+		Press(Dash(0.0f, 0.0f), 1.3f);
+		Caption(TEXT("Dash back"));
+		Press(Dash(0.0f, -1.0f), 1.3f);
+		Caption(TEXT("Dash to the side"));
+		Press(Dash(1.0f, 0.0f), 1.3f);
+		Caption(TEXT("Switch sides (A): right lead to left lead"));
+		Press(Switch, 1.3f);
+		Caption(TEXT("Advance and retreat in left lead (the mirrored captures)"));
+		Hold(1.0f, Stick(0.0f, 1.0f));
+		Hold(1.0f, Stick(0.0f, -1.0f));
+		Hold(0.5f, Idle);
+		Caption(TEXT("Switch back to right lead"));
+		Press(Switch, 1.3f);
+		Caption(TEXT("Guard change: High to Cross"));
+		Press(Pad(EOpenStanceDPad::Left), 1.2f);
+		Caption(TEXT("Guard change: Cross to Low"));
+		Press(Pad(EOpenStanceDPad::Down), 1.2f);
+		Caption(TEXT("Guard change: Low to Mixed"));
+		Press(Pad(EOpenStanceDPad::Right), 1.2f);
+		Caption(TEXT("Guard change: Mixed to Low"));
+		Press(Pad(EOpenStanceDPad::Down), 1.4f);
+		Caption(TEXT("Guard change: Low to Cross"));
+		Press(Pad(EOpenStanceDPad::Left), 1.2f);
+		Caption(TEXT("Guard change: Cross to High"));
+		Press(Pad(EOpenStanceDPad::Up), 1.5f);
+		// The captured kick (DT_MoveData Roundhouse_Trunk, AM_Roundhouse_Trunk_Left/_Right): RT + a flick of RS toward
+		// the back leg, held three steps as a flick is.
+		const auto BackLegRoundhouse = [&Hold, &Idle](float TowardBackLeg)
+		{
+			FOpenStanceFighterControls C;
+			C.bRT = true;
+			C.RightStick = FVector2D(TowardBackLeg, 0.0f);
+			Hold(3.0f / 60.0f, C);
+			FOpenStanceFighterControls Release;
+			Release.bRT = true;
+			Hold(2.0f / 60.0f, Release);
+			Hold(1.6f, Idle);
+		};
+		Caption(TEXT("Back-leg roundhouse (RT + RS toward the back leg): the captured kick, left leg from right lead"));
+		BackLegRoundhouse(-1.0f);
+		Caption(TEXT("Switch to left lead"));
+		Press(Switch, 1.3f);
+		Caption(TEXT("Back-leg roundhouse from left lead: the right leg, as captured"));
+		BackLegRoundhouse(1.0f);
+		// The same kick from each of the other guards: the arms hold the guard through it.
+		Caption(TEXT("Guard change: High to Cross"));
+		Press(Pad(EOpenStanceDPad::Left), 1.2f);
+		Caption(TEXT("Roundhouse from the Cross guard: the arms keep the guard"));
+		BackLegRoundhouse(1.0f);
+		Caption(TEXT("Guard change: Cross to Low"));
+		Press(Pad(EOpenStanceDPad::Down), 1.2f);
+		Caption(TEXT("Roundhouse from the Low guard"));
+		BackLegRoundhouse(1.0f);
+		Caption(TEXT("Guard change: Low to Mixed"));
+		Press(Pad(EOpenStanceDPad::Right), 1.2f);
+		Caption(TEXT("Roundhouse from the Mixed guard"));
+		BackLegRoundhouse(1.0f);
+	}
+}
+
+bool UOpenStanceCombatDebugSubsystem::PlayShowcase(bool bQuitAfter)
+{
+	BuildShowcaseTrack(ProofTrack);
+	Sim.bInfiniteStamina = true;
+	ProofResult.Reset();
+	bShowcase = true;
+	bQuitAfterShowcase = bQuitAfter;
+	ShowcaseQuitAt = 0.0;
+	bPlayingProof = true;
+	SetGreyboxActive(true);
+	return true;
+}
+
 void UOpenStanceCombatDebugSubsystem::FinishProof()
 {
+	if (bShowcase)
+	{
+		bPlayingProof = false;
+		bShowcase = false;
+		ProofCaption.Reset();
+		ProofResult = TEXT("Captured footwork, switch, guard changes and ceremony (Subject 2)");
+		// World real time: the fixed step when recorded with -benchmark -fps.
+		ProofResultUntil = (GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0) + 3.0;
+		if (bQuitAfterShowcase)
+		{
+			ShowcaseQuitAt = ProofResultUntil - 1.0;
+		}
+		UE_LOG(LogOpenStanceCombat, Display, TEXT("os.PlayShowcase finished"));
+		return;
+	}
 	bPlayingProof = false;
 	ProofCaption.Reset();
 	const int32 Chung = Sim.Fighters[0].State.Score, Hong = Sim.Fighters[1].State.Score;
@@ -1491,6 +2216,11 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 	{
 		FinishProof();
 	}
+	if (bQuitAfterShowcase && ShowcaseQuitAt > 0.0 && GetWorld() && GetWorld()->GetRealTimeSeconds() >= ShowcaseQuitAt)
+	{
+		bQuitAfterShowcase = false;
+		FPlatformMisc::RequestExit(false);
+	}
 	while (Accumulator >= CombatDebugFixedStepSeconds)
 	{
 		// os.PlayProof: the recorded script drives Chung, one entry per step, and Hong stands still.
@@ -1507,6 +2237,8 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 					if (Caption.Key == ProofFrame)
 					{
 						ProofCaption = Caption.Value;
+						// the frame number in the log's prefix lines the caption up with a -dumpmovie recording
+						UE_CLOG(bShowcase, LogOpenStanceCombat, Display, TEXT("Showcase caption: %s"), *Caption.Value);
 					}
 				}
 				PlayerControls = ProofTrack.Chung[ProofFrame++];
@@ -1837,6 +2569,16 @@ namespace
 			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
 			{
 				UE_LOG(LogOpenStanceCombat, Display, TEXT("Greybox proof %s"), Subsystem->RunProof() ? TEXT("PASSED") : TEXT("FAILED"));
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs PlayShowcaseCommand(TEXT("os.PlayShowcase"),
+		TEXT("os.PlayShowcase [quit] - plays the captured footwork showcase in the live match (ceremony, travel, dashes, switches, guard changes); quit exits when it ends"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
+			{
+				Subsystem->PlayShowcase(Args.Contains(TEXT("quit")));
 			}
 		}));
 

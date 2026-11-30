@@ -1,0 +1,16 @@
+{
+ "Subject 1_testkick2": {
+  "suspect_share": 0.0118,
+  "worst": {
+   "LMT5": 0.13,
+   "LHEE": 0.114,
+   "LTOE": 0.104,
+   "LANK": 0.095
+  },
+  "bone_length_shift_mm": {
+   "RSHO": 132,
+   "RELB": 132,
+   "RUPA": 125
+  }
+ }
+}

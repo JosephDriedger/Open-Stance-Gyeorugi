@@ -100,6 +100,14 @@ public:
 	bool PlayProof();
 	bool IsPlayingProof() const { return bPlayingProof; }
 
+	/**
+	 * os.PlayShowcase: shows the captured footwork in the live greybox the way os.PlayProof plays the proof. A real
+	 * match opening (the ceremony), then a scripted Chung advances, retreats, strafes, dashes, switches sides and back
+	 * and changes guard, with a caption for each, while Hong stands in guard. With bQuitAfter the game exits two seconds
+	 * after the script ends (for recording with -benchmark -fps=30 -dumpmovie).
+	 */
+	bool PlayShowcase(bool bQuitAfter);
+
 private:
 	void FinishProof();
 	void DrawProofCaption(UCanvas* Canvas) const;
@@ -181,8 +189,10 @@ private:
 	/**
 	 * The fighters as real characters (os.GreyboxFighterMesh): each chosen fighter's match build (dobok and gear in the side's
 	 * colour, one mesh; else the production Medium body with its head and gear following it), placed where the shape fighter would be and scrubbed through the technique's animation by combat phase. One
-	 * pivot per fighter carries the turn (spins included) and jump lift; left-leg techniques and right-lead stances play
-	 * the clips' mirrored copies, since the placeholder clips are all authored right-leg from a left-lead stance.
+	 * pivot per fighter carries the turn (spins included) and jump lift; left-leg techniques play the clips' mirrored
+	 * copies, since the placeholder technique clips are all authored right-leg from a left-lead stance. The guard clips are
+	 * motion capture recorded right lead, so a left-lead fighter plays their mirrors. UOpenStanceFighterAnimInstance
+	 * crossfades whenever the clip changes.
 	 */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USceneComponent>> FighterPivots;
@@ -200,14 +210,76 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequenceBase> RefereeShownClip;
 
+	/** When the referee's current clip started (world seconds): Idle loops from it, a gesture plays once and holds. */
+	double RefereeClipStart = 0.0;
+
 	/** Voice lines that are not recorded yet, so each missing one is reported once. */
 	TSet<FName> MissingRefereeVoice;
 
-	/** The idle fighting stance, looped while a fighter is not attacking. */
+	/** The placeholder idle fighting stance, looped while a fighter is not attacking if the captured guards are missing. */
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequenceBase> StanceAnimation;
 
-	/** The clip each fighter body is showing, so it is only switched when the technique changes. */
+	/**
+	 * The captured guard loops (shot list IDL rows, Tools/Mocap): one per EOpenStanceGuard, looped while play is live, and
+	 * the flat-footed guard, looped while it is not (ceremony, referee stops, the break). All are recorded right lead;
+	 * left lead plays their _Mirror copies. Null where a clip is not imported; the placeholder stance stands in.
+	 */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> GuardLoops[4];
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> FlatFootedLoop;
+
+	/** The captured guard changes, Low to High and Low to Cross; the reverse changes play them backwards. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> GuardChangeLowToHigh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> GuardChangeLowToCross;
+
+	/** Which guard each fighter body shows and the captured change it is playing into it, if any. */
+	struct FGuardView
+	{
+		bool bStarted = false;
+		EOpenStanceGuard Shown = EOpenStanceGuard::High;
+		UAnimSequenceBase* Change = nullptr;   // one of the GuardChange clips (kept alive by those properties)
+		bool bReverse = false;
+		double ChangeStart = 0.0;
+	};
+	FGuardView GuardView[2];
+
+	/**
+	 * The other captured clips (Tools/Mocap/prepare_takes.py), by name (AS_Mocap_<Name>): the opening ceremony, the
+	 * stance switch, the steps a dash plays, the travel loops held movement plays and the direct guard changes. All
+	 * play in place (the simulation moves the fighter); right lead, with _Mirror copies for left lead.
+	 */
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UAnimSequenceBase>> MotionClips;
+
+	/** What each fighter body plays from MotionClips: a one-shot it is finishing, and the travel loop's place. */
+	struct FMotionView
+	{
+		UAnimSequenceBase* OneShot = nullptr;   // a switch or dash step, played on to its end after the move finishes
+		float OneShotTime = 0.0f;
+		float OneShotEnd = 0.0f;
+		bool bOneShotMirror = false;
+		UAnimSequenceBase* Travel = nullptr;
+		float TravelTime = 0.0f;
+		double LastTime = -1.0;
+	};
+	FMotionView MotionView[2];
+
+	/** A MotionClips clip, or null if it is not imported. */
+	UAnimSequenceBase* MotionClip(const TCHAR* Name) const;
+
+	/**
+	 * The ceremony, switch, dash or travel clip fighter Index shows this tick, its time, blend and whether to play its
+	 * mirror; null when none applies (the guard then shows).
+	 */
+	UAnimSequenceBase* PickMotionClip(int32 Index, const struct FOpenStanceFighterSim& Fighter, float& OutTime, float& OutBlend, bool& bOutMirror);
+
+	/** The clip each fighter body is showing. */
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequenceBase> ShownAnimation[2];
 
@@ -215,8 +287,11 @@ private:
 	bool BuildFighterMeshes();
 
 	/** Places, mirrors and poses fighter Index for this tick. Overall is the fraction of the technique's clip. */
-	void UpdateFighterMesh(int32 Index, const FVector& Base, const FQuat& BodyRotation, bool bMirror,
+	void UpdateFighterMesh(int32 Index, const FVector& Base, const FQuat& BodyRotation, const struct FOpenStanceFighterSim& Fighter,
 		const struct FOpenStanceAttackRequest* Attack, float Overall);
+
+	/** The guard clip and time fighter Index shows when not attacking (a captured change or loop), or null without them. */
+	UAnimSequenceBase* PickGuardClip(int32 Index, const struct FOpenStanceFighterSim& Fighter, float& OutTime, float& OutBlend);
 
 	/** Mirrors the simulation into the match HUD while the menu's Match screen is showing. */
 	FOpenStanceMatchModelSync ModelSync;
@@ -285,4 +360,9 @@ private:
 	FString ProofResult;
 	double ProofResultUntil = 0.0;
 	bool bPlayingProof = false;
+
+	/** os.PlayShowcase is playing through the proof's replay (its track is in ProofTrack); quit when it ends. */
+	bool bShowcase = false;
+	bool bQuitAfterShowcase = false;
+	double ShowcaseQuitAt = 0.0;
 };

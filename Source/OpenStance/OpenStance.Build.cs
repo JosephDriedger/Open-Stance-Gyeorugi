@@ -16,6 +16,7 @@ public class OpenStance : ModuleRules
 			"UMG",
 			"DeveloperSettings",
 			"ApplicationCore",
+			"HairStrandsCore",   // the referees' hair and eyebrows (groom components)
 		});
 	}
 }

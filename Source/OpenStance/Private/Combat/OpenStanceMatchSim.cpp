@@ -1,5 +1,6 @@
 #include "Combat/OpenStanceMatchSim.h"
 
+#include "Combat/OpenStanceProtectorProfiles.h"
 #include "Engine/DataTable.h"
 
 namespace
@@ -60,6 +61,8 @@ FOpenStanceFighterBody FOpenStanceFighterSim::GetBody() const
 	Body.HeightCm = Motion.HeightCm;
 	Body.Side = Side;
 	Body.Facing = Motion.Facing;
+	Body.Protector = Protector;
+	FOpenStanceHitRegistry::PlaceProtector(Body, State.Guard, State.Stance == EOpenStanceStance::RightLead);
 
 	// The guard's limbs are only there while the fighter is in guard: throwing a technique, reeling or down leaves it open.
 	const EOpenStanceCombatState CombatState = State.CombatState;
@@ -105,6 +108,10 @@ void FOpenStanceMatchSim::StartMatch(float DistanceCm)
 		F.Side = bChung ? EOpenStanceSide::Chung : EOpenStanceSide::Hong;
 		F.State = FOpenStanceFighterState();
 		F.Motion = FOpenStanceMotionState();
+		if (F.Protector && F.Protector->HeightCm > 0.0f)
+		{
+			F.Motion.HeightCm = F.Protector->HeightCm;   // the build's own height: reach and every zone scale from it
+		}
 		F.Motion.Position = FVector2D(bChung ? -DistanceCm * 0.5 : DistanceCm * 0.5, 0.0);
 		F.Motion.Facing = FVector2D(bChung ? 1.0 : -1.0, 0.0);
 		F.Recognizer.Reset(F.State);
