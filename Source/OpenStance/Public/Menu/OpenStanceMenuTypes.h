@@ -15,7 +15,8 @@ enum class EOpenStanceMenuScreen : uint8
 	Main,
 	Sparring,
 	Tournament,
-	SideSelect,
+	/** Sparring and Tournament: choose sides, pick both fighters and start, on one screen. */
+	Versus,
 	FighterSelect,
 	Match,
 	Results,
@@ -49,7 +50,20 @@ enum class EOpenStanceMatchMode : uint8
 	Spectator
 };
 
-/** Chung is blue and starts on the left, Hong is red and starts on the right (GDD 4.1). The player picks a side on Side Select. */
+/** How far the Versus screen has got. B undoes each step. */
+enum class EOpenStanceVersusStage : uint8
+{
+	/** Player 1's controller moves left or right to a side. */
+	Sides,
+	/** Up and down pick the player's own fighter. */
+	PickYours,
+	/** Up and down pick the opponent's fighter (the AI's, or player 2's). */
+	PickOpponent,
+	/** Both sides are ready: Start Match, Match Settings or Change Fighters. */
+	Ready
+};
+
+/** Chung is blue and starts on the left, Hong is red and starts on the right (GDD 4.1). The player picks a side on the Versus screen. */
 UENUM(BlueprintType)
 enum class EOpenStanceSide : uint8
 {
@@ -162,7 +176,7 @@ struct OPENSTANCE_API FOpenStanceMatchSetup
 	UPROPERTY(BlueprintReadOnly, Category = "Open Stance|Menu")
 	FOpenStanceFighterProfile Hong;
 
-	/** The side player 1's controller drives, chosen on the Side Select screen; player 2, or the AI, takes the other. */
+	/** The side player 1's controller drives, chosen on the Versus screen; player 2, or the AI, takes the other. */
 	UPROPERTY(BlueprintReadOnly, Category = "Open Stance|Menu")
 	EOpenStanceSide PlayerSide = EOpenStanceSide::Chung;
 
@@ -183,8 +197,37 @@ struct FOpenStanceMenuSession
 	int32 ChungFighter = 0;
 	int32 HongFighter = 1;
 
-	/** The side player 1's controller drives. Chung (blue, left) until the player moves the controller on Side Select. */
+	/** The side player 1's controller drives. Chung (blue, left) until the player moves the controller on the Versus screen. */
 	EOpenStanceSide PlayerSide = EOpenStanceSide::Chung;
+
+	/** Versus screen state, kept here so it survives a trip to Match Settings and back. */
+	EOpenStanceVersusStage VersusStage = EOpenStanceVersusStage::Sides;
+
+	/** False while player 1's controller sits in the middle of the Versus screen, on neither side. */
+	bool bSideChosen = false;
+
+	/**
+	 * A second controller on the Versus screen (Sparring): it shows up in the middle when it is connected or pressed,
+	 * and the match is 1P vs 2P once it takes a side. Left in the middle, the AI plays the other side.
+	 */
+	bool bPlayerTwoHere = false;
+	bool bPlayerTwoSideChosen = false;
+	EOpenStanceSide PlayerTwoSide = EOpenStanceSide::Hong;
+
+	/**
+	 * A third controller (Referee and Spectator Mode only, where three can play: the official and two fighters).
+	 * In those modes a controller left in the middle is the referee or spectator, and one on a side plays that fighter.
+	 */
+	bool bPlayerThreeHere = false;
+	bool bPlayerThreeSideChosen = false;
+	EOpenStanceSide PlayerThreeSide = EOpenStanceSide::Hong;
+
+	/** With two players both pick at once; each locks in with A. */
+	bool bPlayerOneReady = false;
+	bool bPlayerTwoReady = false;
+
+	/** The row highlighted in the Versus screen's Ready menu. */
+	int32 VersusMenuIndex = 0;
 
 	/** Selected value index per setup or options row, keyed by row id. */
 	TMap<FName, int32> Choices;

@@ -96,7 +96,51 @@ bool UOpenStanceMenuCaptureLibrary::CaptureScreen(EOpenStanceMenuScreen Screen, 
 	}
 	if (const FString* Value = Options.Find(TEXT("mode")))
 	{
-		Session.Mode = *Value == TEXT("tournament") ? EOpenStanceMatchMode::Tournament : EOpenStanceMatchMode::Sparring;
+		Session.Mode = *Value == TEXT("tournament") ? EOpenStanceMatchMode::Tournament
+			: *Value == TEXT("referee") ? EOpenStanceMatchMode::Referee
+			: *Value == TEXT("spectator") ? EOpenStanceMatchMode::Spectator
+			: EOpenStanceMatchMode::Sparring;
+	}
+	if (const FString* Value = Options.Find(TEXT("side")))
+	{
+		Session.PlayerSide = *Value == TEXT("hong") ? EOpenStanceSide::Hong : EOpenStanceSide::Chung;
+	}
+	if (const FString* Value = Options.Find(TEXT("p2")))
+	{
+		// A second controller on the Versus screen: in the middle, or on a side (which makes it 1P vs 2P)
+		Session.bPlayerTwoHere = true;
+		Session.bPlayerTwoSideChosen = *Value != TEXT("middle");
+		Session.PlayerTwoSide = *Value == TEXT("chung") ? EOpenStanceSide::Chung : EOpenStanceSide::Hong;
+		Menu->SetChoiceIndex(EOpenStanceMenuScreen::Sparring, TEXT("Players"), Session.bPlayerTwoSideChosen ? 1 : 0);
+	}
+	if (const FString* Value = Options.Find(TEXT("p3")))
+	{
+		// A third controller (Referee and Spectator Mode): in the middle, or on a side
+		Session.bPlayerThreeHere = true;
+		Session.bPlayerThreeSideChosen = *Value != TEXT("middle");
+		Session.PlayerThreeSide = *Value == TEXT("chung") ? EOpenStanceSide::Chung : EOpenStanceSide::Hong;
+	}
+	if (const FString* Value = Options.Find(TEXT("p1")))
+	{
+		// Player 1 in the middle (to officiate) or on a side, overriding versus=side's default of Chung
+		Session.bSideChosen = *Value != TEXT("middle");
+		Session.PlayerSide = *Value == TEXT("hong") ? EOpenStanceSide::Hong : EOpenStanceSide::Chung;
+	}
+	if (const FString* Value = Options.Find(TEXT("ready")))
+	{
+		Session.bPlayerOneReady = Value->Contains(TEXT("1"));
+		Session.bPlayerTwoReady = Value->Contains(TEXT("2"));
+	}
+	if (const FString* Value = Options.Find(TEXT("versus")))
+	{
+		if (!Options.Contains(TEXT("p1")))
+		{
+			Session.bSideChosen = *Value != TEXT("sides");
+		}
+		Session.VersusStage = *Value == TEXT("pick") ? EOpenStanceVersusStage::PickYours
+			: *Value == TEXT("opponent") ? EOpenStanceVersusStage::PickOpponent
+			: *Value == TEXT("ready") ? EOpenStanceVersusStage::Ready
+			: EOpenStanceVersusStage::Sides;
 	}
 	if (const FString* Value = Options.Find(TEXT("sample")))
 	{

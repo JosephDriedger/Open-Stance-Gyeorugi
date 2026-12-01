@@ -2,6 +2,8 @@
 
 #include "Blueprint/UserWidget.h"
 #include "Engine/LocalPlayer.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Framework/Application/SlateUser.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -22,9 +24,9 @@
 #include "Menu/Screens/OpenStanceRefereeScreens.h"
 #include "Menu/Screens/OpenStanceResultsScreen.h"
 #include "Menu/Screens/OpenStanceSetupScreen.h"
-#include "Menu/Screens/OpenStanceSideSelectScreen.h"
 #include "Menu/Screens/OpenStanceTitleScreen.h"
 #include "Menu/Screens/OpenStanceTrainingScreen.h"
+#include "Menu/Screens/OpenStanceVersusScreen.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogOpenStanceMenu, Log, All);
 
@@ -41,8 +43,8 @@ TSubclassOf<UOpenStanceScreen> UOpenStanceMenuSubsystem::GetScreenClass(EOpenSta
 	case EOpenStanceMenuScreen::RefereeSetup:
 	case EOpenStanceMenuScreen::SpectatorSetup:
 		return UOpenStanceSetupScreen::StaticClass();
-	case EOpenStanceMenuScreen::SideSelect:
-		return UOpenStanceSideSelectScreen::StaticClass();
+	case EOpenStanceMenuScreen::Versus:
+		return UOpenStanceVersusScreen::StaticClass();
 	case EOpenStanceMenuScreen::FighterSelect:
 		return UOpenStanceFighterSelectScreen::StaticClass();
 	case EOpenStanceMenuScreen::Match:
@@ -469,18 +471,60 @@ namespace
 	// Console shortcuts for jumping around the menu while developing and for scripted checks of the flow
 	FAutoConsoleCommandWithWorldAndArgs ShowScreenCommand(
 		TEXT("OpenStance.Menu.Show"),
-		TEXT("Opens a menu screen by name, e.g. OpenStance.Menu.Show Controls"),
+		TEXT("Opens a menu screen by name, e.g. OpenStance.Menu.Show Controls; a second word sets the match mode (OpenStance.Menu.Show Versus Referee)"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UOpenStanceMenuSubsystem* Menu = FindMenu(World);
 			const int64 Value = Args.IsEmpty() ? INDEX_NONE : StaticEnum<EOpenStanceMenuScreen>()->GetValueByNameString(Args[0]);
 			if (Menu && Value != INDEX_NONE)
 			{
+				const int64 Mode = Args.Num() > 1 ? StaticEnum<EOpenStanceMatchMode>()->GetValueByNameString(Args[1]) : INDEX_NONE;
+				if (Mode != INDEX_NONE)
+				{
+					Menu->GetSession().Mode = static_cast<EOpenStanceMatchMode>(Mode);
+				}
 				Menu->ShowScreen(static_cast<EOpenStanceMenuScreen>(Value));
 			}
 			else
 			{
 				UE_LOG(LogOpenStanceMenu, Warning, TEXT("OpenStance.Menu.Show needs a screen name (Title, Main, Sparring, ...) and a local player"));
+			}
+		}));
+
+	// Presses a key as a given controller through Slate, the way a real pad's press arrives, for scripted checks of
+	// local multiplayer input: OpenStance.Menu.PadKey 1 Gamepad_DPad_Right is the second controller's D-pad right.
+	FAutoConsoleCommandWithWorldAndArgs PadKeyCommand(
+		TEXT("OpenStance.Menu.PadKey"),
+		TEXT("Presses a key as a controller: OpenStance.Menu.PadKey <slate user, 0 or 1> <key name>"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (Args.Num() < 2 || !FSlateApplication::IsInitialized())
+			{
+				UE_LOG(LogOpenStanceMenu, Warning, TEXT("OpenStance.Menu.PadKey needs a user index and a key name"));
+				return;
+			}
+			const FKey Key(*Args[1]);
+			const uint32 User = FCString::Atoi(*Args[0]);
+			const FKeyEvent Event(Key, FModifierKeysState(), User, false, 0, 0);
+			FSlateApplication::Get().ProcessKeyDownEvent(Event);
+			FSlateApplication::Get().ProcessKeyUpEvent(Event);
+		}));
+
+	// Logs where the Versus screen's controllers are, for the same scripted checks
+	FAutoConsoleCommandWithWorldAndArgs VersusStateCommand(
+		TEXT("OpenStance.Menu.VersusState"),
+		TEXT("Logs the Versus screen's step and each controller's side"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (const UOpenStanceMenuSubsystem* Menu = FindMenu(World))
+			{
+				const FOpenStanceMenuSession& S = Menu->GetSession();
+				const auto SideName = [](bool bChosen, EOpenStanceSide Side) { return bChosen ? (Side == EOpenStanceSide::Chung ? TEXT("Chung") : TEXT("Hong")) : TEXT("middle"); };
+				UE_LOG(LogOpenStanceMenu, Display, TEXT("Versus: stage %d, P1 %s%s, P2 %s %s%s, P3 %s %s, players choice %d, Chung %d, Hong %d"),
+					static_cast<int32>(S.VersusStage), SideName(S.bSideChosen, S.PlayerSide), S.bPlayerOneReady ? TEXT(" ready") : TEXT(""),
+					S.bPlayerTwoHere ? TEXT("here") : TEXT("absent"), SideName(S.bPlayerTwoSideChosen, S.PlayerTwoSide), S.bPlayerTwoReady ? TEXT(" ready") : TEXT(""),
+					S.bPlayerThreeHere ? TEXT("here") : TEXT("absent"), SideName(S.bPlayerThreeSideChosen, S.PlayerThreeSide),
+					Menu->GetChoiceIndex(EOpenStanceMenuScreen::Sparring, TEXT("Players"), 0), S.ChungFighter, S.HongFighter);
 			}
 		}));
 

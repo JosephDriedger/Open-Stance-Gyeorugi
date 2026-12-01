@@ -37,11 +37,11 @@ bool FOpenStanceVersusRulesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("no point for the other side"), Sim.Fighters[1].State.Score, 0);
 	TestEqual(TEXT("play goes on"), Sim.Match.State, EOpenStanceMatchState::Running);
 
-	// The rows are on the Sparring setup, with the WT values first.
+	// The rows are on the Sparring setup (1P vs 2P comes from the controllers on the Versus screen), with the WT values first.
 	const auto* Setup = OpenStanceMenuContent::FindSetup(EOpenStanceMenuScreen::Sparring);
 	if (TestNotNull(TEXT("the Sparring setup"), Setup))
 	{
-		for (const TCHAR* Row : { TEXT("Players"), TEXT("Ruleset"), TEXT("Rounds"), TEXT("RoundLength"), TEXT("PointGap"), TEXT("Arena") })
+		for (const TCHAR* Row : { TEXT("Ruleset"), TEXT("Rounds"), TEXT("RoundLength"), TEXT("PointGap"), TEXT("Arena") })
 		{
 			TestTrue(*FString::Printf(TEXT("has the %s row"), Row), Setup->Rows.ContainsByPredicate([Row](const auto& R) { return R.Id == FName(Row); }));
 		}

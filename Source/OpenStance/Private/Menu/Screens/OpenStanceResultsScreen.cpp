@@ -175,7 +175,21 @@ TSharedRef<SWidget> UOpenStanceResultsScreen::BuildContent()
 							SNew(SOpenStanceOption)
 							.Label(TEXT("Change Fighters"))
 							.FontSize(1.6f)
-							.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [Menu]() { Menu->ShowScreen(EOpenStanceMenuScreen::FighterSelect); }))
+							.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [Menu]()
+							{
+								// Sparring and Tournament pick fighters on the Versus screen, sides kept; the other modes on Fighter Select
+								FOpenStanceMenuSession& Session = Menu->GetSession();
+								if (Session.Mode == EOpenStanceMatchMode::Sparring || Session.Mode == EOpenStanceMatchMode::Tournament)
+								{
+									Session.VersusStage = EOpenStanceVersusStage::PickYours;
+									Session.bSideChosen = true;
+									Menu->ShowScreen(EOpenStanceMenuScreen::Versus);
+								}
+								else
+								{
+									Menu->ShowScreen(EOpenStanceMenuScreen::FighterSelect);
+								}
+							}))
 						]
 						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(U(0.8f), 0.0f, 0.0f, 0.0f)
 						[

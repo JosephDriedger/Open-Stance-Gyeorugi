@@ -38,6 +38,7 @@
 #include "Menu/OpenStanceMatchModel.h"
 #include "Menu/OpenStanceMenuContent.h"
 #include "Menu/OpenStanceMenuSubsystem.h"
+#include "Menu/Screens/OpenStanceVersusScreen.h"
 #include "Menu/OpenStanceUserSettings.h"
 #include "AnimationRuntime.h"
 #include "GroomAsset.h"
@@ -389,16 +390,20 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		RemovePlayerTwo();
 	}
 	// Referee Mode and Spectator Mode (GDD 3.5): the first controller officiates or watches with a full-screen camera; the
-	// fighters are played on controllers 2 and 3 (Match: Two Local Players), or stand, as there is no AI yet.
+	// fighters are played on the controllers chosen on the Versus screen, or stand, as there is no AI yet.
 	{
 		const UOpenStanceMenuSubsystem* ModeMenu = bPlayingProof ? nullptr : GetMenu();
 		const EOpenStanceMatchMode Mode = ModeMenu ? ModeMenu->GetSession().Mode : EOpenStanceMatchMode::Sparring;
 		bRefereeMode = Mode == EOpenStanceMatchMode::Referee;
 		bSpectatorMode = Mode == EOpenStanceMatchMode::Spectator;
 		const TMap<FName, FString> ModeChoices = ModeMenu ? ModeMenu->BuildMatchSetup().Choices : TMap<FName, FString>();
-		const FString* MatchChoice = ModeChoices.Find(TEXT("Match"));
 		const FString* CameraChoice = ModeChoices.Find(TEXT("Camera"));
-		bFighterPads = (bRefereeMode || bSpectatorMode) && MatchChoice && MatchChoice->StartsWith(TEXT("Two Local"));
+		// Which controller officiates and which play Chung and Hong, as chosen on the Versus screen (the pad left in the
+		// middle officiates); a fighter with no controller stands.
+		const OpenStanceVersus::FPadAssignment Pads = ModeMenu ? OpenStanceVersus::GetPadAssignment(ModeMenu->GetSession()) : OpenStanceVersus::FPadAssignment();
+		FighterPadIds[0] = Pads.Chung;
+		FighterPadIds[1] = Pads.Hong;
+		bFighterPads = (bRefereeMode || bSpectatorMode) && (Pads.Chung != INDEX_NONE || Pads.Hong != INDEX_NONE);
 		RefereeCameraMode = !bRefereeMode || !CameraChoice ? 0 : CameraChoice->StartsWith(TEXT("Third")) ? 1 : CameraChoice->StartsWith(TEXT("Side")) ? 2 : 0;
 		ShownViewerView.Reset();
 		ViewerCamera = bSpectatorMode && CameraChoice ? FMath::Max(0, GetSpectatorCameraNames().IndexOfByKey(*CameraChoice)) : 0;
@@ -417,11 +422,17 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 			bTwoPlayers = false;
 			RemovePlayerTwo();
 			PlayerIndex = 0;
-			if (bFighterPads)
+			// The official is the first local player (the full-screen view and the menu), moved to their controller
+			// before the fighters' pads join, so no two players ever share a controller.
+			if (ULocalPlayer* First = World->GetFirstLocalPlayerFromController())
 			{
-				GetFighterPad(0, true);
-				GetFighterPad(1, true);
+				if (First->GetControllerId() != Pads.Official)
+				{
+					First->SetControllerId(Pads.Official);
+				}
 			}
+			GetFighterPad(0, true);
+			GetFighterPad(1, true);
 		}
 		Sim.bRefereeCalls = bRefereeMode;
 	}
@@ -2428,7 +2439,24 @@ APlayerController* UOpenStanceCombatDebugSubsystem::GetFighterPad(int32 FighterI
 	{
 		return nullptr;
 	}
-	APlayerController* Pad = UGameplayStatics::GetPlayerController(World, FighterIndex + 1);
+	// The controller chosen for this fighter on the Versus screen; none and the fighter stands
+	const int32 PadId = FighterIndex >= 0 && FighterIndex < 2 ? FighterPadIds[FighterIndex] : INDEX_NONE;
+	if (PadId == INDEX_NONE)
+	{
+		return nullptr;
+	}
+	const ULocalPlayer* Official = World->GetFirstLocalPlayerFromController();
+	APlayerController* Pad = nullptr;
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* Controller = It->Get();
+		const ULocalPlayer* Local = Controller ? Controller->GetLocalPlayer() : nullptr;
+		if (Local && Local != Official && Local->GetControllerId() == PadId)
+		{
+			Pad = Controller;
+			break;
+		}
+	}
 	if (!Pad && bCreate)
 	{
 		// One full-screen view, the referee's or spectator's: the fighters' players have no view of their own.
@@ -2436,8 +2464,8 @@ APlayerController* UOpenStanceCombatDebugSubsystem::GetFighterPad(int32 FighterI
 		{
 			Viewport->SetForceDisableSplitscreen(true);
 		}
-		Pad = UGameplayStatics::CreatePlayer(World, FighterIndex + 1, true);
-		UE_LOG(LogOpenStanceCombat, Display, TEXT("Greybox: %s on controller %d %s"), FighterIndex == 0 ? TEXT("Chung") : TEXT("Hong"), FighterIndex + 2,
+		Pad = UGameplayStatics::CreatePlayer(World, PadId, true);
+		UE_LOG(LogOpenStanceCombat, Display, TEXT("Greybox: %s on controller %d %s"), FighterIndex == 0 ? TEXT("Chung") : TEXT("Hong"), PadId + 1,
 			Pad ? TEXT("joined") : TEXT("could not be created"));
 	}
 	return Pad;
@@ -2458,6 +2486,14 @@ void UOpenStanceCombatDebugSubsystem::RemoveFighterPads()
 			UGameplayStatics::RemovePlayer(Pad, true);
 		}
 	}
+	// The official may have been on another controller; the menu is player 1's again (controller 0)
+	if (ULocalPlayer* First = World ? World->GetFirstLocalPlayerFromController() : nullptr)
+	{
+		if (First->GetControllerId() != 0 && !bTwoPlayers)
+		{
+			First->SetControllerId(0);
+		}
+	}
 	if (UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr)
 	{
 		Viewport->SetForceDisableSplitscreen(false);
@@ -2468,8 +2504,18 @@ void UOpenStanceCombatDebugSubsystem::DevSetMatchMode(const FString& ModeName)
 {
 	if (UOpenStanceMenuSubsystem* Menu = GetMenu())
 	{
-		Menu->GetSession().Mode = ModeName.Equals(TEXT("Referee"), ESearchCase::IgnoreCase) ? EOpenStanceMatchMode::Referee
+		FOpenStanceMenuSession& Session = Menu->GetSession();
+		Session.Mode = ModeName.Equals(TEXT("Referee"), ESearchCase::IgnoreCase) ? EOpenStanceMatchMode::Referee
 			: ModeName.Equals(TEXT("Spectator"), ESearchCase::IgnoreCase) ? EOpenStanceMatchMode::Spectator : EOpenStanceMatchMode::Sparring;
+		if (OpenStanceVersus::IsOfficialMode(Session))
+		{
+			// Without the Versus screen: player 1 officiates, controllers 2 and 3 play Chung and Hong
+			Session.bSideChosen = false;
+			Session.bPlayerTwoHere = Session.bPlayerThreeHere = true;
+			Session.bPlayerTwoSideChosen = Session.bPlayerThreeSideChosen = true;
+			Session.PlayerTwoSide = EOpenStanceSide::Chung;
+			Session.PlayerThreeSide = EOpenStanceSide::Hong;
+		}
 	}
 	SetGreyboxActive(false);
 	SetGreyboxActive(true);
@@ -2704,7 +2750,7 @@ FString UOpenStanceCombatDebugSubsystem::BuildViewerPrompt() const
 				: TEXT("RS orbit   LT / RT zoom   X other side   Y hide   A skip break"));
 		if (!bFighterPads)
 		{
-			Text += TEXT("\nNo fighters on controllers 2 and 3: they stand (no AI yet)");
+			Text += TEXT("\nNo controller on the fighters: they stand (no AI yet)");
 		}
 		return Text;
 	}
@@ -2911,7 +2957,7 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 	FOpenStanceFighterControls OpponentControls;
 	if (bRefereeMode || bSpectatorMode)
 	{
-		// The first controller officiates or watches; the fighters are on controllers 2 and 3, or stand.
+		// The official (local player 0, on the controller left in the middle of the Versus screen) officiates or watches; the fighters are on their chosen controllers, or stand.
 		const FOpenStanceFighterControls Viewer = PlayerControls;
 		if (!bHeld)
 		{
@@ -3173,7 +3219,7 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs MatchModeCommand(TEXT("os.MatchMode"),
-		TEXT("os.MatchMode Sparring|Referee|Spectator - restart the match in that mode (Referee and Spectator: fighters on controllers 2 and 3)"),
+		TEXT("os.MatchMode Sparring|Referee|Spectator - restart the match in that mode (Referee and Spectator: fighters on controllers 2 and 3 unless the Versus screen chose others)"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World); Subsystem && Args.Num() >= 1)

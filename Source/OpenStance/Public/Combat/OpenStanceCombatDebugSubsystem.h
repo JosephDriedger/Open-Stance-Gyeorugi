@@ -168,11 +168,16 @@ private:
 	void RemovePlayerTwo();
 
 	/**
-	 * Referee Mode and Spectator Mode: the fighters' controllers, local players 2 and 3 (controllers 2 and 3), made when
-	 * the setup's Match is Two Local Players; null otherwise, and the fighter stands (there is no AI yet).
+	 * Referee Mode and Spectator Mode: a fighter's local player, on the controller chosen for it on the Versus screen
+	 * (FighterPadIds); null when no controller was, and the fighter stands (there is no AI yet).
 	 */
 	APlayerController* GetFighterPad(int32 FighterIndex, bool bCreate);
+
+	/** Removes the fighters' local players and puts the official (local player 0) back on controller 0. */
 	void RemoveFighterPads();
+
+	/** Controller ids of the Chung and Hong pads in Referee and Spectator Mode, INDEX_NONE where the fighter stands. */
+	int32 FighterPadIds[2] = { INDEX_NONE, INDEX_NONE };
 
 	/** The referee's or spectator's controller this step: their calls and the camera (GDD 3.5). */
 	void UpdateViewerInput(const FOpenStanceFighterControls& Viewer, float DeltaTime);
@@ -396,8 +401,9 @@ private:
 	bool bTwoPlayers = false;
 
 	/**
-	 * Referee Mode (GDD 3.5) and Spectator Mode: the first controller officiates or watches; the fighters are played on
-	 * controllers 2 and 3 when bFighterPads (the setup's Two Local Players), and stand otherwise.
+	 * Referee Mode (GDD 3.5) and Spectator Mode: the controller left in the middle of the Versus screen officiates or
+	 * watches (as local player 0); the fighters are played on the controllers on the sides (bFighterPads when either
+	 * has one), and stand otherwise.
 	 */
 	bool bRefereeMode = false;
 	bool bSpectatorMode = false;

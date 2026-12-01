@@ -6,8 +6,8 @@
 #include "OpenStanceFighterSelectScreen.generated.h"
 
 /**
- * Pick the premade fighters for Sparring or Tournament: yours, on the side you chose on Side Select (Chung, blue and
- * left, by default), and your opponent's on the other. Y (or Tab, or the two buttons above the list) switches which one
+ * Pick the premade fighters for Referee and Spectator Mode (Sparring and Tournament pick theirs on the Versus screen):
+ * one for Chung (blue, left) and one for Hong (red, right). Y (or Tab, or the two buttons above the list) switches which one
  * a pick sets; each side's fighter is marked in its colour. X (or R, or the Random button) picks two different fighters
  * at random from the roster shown. LB and RB switch between the men's and women's rosters.
  */

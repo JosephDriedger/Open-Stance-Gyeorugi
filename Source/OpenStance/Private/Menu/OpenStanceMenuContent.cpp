@@ -250,11 +250,10 @@ namespace OpenStanceMenuContent
 
 			FSetupDefinition Sparring;
 			Sparring.Screen = EOpenStanceMenuScreen::Sparring;
-			Sparring.Kicker = TEXT("Play");
-			Sparring.Title = TEXT("Sparring Setup");
+			Sparring.Kicker = TEXT("Sparring");
+			Sparring.Title = TEXT("Match Settings");
 			Sparring.Rows =
 			{
-				MakeRow(TEXT("Players"), TEXT("Players"), { TEXT("1P vs AI"), TEXT("1P vs 2P"), TEXT("Online [Future]") }),
 				MakeRow(TEXT("Ruleset"), TEXT("Ruleset"), RulesetValues()),
 				// GDD 8.2's match options
 				MakeRow(TEXT("Rounds"), TEXT("Rounds"), { TEXT("Best of 3"), TEXT("Single Round") }),
@@ -263,16 +262,17 @@ namespace OpenStanceMenuContent
 				MakeRow(TEXT("Difficulty"), TEXT("AI Difficulty"), DifficultyValues(), 1),
 				MakeRow(TEXT("Arena"), TEXT("Arena"), { TEXT("Training Dojang"), TEXT("Club Dojang"), TEXT("National Arena"), TEXT("Olympic Arena"), TEXT("World Games Stadium [Future]") })
 			};
-			Sparring.ContinueLabel = TEXT("Continue to Side Select");
-			Sparring.Next = EOpenStanceMenuScreen::SideSelect;
-			Sparring.Cards = RulesCards(TEXT("Sparring"), TEXT("Players, ruleset, difficulty and arena."),
-				TEXT("You pick your side next: Chung is on the left in blue and Hong is on the right in red."));
+			Sparring.ContinueLabel = TEXT("Done");
+			// Opened from the Versus screen's Ready menu: Done goes back to it
+			Sparring.Next = EOpenStanceMenuScreen::None;
+			Sparring.Cards = RulesCards(TEXT("Sparring"), TEXT("Ruleset, rounds, difficulty and arena."),
+				TEXT("Sides and fighters are picked on the Versus screen: Chung is on the left in blue and Hong is on the right in red. A second controller makes it 1P vs 2P when it takes a side."));
 			Result.Add(Sparring);
 
 			FSetupDefinition Tournament;
 			Tournament.Screen = EOpenStanceMenuScreen::Tournament;
-			Tournament.Kicker = TEXT("Play");
-			Tournament.Title = TEXT("Tournament Setup");
+			Tournament.Kicker = TEXT("Tournament");
+			Tournament.Title = TEXT("Match Settings");
 			Tournament.Rows =
 			{
 				MakeRow(TEXT("BracketSize"), TEXT("Bracket Size"), { TEXT("8"), TEXT("16"), TEXT("32") }),
@@ -280,50 +280,47 @@ namespace OpenStanceMenuContent
 				MakeRow(TEXT("Difficulty"), TEXT("AI Difficulty"), DifficultyValues(), 1),
 				MakeRow(TEXT("Arena"), TEXT("Arena"), { TEXT("Club Dojang"), TEXT("National Arena"), TEXT("Olympic Arena"), TEXT("World Games Stadium [Future]") })
 			};
-			Tournament.ContinueLabel = TEXT("Continue to Fighter Select");
-			Tournament.Next = EOpenStanceMenuScreen::FighterSelect;
+			Tournament.ContinueLabel = TEXT("Done");
+			Tournament.Next = EOpenStanceMenuScreen::None;
 			Tournament.Cards = RulesCards(TEXT("Tournament"), TEXT("Bracket, ruleset, difficulty and arena."),
 				TEXT("Between matches a bracket view shows results and the next pairing."));
 			Result.Add(Tournament);
 
 			FSetupDefinition Referee;
 			Referee.Screen = EOpenStanceMenuScreen::RefereeSetup;
-			Referee.Kicker = TEXT("Play");
-			Referee.Title = TEXT("Referee Mode Setup");
+			Referee.Kicker = TEXT("Referee Mode");
+			Referee.Title = TEXT("Match Settings");
 			Referee.Rows =
 			{
-				// No AI fighters yet: Two Local Players puts the fighters on controllers 2 and 3; otherwise they stand.
-				MakeRow(TEXT("Match"), TEXT("Match"), { TEXT("Two Local Players"), TEXT("Fighters Only (No AI Yet)"), TEXT("Online [Future]") }),
 				MakeRow(TEXT("Camera"), TEXT("Camera"), { TEXT("Switch at Stops"), TEXT("Third-Person"), TEXT("Side-On") }),
 				MakeRow(TEXT("Ruleset"), TEXT("Ruleset"), { TEXT("World Taekwondo"), TEXT("Casual (No Gam-jeom)") }),
 				MakeRow(TEXT("Arena"), TEXT("Arena"), { TEXT("Club Dojang"), TEXT("National Arena"), TEXT("Olympic Arena") })
 			};
-			Referee.ContinueLabel = TEXT("Continue to Fighter Select");
-			Referee.Next = EOpenStanceMenuScreen::FighterSelect;
+			Referee.ContinueLabel = TEXT("Done");
+			Referee.Next = EOpenStanceMenuScreen::None;
 			Referee.Cards =
 			{
 				{ TEXT("Calls Decide the Match"), { TEXT("Only the penalties you declare are applied. Automatic detection runs only as the answer key for your grade.") } },
-				{ TEXT("Players"), { TEXT("Up to three controllers: the referee on the first, Chung and Hong on the second and third. The referee has its own layout (Controls, Referee Mode).") } }
+				{ TEXT("Players"), { TEXT("Up to three controllers, chosen on the Versus screen: the one left in the middle referees, the ones on the sides fight, and a fighter with no controller stands (no AI yet). The referee has its own layout (Controls, Referee Mode).") } }
 			};
 			Result.Add(Referee);
 
 			FSetupDefinition Spectator;
 			Spectator.Screen = EOpenStanceMenuScreen::SpectatorSetup;
-			Spectator.Kicker = TEXT("Play");
-			Spectator.Title = TEXT("Spectator Mode Setup");
+			Spectator.Kicker = TEXT("Spectator Mode");
+			Spectator.Title = TEXT("Match Settings");
 			Spectator.Rows =
 			{
-				MakeRow(TEXT("Match"), TEXT("Match"), { TEXT("Two Local Players"), TEXT("Fighters Only (No AI Yet)") }),
 				MakeRow(TEXT("Camera"), TEXT("Camera"), { TEXT("Match"), TEXT("Side-On"), TEXT("Referee's View"), TEXT("Overhead"), TEXT("Free") }),
 				MakeRow(TEXT("Ruleset"), TEXT("Ruleset"), { TEXT("World Taekwondo"), TEXT("Casual (No Gam-jeom)") }),
 				MakeRow(TEXT("Arena"), TEXT("Arena"), { TEXT("Club Dojang"), TEXT("National Arena"), TEXT("Olympic Arena") })
 			};
-			Spectator.ContinueLabel = TEXT("Continue to Fighter Select");
-			Spectator.Next = EOpenStanceMenuScreen::FighterSelect;
+			Spectator.ContinueLabel = TEXT("Done");
+			Spectator.Next = EOpenStanceMenuScreen::None;
 			Spectator.Cards =
 			{
-				{ TEXT("Watch the Match"), { TEXT("The first controller runs the cameras: LB and RB change the view, LT and RT zoom. Layout: Controls, Spectator Mode.") } },
-				{ TEXT("Players"), { TEXT("Chung and Hong on the second and third controllers. With Fighters Only they stand until the AI arrives.") } }
+				{ TEXT("Watch the Match"), { TEXT("The controller left in the middle on the Versus screen runs the cameras: LB and RB change the view, LT and RT zoom. Layout: Controls, Spectator Mode.") } },
+				{ TEXT("Players"), { TEXT("Controllers on the sides play Chung and Hong; a fighter with no controller stands until the AI arrives.") } }
 			};
 			Result.Add(Spectator);
 			return Result;

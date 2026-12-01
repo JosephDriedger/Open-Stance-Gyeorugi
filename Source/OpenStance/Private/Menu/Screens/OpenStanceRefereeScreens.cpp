@@ -259,7 +259,10 @@ TSharedRef<SWidget> UOpenStanceRefereeGradeScreen::BuildContent()
 		{
 			if (UOpenStanceMenuSubsystem* Menu = GetMenu())
 			{
-				Menu->ShowScreen(EOpenStanceMenuScreen::RefereeSetup);
+				// Back to the Versus screen's Ready menu: same pads, same fighters, Start Match or change either
+				Menu->GetSession().VersusStage = EOpenStanceVersusStage::Ready;
+				Menu->GetSession().VersusMenuIndex = 0;
+				Menu->ShowScreen(EOpenStanceMenuScreen::Versus);
 			}
 		}));
 	SetDefaultFocus(PlayAgain);
