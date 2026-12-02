@@ -1,6 +1,7 @@
 #include "Combat/OpenStanceShowcaseMatch.h"
 
 #include "Combat/OpenStanceCombatTypes.h"
+#include "Combat/OpenStanceFootwork.h"
 
 namespace
 {
@@ -155,6 +156,7 @@ void FOpenStanceShowcaseMatch::Build()
 	Kick(C, TEXT("Chung's head kick, Hong high-blocks (LT + RS up)"), T::Roundhouse, true).Defend = EDefend::HighBlock;
 	Kick(H, TEXT("Hong's body kick, Chung checks it with his leg (LT + RS down)"), T::Roundhouse, false, true).Defend = EDefend::LegCheck;
 	Kick(C, TEXT("Chung's side kick, Hong sways out of it (LT + RS sideways)"), T::SideKick, false).Defend = EDefend::Sway;
+	Kick(H, TEXT("Hong's body kick, Chung covers with a closed guard (LT)"), T::Roundhouse, false).Defend = EDefend::ClosedGuard;
 
 	// Knockdowns, each from a hit that lands. A High guard blocks a roundhouse to the head, so Hong drops his guard first.
 	Guard(H, TEXT("Hong drops his guard low: his head is open"), EOpenStanceDPad::Down);
@@ -323,7 +325,8 @@ bool FOpenStanceShowcaseMatch::Step(FOpenStanceMatchSim& Sim, FOpenStanceFighter
 			FOpenStanceFighterControls& D = OutControls[Other];
 			D.bLT = true;
 			D.RightStick = Item.Defend == EDefend::HighBlock ? FVector2D(0.0f, 1.0f)
-				: Item.Defend == EDefend::LegCheck ? FVector2D(0.0f, -1.0f) : FVector2D(1.0f, 0.0f);
+				: Item.Defend == EDefend::LegCheck ? FVector2D(0.0f, -1.0f)
+				: Item.Defend == EDefend::ClosedGuard ? FVector2D::ZeroVector : FVector2D(1.0f, 0.0f);
 		}
 	};
 
@@ -358,7 +361,12 @@ bool FOpenStanceShowcaseMatch::Step(FOpenStanceMatchSim& Sim, FOpenStanceFighter
 	case 1:   // into range: the attacker steps in or out
 	{
 		const float Distance = FVector2D::Distance(Attacker.Motion.Position, Defender.Motion.Position);
-		const float Want = WantDistanceCm(Item);
+		// The distances are for a 175 cm kicker against a 175 cm opponent, as the move table's reach is: a taller kicker
+		// reaches (and steps) further in proportion, and a taller opponent's protector stands out further from its centre.
+		// Never inside the clinch's contact range.
+		const float Reference = FOpenStanceMovementTuning().ReferenceHeightCm;
+		const float Want = FMath::Max(WantDistanceCm(Item) * Attacker.Motion.HeightCm / Reference
+			+ Sim.Hits.TrunkRadiusFraction * (Defender.Motion.HeightCm - Reference), Sim.ClinchRules.ContactRangeCm + 6.0f);
 		if (FMath::Abs(Distance - Want) > RangeToleranceCm && PhaseSteps < ApproachLimit)
 		{
 			OutControls[A].LeftStick = FVector2D(0.0f, Distance > Want ? 1.0f : -1.0f);

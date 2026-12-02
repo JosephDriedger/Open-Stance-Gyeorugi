@@ -70,8 +70,10 @@ public:
 		float TrunkRadius = 0.0f;                 // protector radius plus the foot guard's
 		float BeltZ = 0.0f;                       // below this the foot is not stopped (legs pass legs)
 		float HeadBottomZ = 0.0f;                 // above this the head ball stops it instead of the protector
-		FVector Head = FVector::ZeroVector;
+		FVector Head = FVector::ZeroVector;       // the head ball's centre (the KickTarget_Head socket)
 		float HeadRadius = 0.0f;                  // head ball radius plus the foot guard's
+		FVector BodyAim = FVector::ZeroVector;    // where a body kick aims: the protector's front (KickTarget_Body)
+		float AimRadius = 0.0f;                   // how far from BodyAim the ankle stops (half the foot guard)
 	};
 
 	/**
@@ -93,6 +95,17 @@ public:
 	static constexpr float KickReachOutSeconds = 0.35f;
 	static constexpr float KickReachHipShare = 0.30f;
 	static constexpr float KickReachHipMaxCm = 8.0f;
+
+	/** How far a kick's foot is carried toward its target when the capture falls short of it (cm), and how far into the
+	 * zone it aims (the contact stop then holds it on the surface). */
+	static constexpr float KickReachMaxCm = 35.0f;
+
+	/** How far the hips may rise for a target the leg cannot reach from where they are (cm): onto the support foot's ball. */
+	static constexpr float KickReachStretchMaxCm = 16.0f;
+	static constexpr float KickReachIntoZoneCm = 3.0f;
+
+	/** The reach comes in over this long before the impact (s): the foot rises outside the body, then comes in. */
+	static constexpr float KickReachComeInSeconds = 0.12f;
 
 	/** How much of the guard's arm pose a kick keeps (1: the whole guard; the kick's own arm swing shows below 1). */
 	static constexpr float GuardArmWeight = 1.0f;

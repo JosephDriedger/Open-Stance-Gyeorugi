@@ -92,6 +92,27 @@ against opponents 15% shorter to 15% taller: the foot stays between 55% and 75% 
 whole active phase, above the belt line and, with the foot guard's 9 cm, below the head (82%). Test
 `OpenStance.Hit.TrunkKickHeight`.
 
+## Kick targets (sockets)
+
+Kicks aim at, and the head scores on, two targets on the defender's animated body
+(`UOpenStanceCombatDebugSubsystem::GetKickTargets`): **KickTarget_Head**, the head ball's centre, and **KickTarget_Body**,
+the front of the protector. When the fighter's mesh (or its skeleton) has sockets with those names they are used, so an
+artist can move a build's aim in the editor with no code change. Without them they come from the same fighter's bones:
+5.5% of its height up the neck-to-head line from `head`, and the trunk radius (11% of its height) forward of `spine_04`.
+Being on the bones, they follow the lean, the duck and every build's proportions, so a kick reaches each height it can.
+(The match fighters share the MetaHuman plugin's `metahuman_base_skel`, which stays unmodified; sockets go on the
+fighter meshes.)
+
+The kicking leg's IK (`UOpenStanceFighterAnimInstance`, one two-bone solve per kicking leg, the clip's impact pose
+sampled once per kick) brings the foot to the target in three steps around the impact: the height
+(`HeadKickHeightCm`/`TrunkKickHeightCm`), the reach (toward the target when the capture falls short, up to
+`KickReachMaxCm` 35 cm), and, when the target is out of the leg's reach from the hip, the hips rise by what it takes (up to
+`KickReachStretchMaxCm` 16 cm, onto the ball of the support foot). The contact stop then holds the foot on the surface.
+
+A kick's contact below the zone it is aimed at (a rising head kick brushing the protector's edge or the guard at body
+height, any kick catching a leg) is held to the end of its active phase (`FOpenStanceHitRegistry`): a contact at the aim
+meanwhile replaces it, otherwise it registers then, so a head kick that only reaches the body still scores the body.
+
 ## Contact stop and technique travel
 
 A kick never goes into or through the opponent. While a kick's clip shows, `UOpenStanceFighterAnimInstance::SetKickContact`

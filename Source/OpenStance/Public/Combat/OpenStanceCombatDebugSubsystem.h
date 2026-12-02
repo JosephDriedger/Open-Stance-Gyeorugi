@@ -117,6 +117,10 @@ public:
 	 */
 	bool PlayShowcase(bool bQuitAfter, bool bFalls = false, bool bMatch = false);
 
+	/** Roster fighters (OpenStanceMenuContent::GetRoster indices) for Chung and Hong in place of the menu's, or -1: the
+	 * os.PlayShowcase chung=<n> hong=<n> arguments, to play the showcase across heights and builds. */
+	int32 RosterOverride[2] = { -1, -1 };
+
 private:
 	void FinishProof();
 	void DrawProofCaption(UCanvas* Canvas) const;
@@ -304,6 +308,39 @@ private:
 	};
 	FMotionView MotionView[2];
 
+	/** PickReactionClip: the hit reaction, block, evade or held defence fighter Index shows. */
+	struct FReactionView
+	{
+		UAnimSequenceBase* Clip = nullptr;
+		float Time = 0.0f;
+		float Peak = -1.0f;        // a held defence holds here while LT is held
+		float End = 0.0f;
+		bool bMirror = false;
+		int32 Defense = -1;        // the EOpenStanceGuarding being held, or -1
+	};
+	FReactionView ReactionView[2];
+
+	/** Whether each fighter was chambering a kick, or in a spinning one, the frame before: how a hit then catches them. */
+	bool bWasChambered[2] = { false, false };
+	bool bWasSpinning[2] = { false, false };
+
+	/** Starts the defender's reaction to a new contact: by zone and severity, or the block or evade that stopped it. */
+	void StartReaction(const struct FOpenStanceContact& Contact);
+
+public:
+	/**
+	 * The captured clip (AS_Mocap_<name>) a defender reacts to Contact with, or null when none plays (a knockdown falls
+	 * instead). Head or trunk by the zone, minor, normal or heavy by the severity; below the belt the groin hit; caught
+	 * chambering a kick or mid-spin, those reactions; a block by the arm on the side the technique comes from; a sway.
+	 */
+	static const TCHAR* ReactionClipName(const struct FOpenStanceContact& Contact, const struct FOpenStanceFighterState& Defender,
+		const struct FOpenStanceAttackRequest* Attack, bool bWasChambered, bool bWasSpinning);
+
+private:
+
+	/** The reaction or held defence clip fighter Index shows now, or null (an attack, footwork or nothing to react to). */
+	UAnimSequenceBase* PickReactionClip(int32 Index, const struct FOpenStanceFighterSim& Fighter, float& OutTime, float& OutBlend, bool& bOutMirror);
+
 	/** A MotionClips clip, or null if it is not imported. */
 	UAnimSequenceBase* MotionClip(const TCHAR* Name) const;
 
@@ -394,6 +431,14 @@ private:
 	/** Places, mirrors and poses fighter Index for this tick. Overall is the fraction of the technique's clip. */
 	void UpdateFighterMesh(int32 Index, const FVector& Base, const FQuat& BodyRotation, const struct FOpenStanceFighterSim& Fighter,
 		const struct FOpenStanceAttackRequest* Attack, float Overall);
+
+	/**
+	 * Fighter Index's kick targets this frame, in world space: the head ball's centre and the front of the protector. The
+	 * KickTarget_Head and KickTarget_Body sockets on the fighter's skeleton when it has them (Tools/Unreal/
+	 * add_kick_target_sockets.py; artists may move them), otherwise the same places from the bones. Hit registration's
+	 * head zone and the kicking leg's aim both use them. False with no body.
+	 */
+	bool GetKickTargets(int32 Index, FVector& OutHead, FVector& OutBody) const;
 
 	/** Moves fighter Index in the match as its captured technique's clip carries the hips, and holds the mesh back by it. */
 	void UpdateTechniqueTravel(int32 Index, const FVector& Base, const struct FOpenStanceFighterSim& Fighter,
