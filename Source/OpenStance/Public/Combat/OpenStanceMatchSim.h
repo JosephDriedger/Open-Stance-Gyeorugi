@@ -422,6 +422,16 @@ public:
 	 */
 	void SetFighterPose(int32 Index, const FOpenStanceFighterPose& Pose);
 
+	/**
+	 * Moves fighter Index by Delta (cm, in the match's plane) as its technique's captured clip carries the body: a back-leg
+	 * or spinning kick lands a stance length forward. The presentation calls it each frame from the clip's hips; with no
+	 * bodies nothing calls it. The move goes along Delta only as far as TechniqueTravelMarginCm outside the clinch's contact
+	 * range (fighters already closer only move apart), so a kick never carries its thrower into, or past, the opponent.
+	 * Returns the move made.
+	 */
+	FVector2D MoveFighterWithTechnique(int32 Index, const FVector2D& Delta);
+	static constexpr float TechniqueTravelMarginCm = 10.0f;
+
 	/** The controls fighter Index acts on this step: Raw while play is live, nothing otherwise (see Step). */
 	FOpenStanceFighterControls GateControls(int32 Index, const FOpenStanceFighterControls& Raw);
 

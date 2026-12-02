@@ -817,6 +817,42 @@ void FOpenStanceMatchSim::SetFighterPose(int32 Index, const FOpenStanceFighterPo
 	}
 }
 
+FVector2D FOpenStanceMatchSim::MoveFighterWithTechnique(int32 Index, const FVector2D& Delta)
+{
+	if ((Index != 0 && Index != 1) || Delta.IsNearlyZero(0.001))
+	{
+		return FVector2D::ZeroVector;
+	}
+	FVector2D& Position = Fighters[Index].Motion.Position;
+	const FVector2D From = Position - Fighters[1 - Index].Motion.Position;
+	const double Gap = ClinchRules.ContactRangeCm + TechniqueTravelMarginCm;
+	// Along the move, as far as it stays Gap from the opponent: |From + t Delta| = Gap at the first t in [0, 1]. A move
+	// that would pass the opponent stops at the near side; it never jumps to the far side.
+	const double A = Delta.SizeSquared();
+	const double B = 2.0 * FVector2D::DotProduct(From, Delta);
+	const double C = From.SizeSquared() - Gap * Gap;
+	double T = 1.0;
+	if (C < 0.0)
+	{
+		T = B >= 0.0 ? 1.0 : 0.0;   // already inside: only moves away are made
+	}
+	else
+	{
+		const double Disc = B * B - 4.0 * A * C;
+		if (Disc > 0.0)
+		{
+			const double Enter = (-B - FMath::Sqrt(Disc)) / (2.0 * A);
+			if (Enter >= 0.0 && Enter < 1.0)
+			{
+				T = Enter;
+			}
+		}
+	}
+	const FVector2D Moved = Delta * T;
+	Position += Moved;
+	return Moved;
+}
+
 void FOpenStanceMatchSim::RunTraces(int32 Index)
 {
 	FOpenStanceFighterSim& F = Fighters[Index];

@@ -304,6 +304,40 @@ bool FOpenStanceGreyboxSpinSwitchTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceGreyboxTechniqueTravelTest, "OpenStance.Greybox.TechniqueTravel", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceGreyboxTechniqueTravelTest::RunTest(const FString& Parameters)
+{
+	// A captured back-leg kick carries its thrower forward (FOpenStanceMatchSim::MoveFighterWithTechnique), up to just
+	// outside contact range and never into the opponent.
+	FSimRig Rig(250.0f);
+	FOpenStanceMatchSim& Sim = Rig.Sim;
+	const auto Distance = [&Sim]() { return static_cast<float>((Sim.Fighters[0].Motion.Position - Sim.Fighters[1].Motion.Position).Size()); };
+	const FVector2D Toward = (Sim.Fighters[1].Motion.Position - Sim.Fighters[0].Motion.Position).GetSafeNormal();
+	const float Start = Distance();
+	const float Floor = Sim.ClinchRules.ContactRangeCm + FOpenStanceMatchSim::TechniqueTravelMarginCm;
+
+	const FVector2D Step = Sim.MoveFighterWithTechnique(0, Toward * 60.0);
+	TestEqual(TEXT("a step a stance length forward is made whole"), static_cast<float>(Step.Size()), 60.0f, 0.01f);
+	TestEqual(TEXT("and closes the distance by it"), Distance(), Start - 60.0f, 0.01f);
+
+	Sim.MoveFighterWithTechnique(0, Toward * 300.0);
+	TestEqual(TEXT("a long carry stops just outside contact range"), Distance(), Floor, 0.01f);
+	TestFalse(TEXT("so no clinch starts from it"), Sim.IsInClinch());
+
+	// A carry that would go right past the opponent stops on the near side: it never jumps through (a spin kick's hips
+	// once flipped from one side to the other every frame).
+	const FVector2D Side = Sim.Fighters[0].Motion.Position - Sim.Fighters[1].Motion.Position;
+	Sim.MoveFighterWithTechnique(0, Toward * 400.0);
+	TestTrue(TEXT("a carry past the opponent stays on the near side"),
+		FVector2D::DotProduct(Sim.Fighters[0].Motion.Position - Sim.Fighters[1].Motion.Position, Side) > 0.0);
+	TestEqual(TEXT("at contact range"), Distance(), Floor, 0.01f);
+
+	const FVector2D Back = Sim.MoveFighterWithTechnique(0, -Toward * 20.0);
+	TestEqual(TEXT("moving away is never held back"), static_cast<float>(Back.Size()), 20.0f, 0.01f);
+	TestEqual(TEXT("the other fighter stays put"), static_cast<float>((Sim.Fighters[1].Motion.Position - Sim.Fighters[0].Motion.Position).Size()), Floor + 20.0f, 0.01f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceGreyboxClinchTest, "OpenStance.Greybox.Clinch", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 bool FOpenStanceGreyboxClinchTest::RunTest(const FString& Parameters)
 {

@@ -1408,6 +1408,72 @@ bool UOpenStanceCombatDebugSubsystem::UpdateFall(int32 Index, const FOpenStanceF
 	return true;
 }
 
+void UOpenStanceCombatDebugSubsystem::UpdateTechniqueTravel(int32 Index, const FVector& Base, const FOpenStanceFighterSim& Fighter,
+	const FOpenStanceAttackRequest* Attack, bool bFlipped)
+{
+	// A captured back-leg or spinning kick carries the body forward in the clip itself: the hips go 40 to 63 cm toward
+	// the opponent and the kicking leg lands in front. The match kept the fighter where the kick started, so the body ran
+	// ahead of it (the foot went through the opponent) and slid back as the kick blended into the guard. Here the match
+	// position follows the clip's hips while a captured technique shows (FOpenStanceMatchSim::MoveFighterWithTechnique,
+	// which stops short of the clinch's contact range), and the mesh is held back by all the clip has carried them: the
+	// hips go where the match goes. Unhindered that is the capture's own motion; close in, the hips stop at contact range
+	// instead of running into the opponent. When the technique ends, the hold eases out over the blend into the guard,
+	// whose hips are back over the feet, so they stay put.
+	USkeletalMeshComponent* Body = FighterBodies.IsValidIndex(Index) ? FighterBodies[Index].Get() : nullptr;
+	if (!Body || !FighterPivots.IsValidIndex(Index))
+	{
+		return;
+	}
+	FTechniqueTravel& T = Travel[Index];
+	// Not in the greybox proof (os.PlayProof): it replays recorded input and checks the positions of a match with no
+	// bodies. The showcase plays through the same replay (bPlayingProof with bShowcase) and does travel.
+	const bool bCaptured = Attack && !Attack->bFake && !bFlipped && !(bPlayingProof && !bShowcase)
+		&& !Attack->Row.ResolveMontage(Attack->Leg, Attack->LegRole == EOpenStanceLegRole::Lead, false).IsNull();
+	const int32 Serial = Fighter.Machine.GetAttackSerial();
+	const UWorld* World = GetWorld();
+	const float Delta = World ? World->GetDeltaSeconds() : 1.0f / 60.0f;
+
+	// A technique that has ended (or a new one): what the match moved becomes an offset that eases out.
+	if (T.bActive && (!bCaptured || Serial != T.Serial))
+	{
+		T.ResidualStart = T.CurrentResidual() + T.Held;
+		T.ResidualAge = 0.0f;
+		T.Applied = FVector2D::ZeroVector;
+		T.Held = FVector2D::ZeroVector;
+		T.bActive = false;
+	}
+	T.ResidualAge += Delta;
+
+	const FVector Pelvis = Body->GetBoneLocation(TEXT("pelvis"), EBoneSpaces::ComponentSpace);
+	if (bCaptured)
+	{
+		if (!T.bActive)
+		{
+			T.bActive = true;
+			T.Serial = Serial;
+			T.PelvisStart = Pelvis;   // the pose on screen as the technique starts: the guard it is thrown from
+		}
+		// How far the clip has carried the hips, in the match's plane (the pose is the one last evaluated: a frame behind).
+		const FVector Carried = Body->GetComponentTransform().TransformVector(Pelvis - T.PelvisStart);
+		const FVector2D Want(Carried.X, Carried.Y);
+		T.Applied += Sim.MoveFighterWithTechnique(Index, Want - T.Applied);
+		T.Held = Want;
+	}
+
+	const FVector2D Offset = T.Held + T.CurrentResidual();
+	if (!Offset.IsNearlyZero(0.01))
+	{
+		FighterPivots[Index]->SetWorldLocation(Base - FVector(Offset.X, Offset.Y, 0.0));
+	}
+}
+
+FVector2D UOpenStanceCombatDebugSubsystem::FTechniqueTravel::CurrentResidual() const
+{
+	// The same smoothstep and time as the clip's blend into the guard, so the hips stay put while both run.
+	const float A = FMath::Clamp(ResidualAge / FMath::Max(BlendOutOfTechnique, 0.01f), 0.0f, 1.0f);
+	return ResidualStart * (1.0f - A * A * (3.0f - 2.0f * A));
+}
+
 void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVector& Base, const FQuat& BodyRotation, const FOpenStanceFighterSim& Fighter,
 	const FOpenStanceAttackRequest* Attack, float Overall)
 {
@@ -1434,8 +1500,10 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	bool bKick = false;
 	if (Attack)
 	{
-		// The lead leg (the default throw; RT throws the back leg) plays the row's lead-leg capture where it has one.
-		const bool bLeadLeg = Attack->Leg == Fighter.State.GetLeadLeg();
+		// The lead leg (the default throw; RT throws the back leg) plays the row's lead-leg capture where it has one. The
+		// leg's role is the one it had when the attack started: a back-leg kick lands with the sides switched, and asking the
+		// stance then swapped to the lead-leg capture halfway through the recovery.
+		const bool bLeadLeg = Attack->LegRole == EOpenStanceLegRole::Lead;
 		UAnimMontage* Montage = Attack->Row.ResolveMontage(Attack->Leg, bLeadLeg, true).LoadSynchronous();
 		Clip = MontageClip(Montage);
 		if (Clip)
@@ -1457,9 +1525,14 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	{
 		MotionView[Index].OneShot = nullptr;   // a technique cuts a step or switch short
 	}
+	// Footwork in play (the travel loops and the dash steps) keeps the guard's arms, as a kick does: the captured footwork
+	// was moved in one guard and some takes carry the arms away from it (Strafe_Left held the rear arm out at the shoulder).
+	// The side switch and the opening ceremony keep their captured arms.
+	bool bFootwork = false;
 	if (!Clip)
 	{
 		Clip = PickMotionClip(Index, Fighter, Time, Blend, bMirror);
+		bFootwork = Clip && Sim.Match.IsPlayLive() && !Clip->GetName().Contains(TEXT("StanceSwitch"));
 		if (Clip && bWasTechnique)
 		{
 			Blend = BlendOutOfTechnique;
@@ -1496,6 +1569,7 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 		Clip = Mirrored;
 	}
 	Body->SetRelativeScale3D(FVector(bMirror && !Mirrored ? -1.0 : 1.0, 1.0, 1.0));
+	UpdateTechniqueTravel(Index, Base, Fighter, Attack, bMirror && !Mirrored);
 	if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
 	{
 		Anim->ShowClip(Clip, Time, Blend);
@@ -1521,19 +1595,25 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 		// A kick is thrown from whatever guard the fighter holds, and holds it: the arms keep the guard loop (in the
 		// fighter's stance) that would show without the kick, on its own clock, so they run on unbroken in and out.
 		// Not with a -1 scale (no mirrored clip): the guard would be mirrored with the kick.
-		if (bKick && !(bMirror && !Mirrored))
+		if ((bKick || bFootwork) && !(bMirror && !Mirrored))
 		{
 			float GuardTime = 0.0f, GuardBlend = 0.0f;
 			UAnimSequenceBase* Guard = PickGuardClip(Index, Fighter, GuardTime, GuardBlend);
 			// The guard the kick was thrown from, all through it: a back-leg or spinning kick changes the stance when it
 			// lands, and switching the layer to the other stance's guard then swung both arms across (60 cm in a frame).
-			const int32 Serial = Fighter.Machine.GetAttackSerial();
-			if (LayerSerial[Index] != Serial)
+			// Footwork holds the guard of the stance the fighter is in.
+			bool bGuardRightLead = bRightLead;
+			if (bKick)
 			{
-				LayerSerial[Index] = Serial;
-				bLayerRightLead[Index] = bRightLead;
+				const int32 Serial = Fighter.Machine.GetAttackSerial();
+				if (LayerSerial[Index] != Serial)
+				{
+					LayerSerial[Index] = Serial;
+					bLayerRightLead[Index] = bRightLead;
+				}
+				bGuardRightLead = bLayerRightLead[Index];
 			}
-			if (Guard && !bLayerRightLead[Index])
+			if (Guard && !bGuardRightLead)
 			{
 				// The captured guards are recorded right lead.
 				UAnimSequenceBase* Left = MirrorClip(Guard);
@@ -1823,7 +1903,7 @@ void UOpenStanceCombatDebugSubsystem::UpdateBodies()
 		bool bCaptured = false;
 		if (Attack)
 		{
-			bCaptured = !Attack->Row.ResolveMontage(Attack->Leg, Attack->Leg == F.State.GetLeadLeg(), false).IsNull();
+			bCaptured = !Attack->Row.ResolveMontage(Attack->Leg, Attack->LegRole == EOpenStanceLegRole::Lead, false).IsNull();
 		}
 		const float SpinDegrees = Attack && Attack->Row.bSpinning && !Attack->bFake && !bCaptured ? 360.0f * Smooth01(SpinFraction) : 0.0f;
 		const float Lift = Attack && Attack->bJump && !bCaptured ? 0.26f * H * FMath::Sin(PI * FMath::Clamp(Overall, 0.0f, 1.0f)) : 0.0f;
@@ -3156,6 +3236,19 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 			const UAnimSequenceBase* Shown = Fighter ? Fighter->GetShownClip() : nullptr;
 			Line += FString::Printf(TEXT(" %s %.2f %s"), Shown ? *Shown->GetName() : TEXT("-"), Fighter ? Fighter->GetBlendAlpha() : 1.0f,
 				Body->GetRelativeScale3D().X < 0.0 ? TEXT("flipped") : TEXT("-"));
+			// What the match says the fighter is doing, to check the clip against: stance, combat state, guard, a side
+			// switch under way, and the facing (x y) the clip should be thrown along.
+			if (Index == 0 || Index == 1)
+			{
+				const FOpenStanceFighterSim& F = Sim.Fighters[Index];
+				Line += FString::Printf(TEXT(" %s %s %s %d %.3f %.3f"), F.State.Stance == EOpenStanceStance::RightLead ? TEXT("R") : TEXT("L"),
+					*StaticEnum<EOpenStanceCombatState>()->GetNameStringByValue(static_cast<int64>(F.State.CombatState)),
+					*StaticEnum<EOpenStanceGuard>()->GetNameStringByValue(static_cast<int64>(F.State.Guard)), F.Motion.bSwitching ? 1 : 0,
+					F.Motion.Facing.X, F.Motion.Facing.Y);
+				// The match position, and how far a technique's travel holds the mesh back from it (UpdateTechniqueTravel).
+				const FVector2D Held = Travel[Index].Held + Travel[Index].CurrentResidual();
+				Line += FString::Printf(TEXT(" %.1f %.1f %.1f %.1f"), F.Motion.Position.X, F.Motion.Position.Y, Held.X, Held.Y);
+			}
 			UE_LOG(LogOpenStanceCombat, Display, TEXT("%s"), *Line);
 		}
 	}

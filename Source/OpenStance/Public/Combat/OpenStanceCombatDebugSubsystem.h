@@ -366,6 +366,20 @@ private:
 	int32 LayerSerial[2] = { -1, -1 };
 	bool bLayerRightLead[2] = { true, true };
 
+	/** UpdateTechniqueTravel: how far a captured technique's clip has carried the fighter, per fighter. */
+	struct FTechniqueTravel
+	{
+		bool bActive = false;
+		int32 Serial = -1;
+		FVector PelvisStart = FVector::ZeroVector;            // component space, as the technique started
+		FVector2D Applied = FVector2D::ZeroVector;            // moved in the match this technique (match plane, cm)
+		FVector2D Held = FVector2D::ZeroVector;               // how far the clip has carried the hips: the mesh's hold
+		FVector2D ResidualStart = FVector2D::ZeroVector;      // what earlier techniques moved, easing out of the mesh
+		float ResidualAge = 0.0f;
+		FVector2D CurrentResidual() const;
+	};
+	FTechniqueTravel Travel[2];
+
 	/** Frames os.PlayShowcase has waited for shaders and textures before its first step. */
 	int32 ShowcaseWarmUpFrames = 0;
 
@@ -380,6 +394,10 @@ private:
 	/** Places, mirrors and poses fighter Index for this tick. Overall is the fraction of the technique's clip. */
 	void UpdateFighterMesh(int32 Index, const FVector& Base, const FQuat& BodyRotation, const struct FOpenStanceFighterSim& Fighter,
 		const struct FOpenStanceAttackRequest* Attack, float Overall);
+
+	/** Moves fighter Index in the match as its captured technique's clip carries the hips, and holds the mesh back by it. */
+	void UpdateTechniqueTravel(int32 Index, const FVector& Base, const struct FOpenStanceFighterSim& Fighter,
+		const struct FOpenStanceAttackRequest* Attack, bool bFlipped);
 
 	/** The guard clip and time fighter Index shows when not attacking (a captured change or loop), or null without them. */
 	UAnimSequenceBase* PickGuardClip(int32 Index, const struct FOpenStanceFighterSim& Fighter, float& OutTime, float& OutBlend);

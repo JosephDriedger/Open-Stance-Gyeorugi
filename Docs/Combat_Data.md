@@ -40,6 +40,11 @@ set it to the montage length when the mocap lands. 0 means the three phases are 
 (both legs' montages set) hold the clip length, which is the three phases: `Tools/Mocap/prepare_takes.py` cuts each
 take to them, and the clip plays stretched over the phases, so the placeholder tail would only leave a dead gap after it.
 
+The jump side, jump hook and jump spin hook kicks to the head had no take of their own. Their rows play the trunk
+version's captured montages (`SideKick_Trunk_Jump`, `Hook_Trunk_Jump`, `SpinHook_Trunk_Jump`), and the kick-height IK
+bends the leg up to the defender's head, as for every head kick (`Docs/Combat_Hits.md`). Replace them with their own
+takes if they are captured.
+
 ## Runtime state
 
 `FOpenStanceFighterState` holds stance, guard, the four held modifiers, the jump-primed flag, combat state, stamina,
