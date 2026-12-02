@@ -9,6 +9,14 @@
 #include "Combat/OpenStanceProtectorProfiles.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "TwoBoneIK.h"
+#include "HAL/IConsoleManager.h"
+
+namespace
+{
+	/** Debug: 0 turns off the arms' rest on the protector (RestArmsOnProtector), to compare the captured guard with it. */
+	TAutoConsoleVariable<int32> CVarArmProtectorContact(TEXT("os.ArmProtectorContact"), 1,
+		TEXT("1: the arms rest on the fighter's own protector (default); 0: the captured arms as they are, for comparison"));
+}
 #include "Engine/SkeletalMesh.h"
 
 namespace
@@ -157,6 +165,9 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		ReachImpactTime = Fighter->ReachImpactTime;
 		ReachTargetCm = Fighter->ReachTargetCm;
 		Contact = Fighter->KickContact;
+		// The elbows' tuck eases toward the guard's (UOpenStanceFighterAnimInstance::SetGuardTuck).
+		GuardTuck = FMath::FInterpConstantTo(GuardTuck, Fighter->GuardTuckTarget, DeltaSeconds,
+			1.0f / UOpenStanceFighterAnimInstance::GuardTuckSeconds);
 		const bool bHold = Fighter->Snapshot.Num() > 0 && Fighter->SnapshotElapsed < Fighter->SnapshotBlend;
 		if (bHold)
 		{
@@ -271,7 +282,11 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			Output.Curve.Set(Half[Eye], HalfWeight);
 			Output.Curve.Set(Full[Eye], FullWeight);
 		}
-		if (Protector)
+		if (GuardTuck > 0.001f)
+		{
+			TuckElbows(Output);
+		}
+		if (Protector && CVarArmProtectorContact.GetValueOnAnyThread() != 0)
 		{
 			RestArmsOnProtector(Output);
 		}
@@ -558,6 +573,62 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		FTransform ChestCS = Component.GetComponentSpaceTransform(Chest);
 		ChestCS.SetRotation(Turn * ChestCS.GetRotation());
 		Output.Pose[Chest] = ChestCS.GetRelativeTransform(Component.GetComponentSpaceTransform(Parent));
+	}
+
+	/**
+	 * UOpenStanceFighterAnimInstance::SetGuardTuck: each arm turns about its shoulder-to-hand line toward an elbow point
+	 * in front of the protector (forward, a little out and down from the spine), the hand where the clip holds it and
+	 * turned as it was, by GuardTuck.
+	 */
+	void TuckElbows(FPoseContext& Output)
+	{
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		const auto Find = [&Bones](const TCHAR* Name)
+		{
+			const int32 Mesh = Bones.GetPoseBoneIndexForBoneName(FName(Name));
+			return Mesh == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Mesh));
+		};
+		const FCompactPoseBoneIndex Spine3 = Find(TEXT("spine_03")), Spine4 = Find(TEXT("spine_04")), Spine5 = Find(TEXT("spine_05"));
+		const FCompactPoseBoneIndex ClavL = Find(TEXT("clavicle_l")), ClavR = Find(TEXT("clavicle_r"));
+		if (Spine3 == INDEX_NONE || Spine4 == INDEX_NONE || Spine5 == INDEX_NONE || ClavL == INDEX_NONE || ClavR == INDEX_NONE)
+		{
+			return;
+		}
+		FCSPose<FCompactPose> Component;
+		Component.InitPose(Output.Pose);
+		const FVector Origin = Component.GetComponentSpaceTransform(Spine4).GetLocation();
+		const FVector Up = (Component.GetComponentSpaceTransform(Spine5).GetLocation() - Component.GetComponentSpaceTransform(Spine3).GetLocation()).GetSafeNormal();
+		FVector Lateral = Component.GetComponentSpaceTransform(ClavR).GetLocation() - Component.GetComponentSpaceTransform(ClavL).GetLocation();
+		Lateral = (Lateral - Up * (Lateral | Up)).GetSafeNormal();
+		const FVector Forward = FVector::CrossProduct(Up, Lateral).GetSafeNormal() * ForwardSign;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FCompactPoseBoneIndex Upper = Find(Side == 0 ? TEXT("upperarm_l") : TEXT("upperarm_r"));
+			const FCompactPoseBoneIndex Lower = Find(Side == 0 ? TEXT("lowerarm_l") : TEXT("lowerarm_r"));
+			const FCompactPoseBoneIndex Hand = Find(Side == 0 ? TEXT("hand_l") : TEXT("hand_r"));
+			if (Upper == INDEX_NONE || Lower == INDEX_NONE || Hand == INDEX_NONE)
+			{
+				continue;
+			}
+			const FTransform UpperCS = Component.GetComponentSpaceTransform(Upper);
+			const FTransform LowerCS = Component.GetComponentSpaceTransform(Lower);
+			const FTransform HandCS = Component.GetComponentSpaceTransform(Hand);
+			const float Out = Side == 0 ? -1.0f : 1.0f;
+			const FVector Pole = Origin + Forward * UOpenStanceFighterAnimInstance::GuardTuckForwardCm
+				+ Lateral * (Out * UOpenStanceFighterAnimInstance::GuardTuckSideCm) - Up * UOpenStanceFighterAnimInstance::GuardTuckDownCm;
+			FTransform A = UpperCS, B = LowerCS, C = HandCS;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, HandCS.GetLocation(), false, 1.0, 1.0);
+			C.SetRotation(HandCS.GetRotation());
+			// Blend the solved arm in by the tuck's weight, in component space, then back to local.
+			A.BlendWith(UpperCS, 1.0f - GuardTuck);
+			B.BlendWith(LowerCS, 1.0f - GuardTuck);
+			const FCompactPoseBoneIndex UpperParent = Bones.GetParentBoneIndex(Upper);
+			const FTransform ParentCS = UpperParent == INDEX_NONE ? FTransform::Identity : Component.GetComponentSpaceTransform(UpperParent);
+			Output.Pose[Upper] = A.GetRelativeTransform(ParentCS);
+			Output.Pose[Lower] = B.GetRelativeTransform(A);
+			Output.Pose[Hand] = HandCS.GetRelativeTransform(B);
+			Component.InitPose(Output.Pose);
+		}
 	}
 
 	void RestArmsOnProtector(FPoseContext& Output)
@@ -888,6 +959,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	float ReachImpactTime = 0.0f;
 	float ReachTargetCm = 0.0f;
 	UOpenStanceFighterAnimInstance::FKickContact Contact;
+	float GuardTuck = 0.0f;
 	// The capture's own foot height at the impact, cached per kick
 	const UAnimSequenceBase* PeakClip = nullptr;
 	float PeakTime = -1.0f;

@@ -155,3 +155,13 @@ debug overlay. `SyntheticTip` places the foot or glove for greybox and placehold
 foot-guard and glove sockets supply the sweep instead.
 
 The scores are independent of the menu's sample score events.
+
+## Guard arms
+
+While the arms show the guard (its clip, or its layer over footwork or a kick), each elbow is tucked
+(`UOpenStanceFighterAnimInstance::SetGuardTuck`): the arm turns about its shoulder-to-hand line toward a point in front of
+the protector (32 cm forward of the spine, 13 cm out, 12 cm down), the hand kept where the clip holds it, eased in and out
+over 0.15 s. The captured high guard held the elbows 28 cm out to the sides with the ribs and the protector's flanks open;
+tucked they sit 15 cm out, in front of it, so the posed guard's forearms also cover the body when blocking. Punches,
+reactions, held defences and the ceremony keep their own arms. `os.ArmProtectorContact 0` turns off the arms' rest on the
+protector, to compare the capture with it.

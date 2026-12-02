@@ -1801,6 +1801,7 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	// was moved in one guard and some takes carry the arms away from it (Strafe_Left held the rear arm out at the shoulder).
 	// The side switch and the opening ceremony keep their captured arms.
 	bool bFootwork = false;
+	bool bGuardArms = false;   // the arms show the guard (its clip, or its layer over footwork or a kick): the elbows tuck
 	// A hit reaction, a block or evade, or a defence held with LT, before footwork and the guard.
 	if (!Clip)
 	{
@@ -1822,6 +1823,7 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	if (!Clip)
 	{
 		Clip = PickGuardClip(Index, Fighter, Time, Blend);
+		bGuardArms = Clip != nullptr;
 		// The captured guards are recorded right lead.
 		bMirror = !bRightLead;
 		if (bWasTechnique)
@@ -1949,7 +1951,11 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 				Guard = Left;
 			}
 			Anim->ShowGuardLayer(Guard ? Clip : nullptr, Guard, GuardTime);
+			bGuardArms |= Guard != nullptr;
 		}
+		// The guard's elbows come down and in, in front of the protector; a punch, a reaction, a held defence or the
+		// ceremony keeps its own arms.
+		Anim->SetGuardTuck(bGuardArms ? 1.0f : 0.0f);
 	}
 	ShownAnimation[Index] = Clip;
 }
