@@ -89,6 +89,20 @@ public:
 	void SetKickContact(const FKickContact& Contact);
 
 	/**
+	 * Tucks the elbows while the arms show the guard (1) or leaves the clip's arms (0); eased over GuardTuckSeconds. Each
+	 * arm turns about its shoulder-to-hand line, the hand where the clip holds it, so the elbow comes down and in, in
+	 * front of the protector: the captured high guard held the elbows out to the sides, the ribs and the protector's
+	 * flanks open. Call it every frame.
+	 */
+	void SetGuardTuck(float Target) { GuardTuckTarget = FMath::Clamp(Target, 0.0f, 1.0f); }
+
+	static constexpr float GuardTuckSeconds = 0.15f;
+	/** Where a tucked elbow points, from the spine: forward of it, out to the side, and down (cm). */
+	static constexpr float GuardTuckForwardCm = 32.0f;
+	static constexpr float GuardTuckSideCm = 13.0f;
+	static constexpr float GuardTuckDownCm = 12.0f;
+
+	/**
 	 * Blends from a held pose into whatever shows: LocalPose (local bone transforms, by the mesh's bone index) at first,
 	 * fading to the clip over BlendSeconds. A knocked-down fighter gets up from where its ragdoll landed this way.
 	 */
@@ -161,6 +175,7 @@ private:
 	float ReachImpactTime = 0.0f;
 	float ReachTargetCm = 0.0f;
 	FKickContact KickContact;
+	float GuardTuckTarget = 0.0f;
 
 	/** SetPoseSnapshot: the held pose and how far its blend has run. */
 	TArray<FTransform> Snapshot;
