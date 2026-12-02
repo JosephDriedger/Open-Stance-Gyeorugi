@@ -1,5 +1,6 @@
 #include "Menu/OpenStanceScreen.h"
 
+#include "Audio/OpenStanceMatchAudio.h"
 #include "Engine/LocalPlayer.h"
 #include "InputCoreTypes.h"
 #include "Menu/OpenStanceMenuSubsystem.h"
@@ -129,16 +130,19 @@ FReply UOpenStanceScreen::NativeOnKeyDown(const FGeometry& InGeometry, const FKe
 	const FKey Key = InKeyEvent.GetKey();
 	if (IsBackKey(Key))
 	{
+		FOpenStanceSfx::PlayUI(EOpenStanceSfx::UIBack);
 		HandleBack();
 		return FReply::Handled();
 	}
 	if (IsPreviousTabKey(Key))
 	{
+		FOpenStanceSfx::PlayUI(EOpenStanceSfx::UITab);
 		HandleTabStep(-1);
 		return FReply::Handled();
 	}
 	if (IsNextTabKey(Key))
 	{
+		FOpenStanceSfx::PlayUI(EOpenStanceSfx::UITab);
 		HandleTabStep(1);
 		return FReply::Handled();
 	}

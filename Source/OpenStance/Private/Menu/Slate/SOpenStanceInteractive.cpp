@@ -1,5 +1,6 @@
 #include "Menu/Slate/SOpenStanceInteractive.h"
 
+#include "Audio/OpenStanceMatchAudio.h"
 #include "Framework/Application/SlateApplication.h"
 #include "InputCoreTypes.h"
 
@@ -26,6 +27,10 @@ void SOpenStanceInteractive::Press()
 {
 	if (!bLocked)
 	{
+		if (OnPressed.IsBound())
+		{
+			FOpenStanceSfx::PlayUI(EOpenStanceSfx::UIConfirm);
+		}
 		OnPressed.ExecuteIfBound();
 	}
 }
@@ -52,6 +57,12 @@ bool SOpenStanceInteractive::SupportsKeyboardFocus() const
 
 FReply SOpenStanceInteractive::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent)
 {
+	// The player moved the focus (pad, keys or pointer); a screen placing its first focus is silent.
+	const EFocusCause Cause = InFocusEvent.GetCause();
+	if (Cause == EFocusCause::Navigation || Cause == EFocusCause::Mouse)
+	{
+		FOpenStanceSfx::PlayUI(EOpenStanceSfx::UIMove);
+	}
 	RefreshActive();
 	return FReply::Handled();
 }
@@ -79,11 +90,13 @@ FReply SOpenStanceInteractive::OnKeyDown(const FGeometry& MyGeometry, const FKey
 		const FKey Key = InKeyEvent.GetKey();
 		if (Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left || Key == EKeys::Gamepad_LeftStick_Left)
 		{
+			FOpenStanceSfx::PlayUI(EOpenStanceSfx::UIStep);
 			OnStep.Execute(-1);
 			return FReply::Handled();
 		}
 		if (Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right || Key == EKeys::Gamepad_LeftStick_Right)
 		{
+			FOpenStanceSfx::PlayUI(EOpenStanceSfx::UIStep);
 			OnStep.Execute(1);
 			return FReply::Handled();
 		}
