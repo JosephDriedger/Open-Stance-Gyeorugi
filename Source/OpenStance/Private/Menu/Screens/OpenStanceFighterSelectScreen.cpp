@@ -90,7 +90,7 @@ TSharedRef<SWidget> UOpenStanceFighterSelectScreen::BuildSidePanel(EOpenStanceSi
 				[
 					LiveTag([WeakThis, Side]()
 					{
-						// The side you chose on Side Select is yours; the other is the AI's or player 2's.
+						// The side you chose on the Versus screen is yours; the other is the AI's or player 2's.
 						const UOpenStanceFighterSelectScreen* Screen = WeakThis.Get();
 						const UOpenStanceMenuSubsystem* MenuSubsystem = Screen ? Screen->GetMenu() : nullptr;
 						// The referee and the spectator play neither side: the fighters are controllers 2 and 3.

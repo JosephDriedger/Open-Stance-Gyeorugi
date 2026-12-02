@@ -178,7 +178,7 @@ CLIPS = [
     # more footwork
     dict(take='FTW_22_2', clip='TurnAround_CCW', kind='oneshot', turns=True, row='FTW-22 (counter-clockwise)'),
     dict(take='FTW_28', clip='BoundaryCheck', kind='oneshot', act='head', row='FTW-28'),
-    dict(take='FTW_29', clip='Walk', kind='travel_loop', row='FTW-29 (no guard)'),
+    dict(take='FTW_29', clip='Walk', kind='travel_loop', facing='travel', row='FTW-29 (no guard)'),
     dict(take='FTW_31', clip='JogInPlace', kind='hold', row='FTW-31 (no guard)'),
 ]
 # Subject 1's test session (Resources/Mocap/TestSession_2026-11-10, --subject "Subject 1"). Its kick is retimed to the
@@ -546,7 +546,12 @@ def main():
             run = max(rr, key=len)
             tlo, thi = int(run[0]) + int(0.4 * RATE), int(run[-1]) - int(0.4 * RATE)
             cost, s, e, dp, dv = choose_travel_loop(take, P, tlo, thi)
-            fight = float(np.median(head[s:s + int(0.3 * RATE)]))
+            if spec.get('facing') == 'travel':
+                # no guard (a plain walk): face the way the walk goes; the head-marker heading only fits fight stance
+                d = take.pelvis()[e, :2] - take.pelvis()[s, :2]
+                fight = float(np.arctan2(d[1], d[0]))
+            else:
+                fight = float(np.median(head[s:s + int(0.3 * RATE)]))
             turn = cal.fwd - fight
             centre = take.pelvis()[s].copy()
             P[:, :, :3] = rotz(P[:, :, :3], turn, centre)

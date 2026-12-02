@@ -163,6 +163,9 @@ public:
 	/** Why the fighter is down, or None. Stays set until the fighter is back on its feet. */
 	EOpenStanceKnockdownCause GetKnockdownCause() const { return Cause; }
 
+	/** Whether the hit that knocked the fighter down caught it in the air (in a jumping technique). Set with the cause. */
+	bool WasKnockedDownAirborne() const { return bKnockdownAirborne; }
+
 	/** Counts up with every technique started, so hit registration can tell one attack's traces from the next's. */
 	int32 GetAttackSerial() const { return AttackSerial; }
 
@@ -197,4 +200,5 @@ private:
 	float AttackElapsed = 0.0f;
 	float CooldownLeft = 0.0f;
 	EOpenStanceKnockdownCause Cause = EOpenStanceKnockdownCause::None;
+	bool bKnockdownAirborne = false;
 };

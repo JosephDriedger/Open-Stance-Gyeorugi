@@ -186,21 +186,29 @@ void UOpenStanceMainScreen::OpenTile(int32 HubIndex, int32 TileIndex)
 		return;
 	}
 
-	// The Play hub entries decide which kind of match the setup and select screens build
+	// The Play hub entries decide which kind of match the setup and select screens build. Sparring and Tournament open
+	// the Versus screen from the start (controller in the middle); their setup rows are its Match Settings page.
+	FOpenStanceMenuSession& Session = Menu->GetSession();
 	switch (Tile.Target)
 	{
 	case EOpenStanceMenuScreen::Sparring:
-		Menu->GetSession().Mode = EOpenStanceMatchMode::Sparring;
-		break;
 	case EOpenStanceMenuScreen::Tournament:
-		Menu->GetSession().Mode = EOpenStanceMatchMode::Tournament;
-		break;
 	case EOpenStanceMenuScreen::RefereeSetup:
-		Menu->GetSession().Mode = EOpenStanceMatchMode::Referee;
-		break;
 	case EOpenStanceMenuScreen::SpectatorSetup:
-		Menu->GetSession().Mode = EOpenStanceMatchMode::Spectator;
-		break;
+		// Every pad starts in the middle; in Referee and Spectator Mode the one that stays there officiates
+		Session.Mode = Tile.Target == EOpenStanceMenuScreen::Tournament ? EOpenStanceMatchMode::Tournament
+			: Tile.Target == EOpenStanceMenuScreen::RefereeSetup ? EOpenStanceMatchMode::Referee
+			: Tile.Target == EOpenStanceMenuScreen::SpectatorSetup ? EOpenStanceMatchMode::Spectator
+			: EOpenStanceMatchMode::Sparring;
+		Session.VersusStage = EOpenStanceVersusStage::Sides;
+		Session.bSideChosen = false;
+		Session.bPlayerTwoSideChosen = false;
+		Session.bPlayerThreeSideChosen = false;
+		Session.bPlayerOneReady = false;
+		Session.bPlayerTwoReady = false;
+		Session.VersusMenuIndex = 0;
+		Menu->ShowScreen(EOpenStanceMenuScreen::Versus);
+		return;
 	default:
 		break;
 	}

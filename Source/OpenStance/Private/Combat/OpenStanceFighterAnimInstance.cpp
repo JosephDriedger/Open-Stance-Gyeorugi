@@ -138,6 +138,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override
 	{
 		FAnimInstanceProxy::PreUpdate(InAnimInstance, DeltaSeconds);
+		DeltaTime = DeltaSeconds;
 		const UOpenStanceFighterAnimInstance* Fighter = CastChecked<UOpenStanceFighterAnimInstance>(InAnimInstance);
 		Clip = Fighter->Current;
 		Time = Fighter->CurrentTime;
@@ -186,7 +187,31 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			LayerGuard->GetAnimationPose(GuardPose, FAnimExtractContext(static_cast<double>(LayerGuardTime)));
 			BlendArms(Output.Pose, Guard.Pose, UOpenStanceFighterAnimInstance::GuardArmWeight);
 		}
-		if (From)
+		// A change of clip blends from the pose that was on screen the frame before (LastShown), not from the old clip:
+		// a change that comes before the last blend has finished (guard -> flat-footed -> guard, a technique cut short)
+		// then starts from the half-blended pose instead of snapping to the newer clip for a frame.
+		const FBoneContainer& BlendBones = Output.Pose.GetBoneContainer();
+		if (Clip != LastClip && LastShown.Num() > 0 && Alpha < 1.0f)
+		{
+			FromShown = LastShown;
+		}
+		if (Alpha >= 1.0f)
+		{
+			FromShown.Reset();
+		}
+		if (FromShown.Num() > 0)
+		{
+			const float Weight = Alpha * Alpha * (3.0f - 2.0f * Alpha);
+			for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+			{
+				const int32 Mesh = BlendBones.MakeMeshPoseIndex(Bone).GetInt();
+				if (FromShown.IsValidIndex(Mesh))
+				{
+					Output.Pose[Bone].BlendWith(FromShown[Mesh], 1.0f - Weight);
+				}
+			}
+		}
+		else if (From)
 		{
 			FPoseContext Old(Output);
 			FAnimationPoseData OldPose(Old);
@@ -218,6 +243,18 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				}
 			}
 		}
+		// What shows this frame (before breathing and the arms' rest on the protector, which are added on top every
+		// frame): the next change of clip blends from it.
+		LastShown.SetNum(BlendBones.GetNumBones());
+		for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+		{
+			const int32 Mesh = BlendBones.MakeMeshPoseIndex(Bone).GetInt();
+			if (LastShown.IsValidIndex(Mesh))
+			{
+				LastShown[Mesh] = Output.Pose[Bone];
+			}
+		}
+		LastClip = Clip;
 		FMemory::Memzero(DentWeights, sizeof(DentWeights));
 		FoldWeights[0] = FoldWeights[1] = 0.0f;
 		Breathe(Output);
@@ -612,8 +649,9 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			return (Lateral * (At.X / At.Q) + Forward * (At.Y / At.Q)) * (Shell + Radius - At.Q);
 		};
 
-		for (const TCHAR* Side : { TEXT("l"), TEXT("r") })
+		for (int32 ArmSide = 0; ArmSide < 2; ++ArmSide)
 		{
+			const TCHAR* Side = ArmSide == 0 ? TEXT("l") : TEXT("r");
 			const FCompactPoseBoneIndex Upper = Find(*FString::Printf(TEXT("upperarm_%s"), Side));
 			const FCompactPoseBoneIndex Lower = Find(*FString::Printf(TEXT("lowerarm_%s"), Side));
 			const FCompactPoseBoneIndex Hand = Find(*FString::Printf(TEXT("hand_%s"), Side));
@@ -680,12 +718,24 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				H = NewH;
 				bMoved = true;
 			}
+			// The turns ease toward what this frame needs (ArmContactEaseSeconds) instead of jumping to it: the push changes
+			// all at once where an arm crosses the protector's hem or an edge (the bow's hands sliding down past the hem
+			// stepped 27 cm in a frame).
+			FQuat TargetUpper = FQuat::Identity, TargetLower = FQuat::Identity;
 			if (bMoved)
 			{
-				const FQuat UpperTurn = FQuat::FindBetweenVectors(E0 - S, E - S);
+				TargetUpper = FQuat::FindBetweenVectors(E0 - S, E - S);
+				TargetLower = FQuat::FindBetweenVectors(TargetUpper.RotateVector(H0 - E0), H - E);
+			}
+			const float Ease = bArmTurnsStarted ? 1.0f - FMath::Exp(-FMath::Max(DeltaTime, 0.0f) / UOpenStanceFighterAnimInstance::ArmContactEaseSeconds) : 1.0f;
+			ArmUpperTurn[ArmSide] = FQuat::Slerp(ArmUpperTurn[ArmSide], TargetUpper, Ease).GetNormalized();
+			ArmLowerTurn[ArmSide] = FQuat::Slerp(ArmLowerTurn[ArmSide], TargetLower, Ease).GetNormalized();
+			const FQuat UpperTurn = ArmUpperTurn[ArmSide], LowerTurn = ArmLowerTurn[ArmSide];
+			bMoved = !UpperTurn.Equals(FQuat::Identity, 1e-5f) || !LowerTurn.Equals(FQuat::Identity, 1e-5f);
+			if (bMoved)
+			{
 				UpperCS.SetRotation(UpperTurn * UpperCS.GetRotation());
-				const FQuat LowerTurn = FQuat::FindBetweenVectors(UpperTurn.RotateVector(H0 - E0), H - E);
-				LowerCS.SetLocation(E);
+				LowerCS.SetLocation(S + UpperTurn.RotateVector(E0 - S));
 				LowerCS.SetRotation(LowerTurn * UpperTurn * LowerCS.GetRotation());
 			}
 			if (bMoved)
@@ -697,6 +747,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				Output.Pose[Lower] = LowerCS.GetRelativeTransform(UpperCS);
 			}
 		}
+		bArmTurnsStarted = true;
 	}
 
 	UAnimSequenceBase* Clip = nullptr;
@@ -717,6 +768,15 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	float LayerGuardTime = 0.0f;
 	TArray<FTransform> Snapshot;
 	float SnapshotWeight = 0.0f;
+	/** The pose shown last frame, the clip it was, and the pose the current blend started from (by mesh bone). */
+	TArray<FTransform> LastShown;
+	TArray<FTransform> FromShown;
+	const UAnimSequenceBase* LastClip = nullptr;
+	/** The arms' contact turns as last applied (eased toward each frame's), and this update's time step. */
+	FQuat ArmUpperTurn[2] = { FQuat::Identity, FQuat::Identity };
+	FQuat ArmLowerTurn[2] = { FQuat::Identity, FQuat::Identity };
+	bool bArmTurnsStarted = false;
+	float DeltaTime = 1.0f / 60.0f;
 	UAnimSequenceBase* ReachKick = nullptr;
 	bool bReachLeftLeg = false;
 	float ReachImpactTime = 0.0f;
@@ -732,7 +792,8 @@ void UOpenStanceFighterAnimInstance::ShowClip(UAnimSequenceBase* Clip, float Tim
 {
 	if (Clip != Current)
 	{
-		// Blend from the clip showing; one change on top of an unfinished blend starts from the newer clip.
+		// Blend from what shows now (the proxy blends from the pose it last showed, so a change on top of an unfinished
+		// blend starts from the half-blended pose).
 		Previous = Current;
 		PreviousTime = CurrentTime;
 		Current = Clip;

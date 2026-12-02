@@ -475,4 +475,30 @@ bool FOpenStanceCombatNotifyTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceCombatAirborneHitTest, "OpenStance.Combat.AirborneHit", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceCombatAirborneHitTest::RunTest(const FString& Parameters)
+{
+	// A fighter hit in a jumping technique has no footing: even a Normal hit knocks it down, marked airborne (it falls
+	// as a ragdoll in the game).
+	FCombatRig Air;
+	FOpenStanceAttackRequest Jump = Air.Request(TEXT("SideKick_Trunk"));
+	Jump.bJump = true;
+	TestTrue(TEXT("the jump kick starts"), Air.Attack(Jump));
+	Air.Machine.ApplyHit(EOpenStanceReactionSeverity::Normal, Air.State, Air.Events);
+	TestEqual(TEXT("knocked down"), Air.State.CombatState, S::KnockedDown);
+	TestEqual(TEXT("by the hit"), Air.Machine.GetKnockdownCause(), EOpenStanceKnockdownCause::Hit);
+	TestTrue(TEXT("in the air"), Air.Machine.WasKnockedDownAirborne());
+
+	// On the ground the same hit is a hit reaction, and a ground knockdown is not airborne.
+	FCombatRig Ground;
+	TestTrue(TEXT("a ground kick starts"), Ground.Attack(Ground.Request(TEXT("SideKick_Trunk"))));
+	Ground.Machine.ApplyHit(EOpenStanceReactionSeverity::Normal, Ground.State, Ground.Events);
+	TestEqual(TEXT("a reaction, not a knockdown"), Ground.State.CombatState, S::HitReaction);
+	FCombatRig Down;
+	Down.Machine.ApplyHit(EOpenStanceReactionSeverity::Knockdown, Down.State, Down.Events);
+	TestEqual(TEXT("a ground knockdown"), Down.State.CombatState, S::KnockedDown);
+	TestFalse(TEXT("is not airborne"), Down.Machine.WasKnockedDownAirborne());
+	return true;
+}
+
 #endif

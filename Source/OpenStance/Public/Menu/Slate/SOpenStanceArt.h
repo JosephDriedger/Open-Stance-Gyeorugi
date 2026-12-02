@@ -6,6 +6,11 @@
 #include "Widgets/DeclarativeSyntaxSupport.h"
 #include "Widgets/SLeafWidget.h"
 
+namespace OpenStanceMenuPaint
+{
+	struct FPaintTarget;
+}
+
 /** Full-screen menu background: the prototype's blue night gradient, two soft glows and two faint diagonal bands. */
 class OPENSTANCE_API SOpenStanceBackdrop : public SLeafWidget
 {
@@ -147,4 +152,46 @@ public:
 private:
 	EOpenStanceGesture Gesture = EOpenStanceGesture::Quarter;
 	TAttribute<bool> Inverted;
+};
+
+/**
+ * The Versus screen's stage: Chung's panel on the left and Hong's on the right, angled in towards a gap where VS sits,
+ * over a dark floor that reflects each side's colour. A lit panel glows in its side's colour behind its fighter, with
+ * the fighter's country code stacked in outline type; an unlit one (no controller on it yet) stays dark.
+ * Shapes are fractions of the widget, so it lines up with the 1920 x 1080 canvas it is drawn on.
+ */
+class OPENSTANCE_API SOpenStanceVersusStage : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SOpenStanceVersusStage)
+		: _ChungLit(false)
+		, _HongLit(false)
+	{
+	}
+		SLATE_ATTRIBUTE(bool, ChungLit)
+		SLATE_ATTRIBUTE(bool, HongLit)
+		/** Three-letter country codes for the watermark. */
+		SLATE_ATTRIBUTE(FString, ChungCode)
+		SLATE_ATTRIBUTE(FString, HongCode)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+
+	/** The panel's corners in widget fractions: top left, top right, bottom right, bottom left. */
+	static TArray<FVector2f> GetPanel(EOpenStanceSide Side, const FVector2f& Size);
+
+	/** Where the floor starts, as a fraction of the height. Fighters stand just below it. */
+	static constexpr float FloorLine = 0.655f;
+
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
+
+private:
+	void PaintPanel(OpenStanceMenuPaint::FPaintTarget& Target, EOpenStanceSide Side, bool bLit, const FString& Code) const;
+
+	TAttribute<bool> ChungLit;
+	TAttribute<bool> HongLit;
+	TAttribute<FString> ChungCode;
+	TAttribute<FString> HongCode;
 };

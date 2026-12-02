@@ -1,6 +1,8 @@
 #include "Menu/Slate/SOpenStanceArt.h"
 
 #include "Menu/Slate/OpenStanceMenuPaint.h"
+#include "Layout/Clipping.h"
+#include "Rendering/DrawElements.h"
 
 using namespace OpenStanceMenu;
 using namespace OpenStanceMenuPaint;
@@ -445,6 +447,190 @@ int32 SOpenStanceGestureIcon::OnPaint(const FPaintArgs& Args, const FGeometry& A
 
 	const FPath Dot = FPath::Ellipse(AtAngle(StartAngle, Radius).X, AtAngle(StartAngle, Radius).Y, 2.4f, 2.4f, 16).Placed(Offset, Scale);
 	FillPolygon(Target, Dot.GetPoints(), DotColor);
+
+	return Target.Layer;
+}
+
+// SOpenStanceVersusStage
+
+namespace
+{
+	/** One side's colours on the Versus stage. Chung stays blue and Hong red (Character_Customization.md colour rules). */
+	struct FVersusColours
+	{
+		FLinearColor Top;
+		FLinearColor Middle;
+		FLinearColor Bottom;
+		/** Neon edge, floor ring and watermark outline. */
+		FLinearColor Light;
+		/** Pale haze for the smoke. */
+		FLinearColor Haze;
+		FLinearColor Base;
+	};
+
+	FVersusColours GetVersusColours(EOpenStanceSide Side)
+	{
+		if (Side == EOpenStanceSide::Chung)
+		{
+			return { Hex(0x1d55cf), Hex(0x0f2d7c), Hex(0x06112c), Hex(0x6fb6ff), Hex(0x8fd4ff), Palette::Chung };
+		}
+		return { Hex(0xd02a3a), Hex(0x7c1322), Hex(0x2a070d), Hex(0xff7378), Hex(0xffa898), Palette::Hong };
+	}
+
+	FLinearColor WithAlpha(const FLinearColor& Colour, float Alpha)
+	{
+		return FLinearColor(Colour.R, Colour.G, Colour.B, Alpha);
+	}
+}
+
+void SOpenStanceVersusStage::Construct(const FArguments& InArgs)
+{
+	ChungLit = InArgs._ChungLit;
+	HongLit = InArgs._HongLit;
+	ChungCode = InArgs._ChungCode;
+	HongCode = InArgs._HongCode;
+	SetClipping(EWidgetClipping::ClipToBounds);
+}
+
+FVector2D SOpenStanceVersusStage::ComputeDesiredSize(float LayoutScaleMultiplier) const
+{
+	return FVector2D(DesignWidth, DesignHeight);
+}
+
+TArray<FVector2f> SOpenStanceVersusStage::GetPanel(EOpenStanceSide Side, const FVector2f& Size)
+{
+	// Chung's panel; Hong's is its mirror. The inner edges lean in until they almost meet at the floor, under VS.
+	const FVector2f Chung[] = { { 0.035f, 0.075f }, { 0.425f, 0.125f }, { 0.497f, FloorLine }, { 0.065f, FloorLine } };
+	TArray<FVector2f> Points;
+	for (const FVector2f& Point : Chung)
+	{
+		const float X = Side == EOpenStanceSide::Chung ? Point.X : 1.0f - Point.X;
+		Points.Add(FVector2f(X * Size.X, Point.Y * Size.Y));
+	}
+	if (Side == EOpenStanceSide::Hong)
+	{
+		// Keep the corners in top left, top right, bottom right, bottom left order after mirroring
+		Swap(Points[0], Points[1]);
+		Swap(Points[2], Points[3]);
+	}
+	return Points;
+}
+
+void SOpenStanceVersusStage::PaintPanel(FPaintTarget& Target, EOpenStanceSide Side, bool bLit, const FString& Code) const
+{
+	const FVector2f Size = Target.Geometry.GetLocalSize();
+	const TArray<FVector2f> Panel = GetPanel(Side, Size);
+	const FVersusColours Colours = GetVersusColours(Side);
+	const bool bChung = Side == EOpenStanceSide::Chung;
+	const auto At = [&Size, bChung](float X, float Y)
+	{
+		return FVector2f((bChung ? X : 1.0f - X) * Size.X, Y * Size.Y);
+	};
+
+	// Everything inside the panel is clipped to its four corners, so the smoke and the letters stop at the edges
+	const FSlateRenderTransform& ToWindow = Target.Geometry.GetAccumulatedRenderTransform();
+	const auto Window = [&ToWindow](const FVector2f& Point) { return FVector2f(ToWindow.TransformPoint(Point)); };
+	Target.Elements.PushClip(FSlateClippingZone(Window(Panel[0]), Window(Panel[1]), Window(Panel[3]), Window(Panel[2])));
+
+	FGradient Fill;
+	Fill.AngleDegrees = 180.0f;
+	if (bLit)
+	{
+		Fill.Stops = { { 0.0f, Colours.Top }, { 0.55f, Colours.Middle }, { 1.0f, Colours.Bottom } };
+	}
+	else
+	{
+		Fill.Stops = { { 0.0f, Hex(0x0d1730) }, { 1.0f, Hex(0x060a14) } };
+	}
+	FillPolygonGradient(Target, Panel, Size, Fill);
+
+	// Smoke: soft blots of the side's colour, brightest near the floor, faint while the side is dark
+	const float Strength = bLit ? 1.0f : 0.3f;
+	FillGlow(Target, At(0.30f, 0.30f), FVector2f(Size.X * 0.15f, Size.Y * 0.20f), WithAlpha(Colours.Haze, 0.30f * Strength), WithAlpha(Colours.Haze, 0.0f));
+	FillGlow(Target, At(0.17f, 0.48f), FVector2f(Size.X * 0.16f, Size.Y * 0.18f), WithAlpha(Colours.Base, 0.50f * Strength), WithAlpha(Colours.Base, 0.0f));
+	FillGlow(Target, At(0.40f, 0.42f), FVector2f(Size.X * 0.10f, Size.Y * 0.16f), WithAlpha(Colours.Base, 0.35f * Strength), WithAlpha(Colours.Base, 0.0f));
+	FillGlow(Target, At(0.27f, 0.63f), FVector2f(Size.X * 0.26f, Size.Y * 0.08f), WithAlpha(Colours.Haze, 0.45f * Strength), WithAlpha(Colours.Haze, 0.0f));
+
+	// The country code stacked four times in outline type
+	if (bLit && !Code.IsEmpty())
+	{
+		FSlateFontInfo Font = MakeFont(EFont::Display, 12.0f, 0.02f);
+		Font.OutlineSettings.OutlineSize = 3;
+		Font.OutlineSettings.OutlineColor = WithAlpha(Colours.Light, 0.30f);
+		Font.OutlineSettings.bSeparateFillAlpha = true;
+		for (int32 Row = 0; Row < 4; ++Row)
+		{
+			const float Y = 0.17f + Row * 0.135f;
+			DrawCenteredText(Target, Code, Font, At(0.20f + Row * 0.012f, Y), FLinearColor(1.0f, 1.0f, 1.0f, Row == 0 ? 0.10f : 0.03f));
+		}
+	}
+
+	Target.Elements.PopClip();
+
+	// Neon edges: bright on the inner edge, broken and dimmer on the outer one
+	const float EdgeAlpha = bLit ? 1.0f : 0.35f;
+	const TArray<FVector2f> Inner = bChung ? TArray<FVector2f>{ Panel[1], Panel[2] } : TArray<FVector2f>{ Panel[0], Panel[3] };
+	StrokePolyline(Target, Inner, WithAlpha(Colours.Light, EdgeAlpha), 3.0f, false);
+	const FVector2f OuterTop = bChung ? Panel[0] : Panel[1];
+	const FVector2f OuterBottom = bChung ? Panel[3] : Panel[2];
+	const FVector2f Spans[] = { { 0.10f, 0.30f }, { 0.38f, 0.52f }, { 0.62f, 0.90f } };
+	for (const FVector2f& Span : Spans)
+	{
+		const TArray<FVector2f> Segment = { FMath::Lerp(OuterTop, OuterBottom, Span.X), FMath::Lerp(OuterTop, OuterBottom, Span.Y) };
+		StrokePolyline(Target, Segment, WithAlpha(Colours.Light, 0.6f * EdgeAlpha), 4.0f, false);
+	}
+	const TArray<FVector2f> Top = { Panel[0], Panel[1] };
+	StrokePolyline(Target, Top, Hex(0x2a3650, 0.8f), 2.0f, false);
+}
+
+int32 SOpenStanceVersusStage::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const FVector2f Size = AllottedGeometry.GetLocalSize();
+	FPaintTarget Target(OutDrawElements, AllottedGeometry, InWidgetStyle, LayerId);
+	const bool bChungLit = ChungLit.Get();
+	const bool bHongLit = HongLit.Get();
+	const EOpenStanceSide Sides[] = { EOpenStanceSide::Chung, EOpenStanceSide::Hong };
+
+	FGradient Night;
+	Night.AngleDegrees = 180.0f;
+	Night.Stops = { { 0.0f, Hex(0x04070e) }, { 1.0f, Hex(0x080d1a) } };
+	FillPolygonGradient(Target, FPath::Rect(0.0f, 0.0f, Size.X, Size.Y).GetPoints(), Size, Night);
+
+	// Floor: dark, catching each side's colour under its panel, with a pale haze along the line where the panels stand
+	const float FloorY = Size.Y * FloorLine;
+	FGradient Floor;
+	Floor.AngleDegrees = 180.0f;
+	Floor.Stops = { { 0.0f, Hex(0x0b1222) }, { 1.0f, Hex(0x020308) } };
+	FillPolygonGradient(Target, FPath::Rect(0.0f, FloorY, Size.X, Size.Y - FloorY).GetPoints(), Size, Floor);
+	for (const EOpenStanceSide Side : Sides)
+	{
+		const bool bLit = Side == EOpenStanceSide::Chung ? bChungLit : bHongLit;
+		const FVersusColours Colours = GetVersusColours(Side);
+		const float X = Side == EOpenStanceSide::Chung ? 0.26f : 0.74f;
+		FillGlow(Target, FVector2f(Size.X * X, FloorY + Size.Y * 0.05f), FVector2f(Size.X * 0.34f, Size.Y * 0.14f),
+			WithAlpha(Colours.Base, bLit ? 0.55f : 0.14f), WithAlpha(Colours.Base, 0.0f));
+	}
+	FillGlow(Target, FVector2f(Size.X * 0.5f, FloorY), FVector2f(Size.X * 0.62f, Size.Y * 0.03f), Hex(0xbcd4ff, 0.16f), Hex(0xbcd4ff, 0.0f));
+
+	PaintPanel(Target, EOpenStanceSide::Chung, bChungLit, ChungCode.Get());
+	PaintPanel(Target, EOpenStanceSide::Hong, bHongLit, HongCode.Get());
+
+	// A ring on the floor where each fighter stands, with a mark either side like a start line
+	for (const EOpenStanceSide Side : Sides)
+	{
+		const bool bLit = Side == EOpenStanceSide::Chung ? bChungLit : bHongLit;
+		const FVersusColours Colours = GetVersusColours(Side);
+		const FVector2f Centre(Size.X * (Side == EOpenStanceSide::Chung ? 0.27f : 0.73f), Size.Y * 0.80f);
+		const FVector2f Radii(Size.X * 0.105f, Size.Y * 0.032f);
+		const FLinearColor Ring = WithAlpha(Colours.Light, bLit ? 0.55f : 0.15f);
+		StrokePolyline(Target, FPath::Ellipse(Centre.X, Centre.Y, Radii.X, Radii.Y, 48).GetPoints(), Ring, 2.0f, true);
+		for (const float Direction : { -1.0f, 1.0f })
+		{
+			const TArray<FVector2f> Tick = { Centre + FVector2f(Direction * Radii.X * 0.92f, 0.0f), Centre + FVector2f(Direction * Radii.X * 1.18f, 0.0f) };
+			StrokePolyline(Target, Tick, Ring, 2.0f, false);
+		}
+	}
 
 	return Target.Layer;
 }

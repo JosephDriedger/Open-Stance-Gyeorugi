@@ -1,0 +1,1085 @@
+[
+ {
+  "name": "Guard_LowCompact_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Guard_LowCompact_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_IDL-20_Mirror.c3d",
+   "--cal-frame",
+   "93",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Guard_LowCompact_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "806",
+   "1188",
+   "--name",
+   "Guard_LowCompact_Mirror"
+  ]
+ },
+ {
+  "name": "GuardChange_HighToCross_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\GuardChange_HighToCross_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_IDL-10_1_Mirror.c3d",
+   "--cal-frame",
+   "41",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\GuardChange_HighToCross_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "307",
+   "427",
+   "--name",
+   "GuardChange_HighToCross_Mirror"
+  ]
+ },
+ {
+  "name": "GuardChange_LowToMixed_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\GuardChange_LowToMixed_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_IDL-11_1_Mirror.c3d",
+   "--cal-frame",
+   "124",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\GuardChange_LowToMixed_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "556",
+   "652",
+   "--name",
+   "GuardChange_LowToMixed_Mirror"
+  ]
+ },
+ {
+  "name": "StanceSwitch_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\StanceSwitch_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_IDL-12_Mirror.c3d",
+   "--cal-frame",
+   "97",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\StanceSwitch_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "526",
+   "722",
+   "--name",
+   "StanceSwitch_Mirror"
+  ]
+ },
+ {
+  "name": "StanceSwitch_Retreat_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\StanceSwitch_Retreat_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_IDL-14_Mirror.c3d",
+   "--cal-frame",
+   "86",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\StanceSwitch_Retreat_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "324",
+   "642",
+   "--name",
+   "StanceSwitch_Retreat_Mirror"
+  ]
+ },
+ {
+  "name": "Joonbi_ToGuard_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Joonbi_ToGuard_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_IDL-07_Mirror.c3d",
+   "--cal-frame",
+   "99",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Joonbi_ToGuard_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "298",
+   "548",
+   "--name",
+   "Joonbi_ToGuard_Mirror"
+  ]
+ },
+ {
+  "name": "Joonbi_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Joonbi_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_IDL-18_Mirror.c3d",
+   "--cal-frame",
+   "87",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Joonbi_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "887",
+   "1143",
+   "--name",
+   "Joonbi_Mirror"
+  ]
+ },
+ {
+  "name": "Step_Forward_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Step_Forward_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_01_Mirror.c3d",
+   "--cal-frame",
+   "408",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Step_Forward_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "1081",
+   "1299",
+   "--name",
+   "Step_Forward_Mirror"
+  ]
+ },
+ {
+  "name": "Advance_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Advance_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_03_Mirror.c3d",
+   "--cal-frame",
+   "489",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Advance_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "1459",
+   "1647",
+   "--name",
+   "Advance_Mirror"
+  ]
+ },
+ {
+  "name": "Step_ForwardLong_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Step_ForwardLong_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_08_Mirror.c3d",
+   "--cal-frame",
+   "108",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Step_ForwardLong_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "189",
+   "451",
+   "--name",
+   "Step_ForwardLong_Mirror"
+  ]
+ },
+ {
+  "name": "SideStep_Left_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\SideStep_Left_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_08_Mirror.c3d",
+   "--cal-frame",
+   "108",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\SideStep_Left_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "161",
+   "417",
+   "--name",
+   "SideStep_Left_Mirror"
+  ]
+ },
+ {
+  "name": "Strafe_Left_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Strafe_Left_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_09_Mirror.c3d",
+   "--cal-frame",
+   "117",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Strafe_Left_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "698",
+   "848",
+   "--name",
+   "Strafe_Left_Mirror"
+  ]
+ },
+ {
+  "name": "Circle_Left_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Circle_Left_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_11_Mirror.c3d",
+   "--cal-frame",
+   "104",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Circle_Left_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "612",
+   "860",
+   "--name",
+   "Circle_Left_Mirror"
+  ]
+ },
+ {
+  "name": "Step_ForwardLeft_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Step_ForwardLeft_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_13_1_Mirror.c3d",
+   "--cal-frame",
+   "121",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Step_ForwardLeft_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "416",
+   "712",
+   "--name",
+   "Step_ForwardLeft_Mirror"
+  ]
+ },
+ {
+  "name": "Step_BackLeft_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Step_BackLeft_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_14_1_Mirror.c3d",
+   "--cal-frame",
+   "99",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Step_BackLeft_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "358",
+   "650",
+   "--name",
+   "Step_BackLeft_Mirror"
+  ]
+ },
+ {
+  "name": "Pivot45_Right_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Pivot45_Right_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_20_1_Mirror.c3d",
+   "--cal-frame",
+   "108",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Pivot45_Right_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "354",
+   "578",
+   "--name",
+   "Pivot45_Right_Mirror"
+  ]
+ },
+ {
+  "name": "Pivot90_Right_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Pivot90_Right_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_21_1_Mirror.c3d",
+   "--cal-frame",
+   "85",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Pivot90_Right_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "328",
+   "582",
+   "--name",
+   "Pivot90_Right_Mirror"
+  ]
+ },
+ {
+  "name": "TurnAround_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\TurnAround_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_14_1_Mirror.c3d",
+   "--cal-frame",
+   "99",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\TurnAround_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "308",
+   "582",
+   "--name",
+   "TurnAround_Mirror"
+  ]
+ },
+ {
+  "name": "Hit_DuringSpin_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Hit_DuringSpin_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_HIT_09_Mirror.c3d",
+   "--cal-frame",
+   "95",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Hit_DuringSpin_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "386",
+   "736",
+   "--name",
+   "Hit_DuringSpin_Mirror"
+  ]
+ },
+ {
+  "name": "Chamber_Lead_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Chamber_Lead_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_CHM_01_Mirror.c3d",
+   "--cal-frame",
+   "121",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Chamber_Lead_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "374",
+   "868",
+   "--name",
+   "Chamber_Lead_Mirror"
+  ]
+ },
+ {
+  "name": "Chamber_High_Lead_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Chamber_High_Lead_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_CHM_07_01_Mirror.c3d",
+   "--cal-frame",
+   "109",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Chamber_High_Lead_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "354",
+   "852",
+   "--name",
+   "Chamber_High_Lead_Mirror"
+  ]
+ },
+ {
+  "name": "ChamberHop_Forward_Rear_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\ChamberHop_Forward_Rear_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_CHM_08_02_Mirror.c3d",
+   "--cal-frame",
+   "102",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\ChamberHop_Forward_Rear_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "690",
+   "914",
+   "--name",
+   "ChamberHop_Forward_Rear_Mirror"
+  ]
+ },
+ {
+  "name": "Roundhouse_Trunk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Roundhouse_Trunk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_01_2_Mirror.c3d",
+   "--cal-frame",
+   "102",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Roundhouse_Trunk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "417",
+   "501",
+   "--name",
+   "Roundhouse_Trunk_Mirror"
+  ]
+ },
+ {
+  "name": "Roundhouse_Head_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Roundhouse_Head_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_04_Mirror.c3d",
+   "--cal-frame",
+   "98",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Roundhouse_Head_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "401",
+   "491",
+   "--name",
+   "Roundhouse_Head_Mirror"
+  ]
+ },
+ {
+  "name": "SideKick_Trunk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\SideKick_Trunk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_09_03_Mirror.c3d",
+   "--cal-frame",
+   "92",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\SideKick_Trunk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "471",
+   "567",
+   "--name",
+   "SideKick_Trunk_Mirror"
+  ]
+ },
+ {
+  "name": "SideKick_Head_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\SideKick_Head_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_09_04_Mirror.c3d",
+   "--cal-frame",
+   "112",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\SideKick_Head_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "499",
+   "601",
+   "--name",
+   "SideKick_Head_Mirror"
+  ]
+ },
+ {
+  "name": "Hook_Trunk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Hook_Trunk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_13_02_Mirror.c3d",
+   "--cal-frame",
+   "84",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Hook_Trunk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "431",
+   "519",
+   "--name",
+   "Hook_Trunk_Mirror"
+  ]
+ },
+ {
+  "name": "Hook_Head_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Hook_Head_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_13_04_Mirror.c3d",
+   "--cal-frame",
+   "121",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Hook_Head_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "518",
+   "614",
+   "--name",
+   "Hook_Head_Mirror"
+  ]
+ },
+ {
+  "name": "Axe_Head_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Axe_Head_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_12_03_Mirror.c3d",
+   "--cal-frame",
+   "94",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Axe_Head_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "407",
+   "519",
+   "--name",
+   "Axe_Head_Mirror"
+  ]
+ },
+ {
+  "name": "SpinSide_Trunk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\SpinSide_Trunk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_14_Mirror.c3d",
+   "--cal-frame",
+   "99",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\SpinSide_Trunk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "406",
+   "540",
+   "--name",
+   "SpinSide_Trunk_Mirror"
+  ]
+ },
+ {
+  "name": "SpinHook_Trunk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\SpinHook_Trunk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_16_01_Mirror.c3d",
+   "--cal-frame",
+   "91",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\SpinHook_Trunk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "453",
+   "591",
+   "--name",
+   "SpinHook_Trunk_Mirror"
+  ]
+ },
+ {
+  "name": "Tornado_Trunk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Tornado_Trunk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_23_01_Mirror.c3d",
+   "--cal-frame",
+   "110",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Tornado_Trunk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "444",
+   "610",
+   "--name",
+   "Tornado_Trunk_Mirror"
+  ]
+ },
+ {
+  "name": "Roundhouse_Trunk_Jump_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Roundhouse_Trunk_Jump_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_26_03_Mirror.c3d",
+   "--cal-frame",
+   "111",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Roundhouse_Trunk_Jump_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "497",
+   "587",
+   "--name",
+   "Roundhouse_Trunk_Jump_Mirror"
+  ]
+ },
+ {
+  "name": "Roundhouse_Head_Jump_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Roundhouse_Head_Jump_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_26_04_Mirror.c3d",
+   "--cal-frame",
+   "93",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Roundhouse_Head_Jump_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "454",
+   "550",
+   "--name",
+   "Roundhouse_Head_Jump_Mirror"
+  ]
+ },
+ {
+  "name": "SideKick_Trunk_Jump_Lead_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\SideKick_Trunk_Jump_Lead_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_32_01_Mirror.c3d",
+   "--cal-frame",
+   "107",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\SideKick_Trunk_Jump_Lead_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "412",
+   "514",
+   "--name",
+   "SideKick_Trunk_Jump_Lead_Mirror"
+  ]
+ },
+ {
+  "name": "Hook_Trunk_Jump_Lead_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Hook_Trunk_Jump_Lead_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_33_01_Mirror.c3d",
+   "--cal-frame",
+   "95",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Hook_Trunk_Jump_Lead_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "385",
+   "479",
+   "--name",
+   "Hook_Trunk_Jump_Lead_Mirror"
+  ]
+ },
+ {
+  "name": "Axe_Head_Jump_Lead_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Axe_Head_Jump_Lead_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_34_01_Mirror.c3d",
+   "--cal-frame",
+   "104",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Axe_Head_Jump_Lead_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "475",
+   "593",
+   "--name",
+   "Axe_Head_Jump_Lead_Mirror"
+  ]
+ },
+ {
+  "name": "Punch_Trunk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Punch_Trunk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_PNF_01_01_Mirror.c3d",
+   "--cal-frame",
+   "107",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Punch_Trunk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "396",
+   "438",
+   "--name",
+   "Punch_Trunk_Mirror"
+  ]
+ },
+ {
+  "name": "Roundhouse_StepBackCounter_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Roundhouse_StepBackCounter_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_06_Mirror.c3d",
+   "--cal-frame",
+   "103",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Roundhouse_StepBackCounter_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "346",
+   "668",
+   "--name",
+   "Roundhouse_StepBackCounter_Mirror"
+  ]
+ },
+ {
+  "name": "JumpBackKick_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\JumpBackKick_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_24_Mirror.c3d",
+   "--cal-frame",
+   "98",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\JumpBackKick_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "468",
+   "784",
+   "--name",
+   "JumpBackKick_Mirror"
+  ]
+ },
+ {
+  "name": "SpinKick_Miss_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\SpinKick_Miss_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_31_Mirror.c3d",
+   "--cal-frame",
+   "100",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\SpinKick_Miss_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "395",
+   "781",
+   "--name",
+   "SpinKick_Miss_Mirror"
+  ]
+ },
+ {
+  "name": "Punch_ClinchBreak_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Punch_ClinchBreak_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_PNF_05_Mirror.c3d",
+   "--cal-frame",
+   "112",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Punch_ClinchBreak_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "387",
+   "639",
+   "--name",
+   "Punch_ClinchBreak_Mirror"
+  ]
+ },
+ {
+  "name": "Feint_RearLift_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Feint_RearLift_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_PNF_07_Mirror.c3d",
+   "--cal-frame",
+   "103",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Feint_RearLift_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "347",
+   "593",
+   "--name",
+   "Feint_RearLift_Mirror"
+  ]
+ },
+ {
+  "name": "Feint_HipTurn_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Feint_HipTurn_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_PNF_09_Mirror.c3d",
+   "--cal-frame",
+   "103",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Feint_HipTurn_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "362",
+   "532",
+   "--name",
+   "Feint_HipTurn_Mirror"
+  ]
+ },
+ {
+  "name": "Block_Body_Lead_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Block_Body_Lead_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_DEF_01_Mirror.c3d",
+   "--cal-frame",
+   "94",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Block_Body_Lead_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "316",
+   "534",
+   "--name",
+   "Block_Body_Lead_Mirror"
+  ]
+ },
+ {
+  "name": "Block_Head_Lead_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Block_Head_Lead_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_DEF_03_Mirror.c3d",
+   "--cal-frame",
+   "106",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Block_Head_Lead_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "379",
+   "613",
+   "--name",
+   "Block_Head_Lead_Mirror"
+  ]
+ },
+ {
+  "name": "Cover_Double_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Cover_Double_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_DEF_05_Mirror.c3d",
+   "--cal-frame",
+   "92",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Cover_Double_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "342",
+   "628",
+   "--name",
+   "Cover_Double_Mirror"
+  ]
+ },
+ {
+  "name": "LegCheck_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\LegCheck_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_DEF_07_Mirror.c3d",
+   "--cal-frame",
+   "97",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\LegCheck_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "317",
+   "597",
+   "--name",
+   "LegCheck_Mirror"
+  ]
+ },
+ {
+  "name": "Evade_Sway_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Evade_Sway_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_DEF_09_Mirror.c3d",
+   "--cal-frame",
+   "98",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Evade_Sway_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "306",
+   "500",
+   "--name",
+   "Evade_Sway_Mirror"
+  ]
+ },
+ {
+  "name": "Clinch_Enter_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Clinch_Enter_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_DEF_12_Mirror.c3d",
+   "--cal-frame",
+   "111",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Clinch_Enter_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "334",
+   "560",
+   "--name",
+   "Clinch_Enter_Mirror"
+  ]
+ },
+ {
+  "name": "Hit_Minor_Trunk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Hit_Minor_Trunk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_HIT_01_Mirror.c3d",
+   "--cal-frame",
+   "95",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Hit_Minor_Trunk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "301",
+   "477",
+   "--name",
+   "Hit_Minor_Trunk_Mirror"
+  ]
+ },
+ {
+  "name": "Hit_Trunk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Hit_Trunk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_HIT_03_Mirror.c3d",
+   "--cal-frame",
+   "101",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Hit_Trunk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "325",
+   "515",
+   "--name",
+   "Hit_Trunk_Mirror"
+  ]
+ },
+ {
+  "name": "Hit_Heavy_Trunk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Hit_Heavy_Trunk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_HIT_05_Mirror.c3d",
+   "--cal-frame",
+   "95",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Hit_Heavy_Trunk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "339",
+   "679",
+   "--name",
+   "Hit_Heavy_Trunk_Mirror"
+  ]
+ },
+ {
+  "name": "Hit_Chambered_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Hit_Chambered_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_HIT_08_01_Mirror.c3d",
+   "--cal-frame",
+   "94",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Hit_Chambered_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "284",
+   "540",
+   "--name",
+   "Hit_Chambered_Mirror"
+  ]
+ },
+ {
+  "name": "Hit_Chambered_Back_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Hit_Chambered_Back_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_HIT_08_03_Mirror.c3d",
+   "--cal-frame",
+   "99",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Hit_Chambered_Back_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "295",
+   "549",
+   "--name",
+   "Hit_Chambered_Back_Mirror"
+  ]
+ },
+ {
+  "name": "TurnAround_CCW_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\TurnAround_CCW_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_22_2_Mirror.c3d",
+   "--cal-frame",
+   "104",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\TurnAround_CCW_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "324",
+   "610",
+   "--name",
+   "TurnAround_CCW_Mirror"
+  ]
+ },
+ {
+  "name": "Walk_Mirror",
+  "log": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\Walk_Mirror_log.txt",
+  "args": [
+   "--calibration",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_31_Mirror.c3d",
+   "--cal-frame",
+   "175",
+   "--trial",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Walk_Mirror.c3d",
+   "--out-dir",
+   "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget",
+   "--range",
+   "598",
+   "752",
+   "--name",
+   "Walk_Mirror"
+  ]
+ }
+]

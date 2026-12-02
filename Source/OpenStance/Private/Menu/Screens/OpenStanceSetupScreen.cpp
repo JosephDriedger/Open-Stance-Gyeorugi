@@ -117,9 +117,14 @@ void UOpenStanceSetupScreen::Continue()
 	const OpenStanceMenuContent::FSetupDefinition* Definition = OpenStanceMenuContent::FindSetup(GetScreenId());
 	if (UOpenStanceMenuSubsystem* Menu = GetMenu())
 	{
-		if (Definition)
+		// Match Settings (Sparring, Tournament) has no next screen: Done returns to the Versus screen it was opened from
+		if (Definition && Definition->Next != EOpenStanceMenuScreen::None)
 		{
 			Menu->ShowScreen(Definition->Next);
+		}
+		else
+		{
+			Menu->GoBack();
 		}
 	}
 }

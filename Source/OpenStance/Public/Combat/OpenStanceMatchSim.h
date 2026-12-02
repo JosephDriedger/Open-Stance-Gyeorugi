@@ -206,6 +206,10 @@ struct OPENSTANCE_API FOpenStanceFighterSim
 	/** Play was not live on the last step (ceremony, referee stop, break, finished), so the controls were ignored. */
 	bool bInputLocked = false;
 
+	/** The next hit that scores on this fighter knocks it down, whatever its reaction would have been: os.PlayShowcase
+	 *  match shows each kind of knockdown with it. The hit still has to land; the flag clears when it does. */
+	bool bNextHitKnocksDown = false;
+
 	/**
 	 * Presses (EOpenStanceHeldControl bits) still down from before play went live again. Each is ignored until released,
 	 * so a button or stick held through kye-sok or the break skip cannot fire on the first frame of play.

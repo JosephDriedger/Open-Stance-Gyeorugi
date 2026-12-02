@@ -670,6 +670,11 @@ void FOpenStanceMatchSim::ApplyContact(const FOpenStanceContact& Contact)
 			Contacts.Last().Reaction = ResolveSeverity(Contact.Reaction, Contact.Impact, TechniqueImpact, bEqualTerms ? 70 : D.ComposureAttribute,
 				D.State.IsLowStamina(), SeverityRules);
 		}
+		if (D.bNextHitKnocksDown)
+		{
+			Contacts.Last().Reaction = EOpenStanceReactionSeverity::Knockdown;
+			D.bNextHitKnocksDown = false;
+		}
 		const EOpenStanceReactionSeverity Reaction = Contacts.Last().Reaction;
 		TArray<FOpenStanceCombatEvent> Events;
 		D.Machine.ApplyHit(Reaction, D.State, Events);
