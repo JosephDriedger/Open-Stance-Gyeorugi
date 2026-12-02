@@ -43,6 +43,16 @@ struct OPENSTANCE_API FOpenStanceHitTuning
 	 * floor (40), the whole of it at the highest rating (108).
 	 */
 	float HeadKickOvershootMaxCm = 15.0f;
+
+	/**
+	 * Body kicks: where the foot peaks, as a share of the defender's height (the protector's upper middle). A captured
+	 * body kick peaks at the kicker's own height, which a shorter opponent's head or a taller one's belt can be, and some
+	 * (the jump hook, the back-leg jump roundhouse, the tornado) were captured at head height; the leg is bent to this
+	 * instead, up or down, so the kick lands on the protector whatever the two fighters' heights. Measured on every
+	 * captured body kick against opponents 15% shorter to 15% taller, the foot stays between 55% and 75% of the
+	 * defender's height through the whole active phase: above the belt line, and clear of the head with the foot guard.
+	 */
+	float TrunkKickAimFraction = 0.72f;
 	float TrunkRadiusFraction = 0.11f;
 	float BelowBeltRadiusFraction = 0.10f;
 
@@ -274,10 +284,11 @@ public:
 	/**
 	 * The foot or glove position of a technique that is not driven by a skeleton yet (greybox, placeholder
 	 * animation): it travels along the attacker's facing out to the move's scaled reach, at the height of its target.
-	 * Progress is 0 to 1 through the active phase.
+	 * Progress is 0 to 1 through the active phase. KickHeightCm, when 0 or more, is the kick's peak above the attacker's
+	 * root for its target (HeadKickHeightCm or TrunkKickHeightCm); otherwise a share of the attacker's own height.
 	 */
 	static FVector SyntheticTip(const FOpenStanceFighterBody& Attacker, const FVector& FacingXY, const FOpenStanceMoveRow& Row, float Progress, const FOpenStanceHitTuning& Tuning,
-		EOpenStanceLegSide Leg = EOpenStanceLegSide::Right, float HeadKickHeightCm = -1.0f);
+		EOpenStanceLegSide Leg = EOpenStanceLegSide::Right, float KickHeightCm = -1.0f);
 
 	/**
 	 * How high above the attacker's root a head kick's foot peaks: the middle of the defender's head zone (its real head
@@ -285,6 +296,13 @@ public:
 	 * Never below the defender's head. SyntheticTip aims head kicks here, and the fighter's leg is bent to reach it.
 	 */
 	static float HeadKickHeightCm(const FOpenStanceFighterBody& Attacker, const FOpenStanceFighterBody& Defender, int32 Flexibility, const FOpenStanceHitTuning& Tuning);
+
+	/**
+	 * How high above the attacker's root a body kick's foot peaks: TrunkKickAimFraction of the defender's height, on the
+	 * defender's protector whatever the difference in height. SyntheticTip aims body kicks here, and the fighter's leg
+	 * is bent to reach it.
+	 */
+	static float TrunkKickHeightCm(const FOpenStanceFighterBody& Attacker, const FOpenStanceFighterBody& Defender, const FOpenStanceHitTuning& Tuning);
 
 private:
 	int32 Serial = -1;

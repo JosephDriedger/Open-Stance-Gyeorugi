@@ -133,7 +133,8 @@ TArray<FOpenStanceGreyboxProof::FStage> FOpenStanceGreyboxProof::Run(FOpenStance
 	Run.Chung.RightStick = FVector2D::ZeroVector;
 	Run.Hold(0.1f);
 	Run.Settle();
-	Scored(TEXT("Spin side kick (RS Down, Up)"), Before, 4, TEXT("Right (lead)"), TEXT("Spin Side"));
+	// The spin turns on the lead foot and throws the back leg, without RT too.
+	Scored(TEXT("Spin side kick (RS Down, Up)"), Before, 4, TEXT("Left (back)"), TEXT("Spin Side"));
 
 	// 4. A spin side kick lands facing the front, so it switches sides: the other leg leads when the fighter has settled.
 	Run.Stage(TEXT("Spin side kick lands in front: sides switched"), Run.Chung0().State.Stance == EOpenStanceStance::LeftLead && !Run.Chung0().Motion.bSwitching,
@@ -176,7 +177,7 @@ TArray<FOpenStanceGreyboxProof::FStage> FOpenStanceGreyboxProof::Run(FOpenStance
 	Run.Hold(0.1f);
 	Run.Chung.bRB = false;
 	Run.Settle();
-	Scored(TEXT("Spin side kick to the head (RB, RS Down, Up)"), Before, 6, TEXT("Right (lead)"), TEXT("Spin Side"));
+	Scored(TEXT("Spin side kick to the head (RB, RS Down, Up)"), Before, 6, TEXT("Left (back)"), TEXT("Spin Side"));
 
 	Run.Caption(TEXT("Final Score · Chung 16, Hong 0"));
 	Run.Hold(1.5f);

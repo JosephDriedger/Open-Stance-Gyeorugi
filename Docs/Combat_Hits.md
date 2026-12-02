@@ -79,7 +79,18 @@ flexible one goes over it. The match sim keeps it per fighter (`FOpenStanceFight
 `FlexibilityAttribute`, held at 70 under Equal Terms) and aims the head kick's trace there. The fighter's leg is bent to the
 same height: `UOpenStanceFighterAnimInstance::SetKickReach` moves the captured head kick's foot by two-bone IK from its
 captured height at the impact to this one, easing in 0.3 s before the impact and out 0.35 s after, lifting the hips by a
-third of a raise (at most 8 cm) with the support foot kept planted. Body kicks keep their own height.
+third of a raise (at most 8 cm) with the support foot kept planted.
+
+## Body-kick height
+
+A body kick goes to the defender's protector, whatever the two fighters' heights: `FOpenStanceHitRegistry::TrunkKickHeightCm`
+puts its peak at `TrunkKickAimFraction` (72%) of the defender's height, and `SetKickReach` bends the leg to it the same
+way, up for a taller opponent and down for a shorter one. A capture kicks at the kicker's own height, which can be a short
+opponent's head or a tall one's belt, and three body kicks were captured at head height (jump hook 96%, back-leg jump
+roundhouse 92%, tornado 89% at the impact), so without it they scored as head kicks. Checked on every captured body kick
+against opponents 15% shorter to 15% taller: the foot stays between 55% and 75% of the defender's height through the
+whole active phase, above the belt line and, with the foot guard's 9 cm, below the head (82%). Test
+`OpenStance.Hit.TrunkKickHeight`.
 
 ## Using it
 

@@ -51,8 +51,9 @@ public:
 	void ShowGuardLayer(UAnimSequenceBase* Kick, UAnimSequenceBase* Guard, float GuardTime);
 
 	/**
-	 * Brings a head kick's foot to the height the match gives it (FOpenStanceHitRegistry::HeadKickHeightCm: the
-	 * defender's head, plus what the kicker's Flexibility allows). While Kick shows, the kicking leg (bLeftLeg, as the
+	 * Brings a kick's foot to the height the match gives it from the defender's body (FOpenStanceHitRegistry::
+	 * HeadKickHeightCm: the defender's head, plus what the kicker's Flexibility allows; TrunkKickHeightCm: the defender's
+	 * protector), up or down, so a difference in height does not change what it hits. While Kick shows, the kicking leg (bLeftLeg, as the
 	 * skeleton has it) is bent by two-bone IK so the foot, which in the capture peaks at its own height at ImpactTime
 	 * (clip seconds), peaks at TargetHeightCm above the component instead; the change eases in over
 	 * KickReachInSeconds before the impact and out over KickReachOutSeconds after it. A raise also lifts the hips by

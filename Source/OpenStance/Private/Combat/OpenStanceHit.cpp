@@ -342,8 +342,13 @@ float FOpenStanceHitRegistry::HeadKickHeightCm(const FOpenStanceFighterBody& Att
 	return HeadMiddle + Tuning.HeadKickOvershootMaxCm * Supple - Attacker.Root.Z;
 }
 
+float FOpenStanceHitRegistry::TrunkKickHeightCm(const FOpenStanceFighterBody& Attacker, const FOpenStanceFighterBody& Defender, const FOpenStanceHitTuning& Tuning)
+{
+	return Defender.Root.Z + Defender.HeightCm * Tuning.TrunkKickAimFraction - Attacker.Root.Z;
+}
+
 FVector FOpenStanceHitRegistry::SyntheticTip(const FOpenStanceFighterBody& Attacker, const FVector& FacingXY, const FOpenStanceMoveRow& Row, float Progress, const FOpenStanceHitTuning& Tuning,
-	EOpenStanceLegSide Leg, float HeadKickHeightCm)
+	EOpenStanceLegSide Leg, float KickHeightCm)
 {
 	const float Alpha = FMath::Clamp(Progress, 0.0f, 1.0f);
 	const float Smooth = Alpha * Alpha * (3.0f - 2.0f * Alpha);
@@ -352,8 +357,9 @@ FVector FOpenStanceHitRegistry::SyntheticTip(const FOpenStanceFighterBody& Attac
 	const bool bHead = Row.Target == EOpenStanceTarget::Head;
 	const bool bPunch = Row.Technique == EOpenStanceTechnique::Punch;
 	// Head kicks at the face, body kicks at the protector's middle, a punch at the chest.
-	// A head kick given its height (HeadKickHeightCm: the defender's head, plus what Flexibility allows) goes there.
-	const float Height = bHead && HeadKickHeightCm >= 0.0f ? HeadKickHeightCm : Attacker.HeightCm * (bHead ? 0.90f : bPunch ? 0.76f : 0.70f);
+	// A kick given its height goes there: the defender's head plus what Flexibility allows (HeadKickHeightCm), or the
+	// defender's protector (TrunkKickHeightCm), so a difference in height does not make it miss.
+	const float Height = !bPunch && KickHeightCm >= 0.0f ? KickHeightCm : Attacker.HeightCm * (bHead ? 0.90f : bPunch ? 0.76f : 0.70f);
 	const FVector Forward = FVector(FacingXY.X, FacingXY.Y, 0.0).GetSafeNormal();
 	const FVector Right(-Forward.Y, Forward.X, 0.0);
 

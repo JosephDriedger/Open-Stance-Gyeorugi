@@ -523,13 +523,47 @@ bool FOpenStanceHeadKickHeightTest::RunTest(const FString& Parameters)
 	Raised.Root.Z = 10.0f;
 	TestEqual(TEXT("relative to the attacker's root"), FOpenStanceHitRegistry::HeadKickHeightCm(Raised, Tall, 40, Tuning), TallHead - 10.0f, 0.01f);
 
-	// The head kick's tip goes there; body kicks keep their own height.
+	// The head kick's tip goes there; with no height given a kick falls back to the kicker's own height.
 	const TMap<FName, FOpenStanceMoveRow> Rows = FOpenStanceMoveData::BuildSeedRows();
 	const float Height = FOpenStanceHitRegistry::HeadKickHeightCm(Short, Tall, 70, Tuning);
 	const FVector Head = FOpenStanceHitRegistry::SyntheticTip(Short, FVector(1.0, 0.0, 0.0), Rows[TEXT("Roundhouse_Head")], 1.0f, Tuning, EOpenStanceLegSide::Right, Height);
 	TestEqual(TEXT("the head kick's tip peaks at the height given"), static_cast<float>(Head.Z), Height, 0.01f);
-	const FVector Body = FOpenStanceHitRegistry::SyntheticTip(Short, FVector(1.0, 0.0, 0.0), Rows[TEXT("Roundhouse_Trunk")], 1.0f, Tuning, EOpenStanceLegSide::Right, Height);
-	TestEqual(TEXT("a body kick ignores it"), static_cast<float>(Body.Z), Short.HeightCm * 0.70f, 0.01f);
+	const FVector Body = FOpenStanceHitRegistry::SyntheticTip(Short, FVector(1.0, 0.0, 0.0), Rows[TEXT("Roundhouse_Trunk")], 1.0f, Tuning);
+	TestEqual(TEXT("a body kick with no height given uses the kicker's"), static_cast<float>(Body.Z), Short.HeightCm * 0.70f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceTrunkKickHeightTest, "OpenStance.Hit.TrunkKickHeight", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceTrunkKickHeightTest::RunTest(const FString& Parameters)
+{
+	FOpenStanceHitTuning Tuning;
+	FOpenStanceFighterBody Short, Tall;
+	Short.HeightCm = 160.0f;
+	Tall.HeightCm = 195.0f;
+
+	// A body kick goes to the defender's protector, whoever throws it: the kicker's height does not move it.
+	const float OnTall = FOpenStanceHitRegistry::TrunkKickHeightCm(Short, Tall, Tuning);
+	const float OnShort = FOpenStanceHitRegistry::TrunkKickHeightCm(Tall, Short, Tuning);
+	TestEqual(TEXT("a short kicker reaches a tall defender's protector"), OnTall, Tall.HeightCm * Tuning.TrunkKickAimFraction, 0.01f);
+	TestEqual(TEXT("a tall kicker comes down to a short defender's"), OnShort, Short.HeightCm * Tuning.TrunkKickAimFraction, 0.01f);
+	TestEqual(TEXT("the same for any kicker"), FOpenStanceHitRegistry::TrunkKickHeightCm(Tall, Tall, Tuning), OnTall, 0.01f);
+	for (const FOpenStanceFighterBody* Defender : { &Short, &Tall })
+	{
+		const float Height = FOpenStanceHitRegistry::TrunkKickHeightCm(Short, *Defender, Tuning);
+		TestTrue(TEXT("on the protector: above the belt line"), Height > Defender->HeightCm * Tuning.BeltLineFraction);
+		TestTrue(TEXT("and below the head, with the foot guard"), Height + Tuning.FootGuardRadiusCm < Defender->HeightCm * Tuning.HeadBottomFraction);
+	}
+
+	// Measured from the attacker's root, like the head kick.
+	FOpenStanceFighterBody Raised = Short;
+	Raised.Root.Z = 10.0f;
+	TestEqual(TEXT("relative to the attacker's root"), FOpenStanceHitRegistry::TrunkKickHeightCm(Raised, Tall, Tuning), OnTall - 10.0f, 0.01f);
+
+	// The body kick's tip goes there, and a tall kicker's body kick on a short defender scores on the trunk, not the head.
+	const TMap<FName, FOpenStanceMoveRow> Rows = FOpenStanceMoveData::BuildSeedRows();
+	const FVector Tip = FOpenStanceHitRegistry::SyntheticTip(Tall, FVector(1.0, 0.0, 0.0), Rows[TEXT("Roundhouse_Trunk")], 1.0f, Tuning, EOpenStanceLegSide::Right, OnShort);
+	TestEqual(TEXT("the body kick's tip peaks at the height given"), static_cast<float>(Tip.Z), OnShort, 0.01f);
+	TestTrue(TEXT("which is below the short defender's head"), Tip.Z < Short.HeightCm * Tuning.HeadBottomFraction);
 	return true;
 }
 

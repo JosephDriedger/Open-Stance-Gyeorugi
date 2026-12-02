@@ -257,6 +257,8 @@ bool FOpenStanceGreyboxSpinSwitchTest::RunTest(const FString& Parameters)
 			bSawSwitch = Rig.Sim.Fighters[0].Motion.bSwitching;
 		}
 		TestTrue(TEXT("the switch animates"), bSawSwitch);
+		// Without RT too, the spin side kick turns on the lead foot and throws the back leg, as it was captured.
+		TestEqual(TEXT("the spin side kick throws the back leg"), Rig.Sim.Fighters[0].LastLeg, FString(TEXT("Left (back)")));
 		Rig.Run(2.0f);
 		TestEqual(TEXT("the spin side kick left Chung Left Lead"), Rig.Sim.Fighters[0].State.Stance, EOpenStanceStance::LeftLead);
 		TestFalse(TEXT("and the switch has finished"), Rig.Sim.Fighters[0].Motion.bSwitching);
