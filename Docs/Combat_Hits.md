@@ -119,7 +119,15 @@ A kick never goes into or through the opponent. While a kick's clip shows, `UOpe
 gives the leg IK the opponent's protector (a vertical cylinder on their animated `spine_04`, from the belt line to the
 head zone, radius `TrunkRadiusFraction` of their height plus half the foot guard) and head ball. A kicking foot that
 would go inside stops where the line from the hip first meets them, and the knee bends to it; below the belt nothing is
-stopped. The foot guard still touches the zone, so the kick scores as before.
+stopped by the protector. The foot guard still touches the zone, so the kick scores as before. Below the belt the foot
+passes beside the opponent's legs: their thighs and shins are capsules on their animated leg bones (5% and 3.5% of their
+height, plus half the foot guard), and a foot that would be inside one is pushed out sideways (a kick's recovery had come
+down through the opponent's thigh). Nothing below the belt scores, so this only keeps the picture right.
+
+Cameras: the side-on and corner shots (the presets on the fighters' midpoint) go on the far side of the line from the
+referee on either player's camera (`FOpenStanceCameraDirector::RefereeSideOf`, test `OpenStance.Camera.RefereeNeverInTheWay`);
+player 2's split-screen replays had been filmed through the referee. `os.CameraPreset <name>` with
+`os.PlayShowcase match from=chung|hong` records the showcase from any preset and either side for review.
 
 Captured back-leg and spinning kicks carry the hips 40 to 63 cm forward. The match follows the hips while a captured
 technique shows (`UOpenStanceCombatDebugSubsystem::UpdateTechniqueTravel`, `FOpenStanceMatchSim::MoveFighterWithTechnique`),

@@ -1897,6 +1897,17 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 			Contact.HeadRadius = (Hits.HeadRadiusFraction * Height + 0.5f * Hits.FootGuardRadiusCm) / Scale;
 			Contact.BeltZ = Me.InverseTransformPosition(FVector(Spine.X, Spine.Y, Floor + Hits.BeltLineFraction * Height)).Z;
 			Contact.HeadBottomZ = Me.InverseTransformPosition(FVector(Spine.X, Spine.Y, Floor + Hits.HeadBottomFraction * Height)).Z;
+			// The opponent's legs, which the kicking foot passes beside below the belt.
+			static const FName LegBones[2][3] = { { TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l") }, { TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r") } };
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				for (int32 Bone = 0; Bone < 3; ++Bone)
+				{
+					Contact.Leg[Side][Bone] = Me.InverseTransformPosition(Opponent->GetBoneLocation(LegBones[Side][Bone]));
+				}
+			}
+			Contact.ThighRadius = (0.05f * Height + 0.5f * Hits.FootGuardRadiusCm) / Scale;
+			Contact.ShinRadius = (0.035f * Height + 0.5f * Hits.FootGuardRadiusCm) / Scale;
 			Contact.bValid = true;
 			// A head kick goes to the head target itself (where its head ball scores), plus what Flexibility allows over the
 			// head's middle: the match's height for it is the head zone's middle by fractions, which a tall opponent's real
@@ -2533,9 +2544,12 @@ bool UOpenStanceCombatDebugSubsystem::SetCameraPreset(FName Name, FString& OutMe
 
 void UOpenStanceCombatDebugSubsystem::GetFollowCameraPose(FVector& OutPosition, FRotator& OutRotation) const
 {
-	// Placed from the fighter the controller drives, whichever side that is.
-	const FOpenStanceFighterSim& Player = Sim.Fighters[PlayerIndex];
-	const FOpenStanceFighterSim& Opponent = Sim.Fighters[1 - PlayerIndex];
+	// Placed from the fighter the controller drives, whichever side that is (os.PlayShowcase from=hong: from Hong).
+	// (A shot on the midpoint stays on the far side from the referee, as the director keeps it.)
+	const int32 From = GetCameraPreset().Anchor == EOpenStanceCameraAnchor::Midpoint ? PlayerIndex
+		: ViewFromOverride >= 0 ? ViewFromOverride : PlayerIndex;
+	const FOpenStanceFighterSim& Player = Sim.Fighters[From];
+	const FOpenStanceFighterSim& Opponent = Sim.Fighters[1 - From];
 	OpenStanceCameraPresets::Pose(GetCameraPreset(), ToWorld(Player.Motion.Position), ToWorld(Opponent.Motion.Position), OutPosition, OutRotation);
 }
 
@@ -2575,7 +2589,10 @@ void UOpenStanceCombatDebugSubsystem::UpdateCamera(float DeltaTime)
 
 void UOpenStanceCombatDebugSubsystem::DriveCamera(AActor* CameraActor, FOpenStanceCameraDirector& CameraDirector, int32 FighterIndex, float DeltaTime)
 {
-	// The director picks the shot (combat, ceremony, break, a spin-score cut, results) and frames it.
+	// The director picks the shot (combat, ceremony, break, a spin-score cut, results) and frames it. The referee stands
+	// on the player's left of the line (FOpenStanceReferee::GetTarget), so the side-on shots go on the right of it, also
+	// on player 2's camera.
+	CameraDirector.RefereeSideOf = PlayerIndex;
 	const FOpenStanceCameraFrame Frame = CameraDirector.Update(DeltaTime, Sim, FighterIndex, bCameraHeld);
 	const FVector Position = Origin + Frame.Position;
 	UCameraComponent* Lens = CameraActor->FindComponentByClass<UCameraComponent>();
@@ -4117,12 +4134,13 @@ namespace
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs PlayShowcaseCommand(TEXT("os.PlayShowcase"),
-		TEXT("os.PlayShowcase [match|falls] [chung=<n>] [hong=<n>] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; chung/hong pick roster fighters (to try heights and builds); quit exits when it ends"),
+		TEXT("os.PlayShowcase [match|falls] [chung=<n>] [hong=<n>] [from=chung|hong] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; chung/hong pick roster fighters (to try heights and builds); quit exits when it ends"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
 			{
 				Subsystem->RosterOverride[0] = Subsystem->RosterOverride[1] = -1;
+				Subsystem->ViewFromOverride = Args.Contains(TEXT("from=hong")) ? 1 : Args.Contains(TEXT("from=chung")) ? 0 : -1;
 				for (const FString& Arg : Args)
 				{
 					if (Arg.StartsWith(TEXT("chung=")) || Arg.StartsWith(TEXT("hong=")))

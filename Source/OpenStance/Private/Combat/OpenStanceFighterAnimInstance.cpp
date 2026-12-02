@@ -285,9 +285,34 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	 */
 	FVector StopAtBody(const FVector& Hip, const FVector& Foot) const
 	{
-		if (!Contact.bValid || Foot.Z < Contact.BeltZ)
+		if (!Contact.bValid)
 		{
 			return Foot;
+		}
+		if (Foot.Z < Contact.BeltZ)
+		{
+			// Below the belt: the foot passes beside the opponent's legs, pushed out sideways from a thigh or shin it would
+			// be inside (a kick's recovery came down through the opponent's thigh).
+			FVector Out = Foot;
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				for (int32 Part = 0; Part < 2; ++Part)
+				{
+					const FVector& A = Contact.Leg[Side][Part];
+					const FVector& B = Contact.Leg[Side][Part + 1];
+					const double Radius = Part == 0 ? Contact.ThighRadius : Contact.ShinRadius;
+					const FVector Closest = FMath::ClosestPointOnSegment(Out, A, B);
+					FVector Away = Out - Closest;
+					Away.Z = 0.0;
+					const double Gap = Away.Size();
+					if (Gap < Radius)
+					{
+						const FVector Dir = Gap > KINDA_SMALL_NUMBER ? Away / Gap : (Hip - Closest).GetSafeNormal2D();
+						Out = FVector(Closest.X + Dir.X * Radius, Closest.Y + Dir.Y * Radius, Out.Z);
+					}
+				}
+			}
+			return Out;
 		}
 		const bool bHead = Foot.Z >= Contact.HeadBottomZ;
 		// |Hip + t (Foot - Hip) - Centre| = Radius, in the plane for the protector and in 3D for the head.

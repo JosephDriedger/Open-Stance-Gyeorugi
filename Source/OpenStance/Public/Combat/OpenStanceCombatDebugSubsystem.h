@@ -121,6 +121,10 @@ public:
 	 * os.PlayShowcase chung=<n> hong=<n> arguments, to play the showcase across heights and builds. */
 	int32 RosterOverride[2] = { -1, -1 };
 
+	/** The fighter an os.CameraPreset angle is placed from (0 Chung, 1 Hong), or -1 for the player's: os.PlayShowcase
+	 * from=chung|hong, to review a recording from either side. */
+	int32 ViewFromOverride = -1;
+
 private:
 	void FinishProof();
 	void DrawProofCaption(UCanvas* Canvas) const;
