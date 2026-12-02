@@ -42,6 +42,33 @@ The move's reach (`ReachCm` scaled by the attacker's height) bounds the contact:
 radius plus the alignment tolerance (8 cm) nothing connects, whatever the trace does. The tolerance is the only
 correction; it nudges a near miss into contact and never pulls an out-of-range attack in (GDD 1.7).
 
+## Scoring by collision
+
+With fighters on screen, points come from where the bodies really are, not from a predicted strike path. Each frame
+before the match steps, the greybox (`UOpenStanceCombatDebugSubsystem::PushFighterPoses`) hands the match each fighter's
+animated skeleton (`FOpenStanceMatchSim::SetFighterPose`, `FOpenStanceFighterPose`): the foot guards (between the foot and
+ball bones), the gloves (over the knuckles), the head, the spine and clavicles, and the arms. Then:
+
+- the strike sweeps along the animated foot guard of the throwing leg, or the glove further out toward the opponent;
+- the defender's head zone is a ball on the real head (the head bone, a little up the neck line, radius 7% of the height),
+  and the protector's shell sits on the real spine and clavicles, so a lean, sway or duck moves what can be hit;
+- in the plain guard posture the arms block where the animation holds them (upper arm and forearm capsules); the active
+  covers (closed guard, high block, leg check) keep their modelled limbs until they are animated;
+- the row's reach no longer gates a posed strike: only touching decides.
+
+A fighter with no skeleton showing (unit tests, a headless match) falls back to `SyntheticTip` and the zones on the root.
+The pose is the last evaluated one, so the sweep runs at most one frame behind the picture.
+
+## Knockdowns: falls and get-ups
+
+A knocked-down fighter falls by physics: its ragdoll (`/Game/Characters/Fighters/Ragdoll/PHYS_<mesh>`, built per match
+body by `Tools/Unreal/build_ragdolls.py`: 15 capsules, knees and elbows hinged one way) is pushed by the hit away from the
+attacker, at the head for a head kick or the chest for a body kick; a failed landing only lets go. It lands on the mat
+wherever the hit sends it. Once the get-up has just time to finish as the match stands the fighter up, the landed pose
+blends into the get-up for how the body lies (back, front, left or right side: `AS_GetUp_*`, hand-keyed by
+`Tools/Blender/build_getups.py` until FAL-11 to FAL-13 are captured), placed on the body; the fighter turns back to the
+opponent as it rises and stands where it fell. `os.PlayShowcase falls` shows a knockdown on each fighter.
+
 ## Head-kick height (Flexibility)
 
 A head kick goes to the defender's real head, never lower: `FOpenStanceHitRegistry::HeadKickHeightCm` puts its peak at

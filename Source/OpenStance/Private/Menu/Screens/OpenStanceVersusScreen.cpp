@@ -60,7 +60,7 @@ namespace
 		return Key == EKeys::Gamepad_FaceButton_Bottom || Key == EKeys::Enter || Key == EKeys::SpaceBar;
 	}
 
-	bool IsBackKey(const FKey& Key)
+	bool VersusIsBackKey(const FKey& Key)
 	{
 		return Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Escape || Key == EKeys::BackSpace;
 	}
@@ -70,12 +70,12 @@ namespace
 		return Key == EKeys::Gamepad_FaceButton_Left || Key == EKeys::R;
 	}
 
-	bool IsPreviousTabKey(const FKey& Key)
+	bool VersusIsPreviousTabKey(const FKey& Key)
 	{
 		return Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::Q || Key == EKeys::PageUp || Key == EKeys::LeftBracket;
 	}
 
-	bool IsNextTabKey(const FKey& Key)
+	bool VersusIsNextTabKey(const FKey& Key)
 	{
 		return Key == EKeys::Gamepad_RightShoulder || Key == EKeys::E || Key == EKeys::PageDown || Key == EKeys::RightBracket;
 	}
@@ -843,7 +843,7 @@ bool UOpenStanceVersusScreen::HandlePlayerKey(int32 Player, const FKey& Key)
 			OpenStanceVersus::Advance(Session, Player);
 		}
 	}
-	else if (IsBackKey(Key))
+	else if (VersusIsBackKey(Key))
 	{
 		if (OpenStanceVersus::Retreat(Session, Player) == OpenStanceVersus::EBackResult::LeaveScreen)
 		{
@@ -855,9 +855,9 @@ bool UOpenStanceVersusScreen::HandlePlayerKey(int32 Player, const FKey& Key)
 	{
 		OpenStanceVersus::RandomFighter(Session, Editing.GetValue());
 	}
-	else if ((IsPreviousTabKey(Key) || IsNextTabKey(Key)) && Editing.IsSet())
+	else if ((VersusIsPreviousTabKey(Key) || VersusIsNextTabKey(Key)) && Editing.IsSet())
 	{
-		OpenStanceVersus::SetCategory(Session, IsPreviousTabKey(Key) ? EOpenStanceSex::Male : EOpenStanceSex::Female);
+		OpenStanceVersus::SetCategory(Session, VersusIsPreviousTabKey(Key) ? EOpenStanceSex::Male : EOpenStanceSex::Female);
 	}
 	else
 	{

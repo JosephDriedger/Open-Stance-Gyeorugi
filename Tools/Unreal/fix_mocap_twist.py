@@ -22,6 +22,7 @@ wrists are straight, each hand turned about its forearm by the clip's pronation 
 forward (+Y) lies in the reference pose. Writes the tracks back and saves (Perforce: check the assets out first).
 With `dry` it only reports how much it would change. Log: Saved/Logs/fix_mocap_twist.txt.
 """
+import json
 import math
 import sys
 import traceback
@@ -153,6 +154,171 @@ def hip_raise_limit(pose):
     return max(0.0, out)
 
 
+BEND_TURN_MAX = math.radians(12.0)   # a knee or elbow's bend turns at most this much about the limb a frame (60 fps)
+
+
+def blend_dir(a, b, w, axis, prev, key):
+    """The direction w of the way from a to b, both square to axis, turned about axis (not added: two directions that
+    nearly oppose sum through zero, and the knee or elbow flipped round in one frame). The turn is unwrapped against
+    the last frame's (prev[key]) so it never jumps the other way round."""
+    a, b = unit(perp(a, axis)), unit(perp(b, axis))
+    if length(a) < 1e-6:
+        return b
+    if length(b) < 1e-6:
+        return a
+    ang = math.atan2(dot(cross(a, b), axis), dot(a, b))
+    last = prev.get(key)
+    if last is not None:
+        while ang - last > math.pi:
+            ang -= 2 * math.pi
+        while ang - last < -math.pi:
+            ang += 2 * math.pi
+    prev[key] = ang
+    out = unit(qrot(qaxis(axis, ang * w), a))
+    # and it turns no faster than BEND_TURN_MAX a frame about the limb: the hand-over from the toes to the captured bend
+    # happens in the 2-3 frames a kicking leg takes to lift, which still swung the knee half round in that time
+    last_out = prev.get(key + "_out")
+    if last_out is not None:
+        p = unit(perp(last_out, axis))
+        if length(p) > 1e-6:
+            d = math.atan2(dot(cross(p, out), axis), dot(p, out))
+            if abs(d) > BEND_TURN_MAX:
+                out = unit(qrot(qaxis(axis, math.copysign(BEND_TURN_MAX, d)), p))
+    prev[key + "_out"] = out
+    return out
+
+
+def arm_despike(paths):
+    """paths: {upper: [(elbow, wrist) relative to the shoulder, per frame]}. The solve sometimes jumps an arm to another
+    answer for a few frames (Hit_Head's left hand ~10 cm, there and back): where a joint's acceleration is far above
+    the clip's own around it, that stretch is replaced by a Gaussian-smoothed path (sigma 2 frames), eased in and out
+    over 4 frames, so the jump becomes a quick move. Returns {frame: {upper: (elbow, wrist)}} for the frames changed."""
+    out = {}
+    for upper, seq in paths.items():
+        n = len(seq)
+        if n < 7:
+            continue
+        flagged = set()
+        for j in (0, 1):
+            pts = [p[j] for p in seq]
+            acc = [0.0] + [length(add(sub(pts[i + 1], pts[i]), sub(pts[i - 1], pts[i]))) for i in range(1, n - 1)] + [0.0]
+            for i in range(1, n - 1):
+                around = sorted(acc[max(1, i - 7):max(1, i - 1)] + acc[i + 2:min(n - 1, i + 8)])
+                ref = around[len(around) // 2] if around else 0.0
+                if acc[i] > 1.5 and acc[i] > 5 * ref + 0.5:
+                    flagged.add(i)
+        if not flagged:
+            continue
+        gauss = [math.exp(-0.5 * (k / 2.0) ** 2) for k in range(-6, 7)]
+        def smoothed(i, j):
+            tot, acc_v = 0.0, (0.0, 0.0, 0.0)
+            for k, g in zip(range(-6, 7), gauss):
+                if 0 <= i + k < n:
+                    acc_v = add(acc_v, mul(seq[i + k][j], g)); tot += g
+            return mul(acc_v, 1.0 / tot)
+        # clusters of flagged frames, each widened by 4 frames, eased in and out
+        weight = [0.0] * n
+        for i in flagged:
+            for k in range(-6, 7):
+                if 0 <= i + k < n:
+                    weight[i + k] = max(weight[i + k], 1.0 if abs(k) <= 2 else smooth((6 - abs(k)) / 4.0))
+        for i in range(n):
+            if weight[i] > 0:
+                w = weight[i]
+                el = add(mul(seq[i][0], 1 - w), mul(smoothed(i, 0), w))
+                wr = add(mul(seq[i][1], 1 - w), mul(smoothed(i, 1), w))
+                out.setdefault(i, {})[upper] = (el, wr)
+    return out
+
+
+RETARGET = f"{REPO}/Resources/Mocap/Session_2026-11-23/Retarget"
+
+
+def kabsch(A, B):
+    """Rotation (3x3 rows) and translation taking points A onto B (lists of 3-tuples), least squares."""
+    n = len(A)
+    ca = mul(tuple(map(sum, zip(*A))), 1.0 / n)
+    cb = mul(tuple(map(sum, zip(*B))), 1.0 / n)
+    H = [[sum((a[i] - ca[i]) * (b[j] - cb[j]) for a, b in zip(A, B)) for j in range(3)] for i in range(3)]
+    # the rotation maximising trace(R H): Horn's quaternion method (no numpy in the editor's Python)
+    Sxx, Sxy, Sxz = H[0]; Syx, Syy, Syz = H[1]; Szx, Szy, Szz = H[2]
+    N = [[Sxx + Syy + Szz, Syz - Szy, Szx - Sxz, Sxy - Syx],
+         [Syz - Szy, Sxx - Syy - Szz, Sxy + Syx, Szx + Sxz],
+         [Szx - Sxz, Sxy + Syx, -Sxx + Syy - Szz, Syz + Szy],
+         [Sxy - Syx, Szx + Sxz, Syz + Szy, -Sxx - Syy + Szz]]
+    q = (1.0, 0.0, 0.0, 0.0)
+    shift = sum(abs(v) for row in N for v in row) + 1.0
+    M = [[N[i][j] + (shift if i == j else 0.0) for j in range(4)] for i in range(4)]
+    for _ in range(200):   # power iteration for the largest eigenvector
+        q2 = [sum(M[i][j] * q[j] for j in range(4)) for i in range(4)]
+        l = math.sqrt(sum(v * v for v in q2))
+        q = tuple(v / l for v in q2)
+    w, x, y, z = q
+    R = [[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+         [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+         [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]]
+    Rca = tuple(sum(R[i][j] * ca[j] for j in range(3)) for i in range(3))
+    return R, sub(cb, Rca)
+
+
+def apply_rt(R, T, p):
+    return add(tuple(sum(R[i][j] * p[j] for j in range(3)) for i in range(3)), T)
+
+
+def arm_goals(name, anim, nkeys, clip_len, opts):
+    """Where the markers say each hand should be, per key, and how much to pull it there: {frame: {upper: (goal,
+    pole, w)}}. From Retarget/<clip>_arms.json (Tools/MotionBuilder/retarget_c3d.py), its MotionBuilder frame fitted
+    onto the clip by the fighter's own shoulders, hands and pelvis. Only where a hand strays more than 6 cm beyond its
+    usual distance from the markers (full pull at 12 cm), eased over 8 frames either side."""
+    path = f"{RETARGET}/{name[len('AS_Mocap_'):]}_arms.json"
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except OSError:
+        return {}
+    rows = data["frames"]
+    # MotionBuilder is Y up; the clip in Unreal has the same numbers with Y and Z swapped (a mirror, which the fit below,
+    # a rotation, cannot make): swap first, then the fit only has to confirm it
+    yz = lambda p: (p[0], p[2], p[1])
+    if len(rows) < 3:
+        return {}
+    pairs_mb, pairs_ue, ue = [], [], []
+    for i in range(nkeys):
+        t = min(clip_len, clip_len * i / max(nkeys - 1, 1))
+        row = min(rows, key=lambda r: abs(r["t"] - t))
+        pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, t, opts)
+        get = lambda b: loc(unreal.AnimPoseExtensions.get_bone_pose(pose, b, WORLD))
+        now = {"pelvis": get("pelvis")}
+        for s, side in (("L", "l"), ("R", "r")):
+            now[s + "sh"], now[s + "hand"] = get(f"upperarm_{side}"), get(f"hand_{side}")
+            pairs_mb += [yz(row[s]["sh"]), yz(row[s]["hand"])]
+            pairs_ue += [now[s + "sh"], now[s + "hand"]]
+        pairs_mb.append(yz(row["pelvis"])); pairs_ue.append(now["pelvis"])
+        ue.append((row, now))
+    R, T = kabsch(pairs_mb, pairs_ue)
+    resid = sorted(length(sub(apply_rt(R, T, a), b)) for a, b in zip(pairs_mb, pairs_ue))
+    fit = resid[len(resid) // 2]
+    if fit > 2.0:
+        log(f"{name}: arm targets not used, the MotionBuilder frame does not fit the clip (median {fit:.1f} cm)")
+        return {}
+    out = {}
+    for s, upper in (("L", "upperarm_l"), ("R", "upperarm_r")):
+        goals = [(apply_rt(R, T, yz(row[s]["want"])), apply_rt(R, (0, 0, 0), yz(row[s]["pole"]))) for row, _ in ue]
+        err = [length(sub(now[s + "hand"], g)) for (row, now), (g, _) in zip(ue, goals)]
+        usual = sorted(err)[len(err) // 2]
+        raw = [smooth((e - usual - 6.0) / 6.0) for e in err]
+        if max(raw) <= 0:
+            continue
+        for i in range(len(raw)):
+            w = 0.0
+            for j in range(max(0, i - 8), min(len(raw), i + 9)):
+                k = abs(i - j) / 9.0
+                w = max(w, raw[j] * (1 - k * k * (3 - 2 * k)))
+            if w > 0:
+                out.setdefault(i, {})[upper] = (goals[i][0], goals[i][1], w, usual)
+        log(f"{name}: {upper} pulled to the markers on {sum(1 for r in raw if r > 0)} frames (usual {usual:.1f} cm, worst {max(err):.1f} cm; fit {fit:.1f} cm)")
+    return out
+
+
 def fix_pose(pose, frames, dz=0.0, t=0.0):
     """New world rotations for the limb bones of one pose: {bone: q}, plus the hand/foot world rotations to keep.
     dz raises the pelvis: each leg is re-solved from the raised hip to the ankle where it was."""
@@ -160,19 +326,31 @@ def fix_pose(pose, frames, dz=0.0, t=0.0):
     new = {}
     for thigh, calf, foot, ball, _ in LEGS:
         hip0, knee0, ank = loc(get(thigh)), loc(get(calf)), loc(get(foot))
+        fixed = frames.get("_arm_fix", {}).get(frames.get("_i"), {}).get(thigh)
+        if fixed:   # a jump in the solve, smoothed (arm_despike runs on the legs too)
+            knee0, ank = add(hip0, fixed[0]), add(hip0, fixed[1])
         hip = add(hip0, (0.0, 0.0, dz))
         lt, lc = length(sub(knee0, hip0)), length(sub(ank, knee0))
         line0 = unit(sub(ank, hip0))
         pole = perp(sub(knee0, hip0), line0)
         line = unit(sub(ank, hip))
         d = min(length(sub(ank, hip)), 0.9995 * (lt + lc))
+        # a lifted leg near full extension reaches softly: at a near-straight knee its offset from the hip-ankle line
+        # jumps with the smallest change of reach (the axe kick's knee swung 15 cm out and back in two frames). A foot
+        # on the floor is left exact.
+        full, start = lt + lc, 0.97 * (lt + lc)
+        lift = smooth((ank[2] - 15.0) / 10.0)
+        if d > start and lift > 0:
+            soft = start + (full - start) * (1 - math.exp(-(d - start) / (full - start)))
+            d = d + (soft - d) * lift
         # a knee tracks over its toes: on a standing leg the knee bends toward where the foot points (the retarget bowed
         # the knees outward toward the knee markers on the outside of the knee); on a lifted leg (chamber, spin), where
         # the toes say nothing about the knee, the captured bend is kept
         toes_p = perp(sub(loc(get(ball)), ank), line)
         cap = unit(perp(pole, line)) if length(pole) > 1e-6 else unit(toes_p)
         wt = smooth((abs(line[2]) - 0.5) / 0.3)
-        pole = unit(add(mul(unit(toes_p), wt), mul(cap, 1 - wt))) if length(toes_p) > 1e-6 else cap
+        prev = frames.setdefault("_prev", {})
+        pole = blend_dir(cap, toes_p, wt, line, prev, thigh + "_pole") if length(toes_p) > 1e-6 else cap
         a = (lt * lt - lc * lc + d * d) / (2 * d)
         knee = add(add(hip, mul(line, a)), mul(pole, math.sqrt(max(0.0, lt * lt - a * a))))
         at, ac = unit(sub(knee, hip)), unit(sub(ank, knee))
@@ -180,15 +358,33 @@ def fix_pose(pose, frames, dz=0.0, t=0.0):
         bend = length(bendv)
         toes = unit(perp(sub(loc(get(ball)), ank), line))
         w = smooth((bend - 1.0) / 3.0)   # cm off the hip-ankle line: under 1 cm the toes decide, over 4 cm the bend
-        front = unit(add(mul(unit(bendv), w), mul(toes, 1 - w))) if bend > 1e-6 else toes
-        if dot(front, toes) < -0.2 and w < 1:   # never let the straight-leg fallback flip the knee backwards
-            front = toes
+        front = blend_dir(toes, bendv, w, line, prev, thigh + "_front") if bend > 1e-6 else toes
         qt = frame_rotation(frames[thigh][0], frames[thigh][1], at, front)
         qc = frame_rotation(frames[calf][0], frames[calf][1], ac, front)
         new[thigh], new[calf] = qt, qc
         new[foot] = q_of(get(foot))   # the foot keeps its captured world rotation
     for upper, lower, hand, _ in ARMS:
         sh, el, wr = loc(get(upper)), loc(get(lower)), loc(get(hand))
+        fixed = frames.get("_arm_fix", {}).get(frames.get("_i"), {}).get(upper)
+        if fixed:   # a jump in the solve, smoothed (arm_despike)
+            el, wr = add(sh, fixed[0]), add(sh, fixed[1])
+        goal = frames.get("_arm_goal", {}).get(frames.get("_i"), {}).get(upper)
+        if goal:
+            # a hand the solve let stray from the markers: pulled toward where they put it (arm_goals), keeping the usual
+            # offset's worth of slack, the elbow bending toward the performer's elbow
+            g, gpole, w_g, usual = goal
+            off = sub(wr, g)
+            slack = mul(unit(off), min(length(off), usual)) if length(off) > 1e-6 else (0.0, 0.0, 0.0)
+            target = add(mul(wr, 1 - w_g), mul(add(g, slack), w_g))
+            lu, ll = length(sub(el, sh)), length(sub(wr, el))
+            line = unit(sub(target, sh))
+            d = min(length(sub(target, sh)), 0.98 * (lu + ll))
+            pole0 = perp(sub(el, sh), line)
+            pole1 = perp(gpole, line)
+            pole = blend_dir(pole0, pole1, w_g, line, frames.setdefault("_prev", {}), upper + "_goalpole") if length(pole0) > 1e-6 else unit(pole1)
+            wr = add(sh, mul(line, d))
+            a_ = (lu * lu - ll * ll + d * d) / (2 * d)
+            el = add(add(sh, mul(line, a_)), mul(pole, math.sqrt(max(0.0, lu * lu - a_ * a_))))
         tgt, wfn = frames.get("_hand_target"), frames.get("_hand_target_w")
         w_t = wfn(t) if wfn else 0.0
         if tgt and w_t > 0:
@@ -203,7 +399,40 @@ def fix_pose(pose, frames, dz=0.0, t=0.0):
             wr = add(sh, mul(line, d))
             a_ = (lu * lu - ll * ll + d * d) / (2 * d)
             el = add(add(sh, mul(line, a_)), mul(pole, math.sqrt(max(0.0, lu * lu - a_ * a_))))
-        if frames.get("_hang_arms"):
+        if frames.get("_thigh_hands"):
+            # the bow (reference video IMG_3124 4:24, take IDL-19): arms straight, the hands flat on the front and outer
+            # side of the thighs, sliding down toward the knees as the trunk bends. The hand goes to the point on the
+            # thigh's surface the straight arm reaches; the retarget had the arms folded onto the hips
+            side = "_l" if hand.endswith("_l") else "_r"
+            hip, knee_j = loc(get("thigh" + side)), loc(get("calf" + side))
+            other = loc(get("thigh" + ("_r" if side == "_l" else "_l")))
+            along = unit(sub(knee_j, hip))
+            outward = unit(perp(sub(hip, other), along))
+            front = unit(perp((0.0, 1.0, 0.0), along))
+            lu, ll = length(sub(el, sh)), length(sub(wr, el))
+            reach = THIGH_HAND_REACH * (lu + ll)   # arms near straight, as in the video
+            on = lambda t: add(add(hip, mul(sub(knee_j, hip), t)), add(mul(outward, THIGH_HAND_OUT), mul(front, THIGH_HAND_FRONT)))
+            lo, hi = 0.0, 1.25
+            if length(sub(on(lo), sh)) >= reach:
+                goal = on(lo)
+            elif length(sub(on(hi), sh)) <= reach:
+                goal = on(hi)
+            else:
+                for _ in range(30):
+                    mid_t = (lo + hi) / 2
+                    if length(sub(on(mid_t), sh)) < reach:
+                        lo = mid_t
+                    else:
+                        hi = mid_t
+                goal = on((lo + hi) / 2)
+            line = unit(sub(goal, sh))
+            d = min(length(sub(goal, sh)), 0.995 * (lu + ll))
+            pole = perp(sub(el, sh), line)
+            pole = unit(pole) if length(pole) > 1e-6 else unit(perp((0.0, -1.0, 0.0), line))   # elbows back
+            wr = add(sh, mul(line, d))
+            a_ = (lu * lu - ll * ll + d * d) / (2 * d)
+            el = add(add(sh, mul(line, a_)), mul(pole, math.sqrt(max(0.0, lu * lu - a_ * a_))))
+        elif frames.get("_hang_arms"):
             # arms that hung straight in the capture: reach the hand down the same line to near the full arm length,
             # the elbow bending in the plane it already bent in (the retarget had them folded onto the hips)
             lu, ll = length(sub(el, sh)), length(sub(wr, el))
@@ -220,7 +449,8 @@ def fix_pose(pose, frames, dz=0.0, t=0.0):
         bend = length(crease)
         old_front = qrot(q_of(get(upper)), frames[upper][1])
         w = smooth((bend - 1.0) / 3.0)
-        front = unit(add(mul(unit(crease), w), mul(unit(perp(old_front, au)), 1 - w))) if bend > 1e-6 else unit(perp(old_front, au))
+        prev = frames.setdefault("_prev", {})
+        front = blend_dir(perp(old_front, line), crease, w, line, prev, upper + "_front") if bend > 1e-6 else unit(perp(old_front, au))
         qu = frame_rotation(frames[upper][0], frames[upper][1], au, front)
         ql = frame_rotation(frames[lower][0], frames[lower][1], al, front)
         # a fighter's wrist is straight: the hand sits on the forearm as in the bind pose, turned about the forearm by
@@ -362,7 +592,11 @@ def finger_bones():
 HIP_RATIO = 1.10
 # Clips where the performer's arms hung straight at the sides (attention, the bow): the wrist markers sit a full arm's
 # length below the shoulders, but the retarget folded the character's elbows 60-70 degrees and put the hands on the hips.
-HANG_ARMS = ("Charyeot", "Bow")
+HANG_ARMS = ("Charyeot",)
+THIGH_HANDS = ("Bow",)    # hands on the thighs (fix_pose)
+THIGH_HAND_OUT = 6.0      # cm: the wrist off the thigh bone's line, outward and forward (the thigh's surface)
+THIGH_HAND_FRONT = 5.0
+THIGH_HAND_REACH = 0.995  # of the arm's length: about 11 degrees of elbow bend
 HANG_REACH = 0.97
 # Joon-bi: the performer held the fists low in front of the thighs (wrist markers ~21 cm to each side, 4-10 cm forward,
 # 12 cm below the pelvis centre); the retarget folded the elbows and put the hands on the hip bones. The wrists are
@@ -371,6 +605,70 @@ HANG_REACH = 0.97
 HAND_TARGETS = {"Joonbi": (21.0, 10.0, -12.0), "Joonbi_ToGuard": (21.0, 4.0, -12.0)}
 LEG_REACH = 0.995
 HIP_CURVE = "MocapHipRaise"
+
+
+def smooth_rebuilt(ws, frames):
+    """The rebuilt limbs, checked frame to frame: where a knee, ankle, elbow or wrist (from the rebuilt bone turns, from
+    the hip or shoulder) jumps for a frame or two, far above its motion around it, the limb's bones are turned toward
+    their Gaussian-averaged turn there (sigma 2 frames, eased over 4 either side). The hand-over of a knee's bend, the
+    soft reach and the hand pull can each turn a limb fast at one frame; this takes that out of the result itself.
+    Returns how many frames it changed."""
+    n = len(ws)
+    if n < 7:
+        return 0
+    chains = [(t, c, f) for t, c, f, _, _ in LEGS] + [(u, l, h) for u, l, h, _ in ARMS]
+    weight = {}
+    for upper, lower, end in chains:
+        a_u, a_l = frames[upper][0], frames[lower][0]
+        pts = []
+        for w in ws:
+            mid = qrot(w[upper], a_u)
+            pts.append((mid, add(mid, qrot(w[lower], a_l))))   # unit-length bones: directions are what jump
+        flagged = set()
+        for j in (0, 1):
+            p = [x[j] for x in pts]
+            acc = [0.0] + [length(add(sub(p[i + 1], p[i]), sub(p[i - 1], p[i]))) for i in range(1, n - 1)] + [0.0]
+            for i in range(2, n - 2):
+                around = sorted(acc[max(1, i - 7):i - 1] + acc[i + 2:min(n - 1, i + 8)])
+                ref = around[len(around) // 2] if around else 0.0
+                if acc[i] > 0.05 and acc[i] > 5 * ref + 0.01:   # unit bones: 0.05 is ~2 cm on a 40 cm bone
+                    flagged.add(i)
+        w_ = [0.0] * n
+        for i in flagged:
+            for k in range(-6, 7):
+                if 0 <= i + k < n:
+                    w_[i + k] = max(w_[i + k], 1.0 if abs(k) <= 2 else smooth((6 - abs(k)) / 4.0))
+        if any(w_):
+            weight[(upper, lower)] = w_
+    gauss = [math.exp(-0.5 * (k / 2.0) ** 2) for k in range(-6, 7)]
+    changed = set()
+    hand_of = {l: h for _, l, h, _ in ARMS}
+    for (upper, lower), w_ in weight.items():
+        before = [w[lower] for w in ws]
+        for bone in (upper, lower):
+            src = [w[bone] for w in ws]
+            for i in range(n):
+                if w_[i] <= 0:
+                    continue
+                q0 = src[i]
+                acc_q = (0.0, 0.0, 0.0, 0.0)
+                for k, g in zip(range(-6, 7), gauss):
+                    if 0 <= i + k < n:
+                        q = src[i + k]
+                        if sum(x * y for x, y in zip(q, q0)) < 0:
+                            q = tuple(-x for x in q)
+                        acc_q = tuple(x + g * y for x, y in zip(acc_q, q))
+                l = math.sqrt(sum(x * x for x in acc_q))
+                avg = tuple(x / l for x in acc_q)
+                ws[i][bone] = slerp_q(q0, avg, w_[i])
+                changed.add(i)
+        hand = hand_of.get(lower)
+        if hand:
+            # the wrist stays as rebuilt: the hand turns with its forearm
+            for i in range(n):
+                if w_[i] > 0 and hand in ws[i]:
+                    ws[i][hand] = qmul(ws[i][lower], qmul(qinv(before[i]), ws[i][hand]))
+    return len(changed)
 
 
 def fix_clip(name, frames_cache):
@@ -404,6 +702,7 @@ def fix_clip(name, frames_cache):
     else:
         frames["_hand_target_w"] = (lambda t: 1.0) if base in HAND_TARGETS else None
     frames["_hang_arms"] = any(name in (f"AS_Mocap_{c}", f"AS_Mocap_{c}_Mirror") for c in HANG_ARMS)
+    frames["_thigh_hands"] = any(name in (f"AS_Mocap_{c}", f"AS_Mocap_{c}_Mirror") for c in THIGH_HANDS)
     frames["_pronation"] = next((v for k, v in PRONATION.items() if name in (f"AS_Mocap_{k}", f"AS_Mocap_{k}_Mirror")), PRONATION_DEFAULT)
     nkeys = unreal.AnimationLibrary.get_num_keys(anim)
     length = anim.get_play_length()
@@ -425,10 +724,34 @@ def fix_clip(name, frames_cache):
             win = dzs[max(0, i - 5):i + 6]
             sm.append(min(sum(win) / len(win), min(win) + 0.5 * (sum(win) / len(win) - min(win))))
         dzs = sm
+    frames["_prev"] = {}   # blend_dir's turns, carried frame to frame through this clip
+    # the arms' paths through the clip, for smoothing jumps in the solve before the hinges are rebuilt
+    paths = {u: [] for u, _, _, _ in ARMS}   # and the legs (thigh: knee and ankle from the hip)
+    for i in range(nkeys):
+        pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, min(length, length * i / max(nkeys - 1, 1)), opts)
+        get = lambda b: loc(unreal.AnimPoseExtensions.get_bone_pose(pose, b, WORLD))
+        for upper, lower, hand, _ in ARMS:
+            sh = get(upper)
+            paths[upper].append((sub(get(lower), sh), sub(get(hand), sh)))
+        for thigh, calf, foot, _, _ in LEGS:
+            hip = get(thigh)
+            paths.setdefault(thigh, []).append((sub(get(calf), hip), sub(get(foot), hip)))
+    frames["_arm_fix"] = arm_despike(paths)
+    frames["_arm_goal"] = arm_goals(name, anim, nkeys, length, opts)
+    if frames["_arm_fix"]:
+        log(f"{name}: limb jumps smoothed over {len(frames['_arm_fix'])} frames")
+    poses, ws = [], []
     for i in range(nkeys):
         t = min(length, length * i / max(nkeys - 1, 1))
         pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, t, opts)
-        new_w = fix_pose(pose, frames, dzs[i], t)
+        frames["_i"] = i
+        poses.append(pose)
+        ws.append(fix_pose(pose, frames, dzs[i], t))
+    smoothed = smooth_rebuilt(ws, frames)
+    if smoothed:
+        log(f"{name}: rebuilt limb jumps smoothed over {smoothed} frames")
+    for i in range(nkeys):
+        pose, new_w = poses[i], ws[i]
         new_local = {}
         for b in ORDER:
             pw = new_w.get(PARENT[b])

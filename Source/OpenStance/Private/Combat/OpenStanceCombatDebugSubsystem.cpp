@@ -10,6 +10,7 @@
 #include "Combat/OpenStanceCombatOverlay.h"
 #include "Combat/OpenStanceCombatSettings.h"
 #include "Combat/OpenStanceGreyboxProof.h"
+#include "Combat/OpenStanceShowcaseMatch.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Canvas.h"
 #include "Debug/DebugDrawService.h"
@@ -17,7 +18,10 @@
 #include "Components/BoxComponent.h"
 #include "Animation/AnimSequence.h"
 #include "PhysicsEngine/PhysicsAsset.h"
+#include "ContentStreaming.h"
+#include "ShaderCompiler.h"
 #include "EngineUtils.h"
+#include "UObject/StrongObjectPtr.h"
 #include "GameFramework/PlayerStart.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -184,19 +188,28 @@ namespace
 	 */
 	UAnimSequenceBase* MirrorClip(UAnimSequenceBase* Clip)
 	{
-		static TMap<TWeakObjectPtr<UAnimSequenceBase>, TWeakObjectPtr<UAnimSequenceBase>> Mirrors;
+		// Held strongly: a weakly held mirror was garbage-collected between uses, the lookup then answered "no mirror",
+		// and the fighter fell back to the -1 scale, which flips the stance at once, unblended (the first frames of every
+		// step after a collection showed the legs swapped).
+		static TMap<TWeakObjectPtr<UAnimSequenceBase>, TStrongObjectPtr<UAnimSequenceBase>> Mirrors;
 		if (!Clip)
 		{
 			return nullptr;
 		}
-		if (const TWeakObjectPtr<UAnimSequenceBase>* Found = Mirrors.Find(Clip))
+		if (const TStrongObjectPtr<UAnimSequenceBase>* Found = Mirrors.Find(Clip))
 		{
-			return Found->Get();
+			if (Found->IsValid())
+			{
+				return Found->Get();
+			}
 		}
 		const FString Package = Clip->GetOutermost()->GetName() + TEXT("_Mirror");
 		const FString Name = Clip->GetName() + TEXT("_Mirror");
 		UAnimSequenceBase* Mirror = LoadObject<UAnimSequenceBase>(nullptr, *(Package + TEXT(".") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		Mirrors.Add(Clip, Mirror);
+		if (Mirror)
+		{
+			Mirrors.Add(Clip, TStrongObjectPtr<UAnimSequenceBase>(Mirror));
+		}
 		return Mirror;
 	}
 
@@ -373,6 +386,10 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		if (bShowcase)
 		{
 			Sim.RoundRules.CeremonySeconds = FOpenStanceRoundTuning().CeremonySeconds;   // the showcase opens with the ceremony
+			if (ShowcaseMatch.IsValid())
+			{
+				FOpenStanceShowcaseMatch::UseShowcaseRules(Sim);
+			}
 		}
 	}
 	else
@@ -639,8 +656,9 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 	}
 	FlatFootedLoop = LoadMocapClip(TEXT("Guard_FlatFooted"));
 	{
-		static const TCHAR* GetUps[6] = { TEXT("Back"), TEXT("Front"), TEXT("Side"), TEXT("Back_Mirror"), TEXT("Front_Mirror"), TEXT("Side_Mirror") };
-		for (int32 i = 0; i < 6; ++i)
+		static const TCHAR* GetUps[8] = { TEXT("Back"), TEXT("Front"), TEXT("Side"), TEXT("Back_Mirror"), TEXT("Front_Mirror"), TEXT("Side_Mirror"),
+			TEXT("Kneel"), TEXT("Kneel_Mirror") };
+		for (int32 i = 0; i < 8; ++i)
 		{
 			GetUpClips[i] = LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Animation/GetUps/AS_GetUp_%s.AS_GetUp_%s"), GetUps[i], GetUps[i]),
 				nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -1191,6 +1209,34 @@ bool UOpenStanceCombatDebugSubsystem::StartRagdoll(int32 Index, const FOpenStanc
 	return true;
 }
 
+namespace
+{
+	// AS_GetUp_Kneel (Tools/Blender/build_getups.py KNEEL_DOWN_S, KNEEL_HOLD_S): down on the knee by 0.80 s; the pose
+	// from there to 1.10 s is the hold, stretched over the time the fighter stays down; the rest is the rise.
+	constexpr float KneelDownSeconds = 0.80f;
+	constexpr float KneelHoldSeconds = 1.10f;
+}
+
+bool UOpenStanceCombatDebugSubsystem::StartKneel(int32 Index, const FOpenStanceFighterSim& Fighter)
+{
+	const bool bRightLead = Fighter.State.Stance == EOpenStanceStance::RightLead;
+	UAnimSequenceBase* Kneel = GetUpClips[bRightLead ? 7 : 6];
+	USkeletalMeshComponent* Body = FighterBodies.IsValidIndex(Index) ? FighterBodies[Index].Get() : nullptr;
+	if (!Kneel || !Body)
+	{
+		return false;
+	}
+	if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
+	{
+		Anim->ShowClip(Kneel, 0.0f, 0.15f);
+	}
+	FFallView& Fall = FallView[Index];
+	Fall = FFallView();
+	Fall.bKneeling = true;
+	Fall.GetUp = Kneel;
+	return true;
+}
+
 void UOpenStanceCombatDebugSubsystem::StartGetUp(int32 Index, const FOpenStanceFighterSim& Fighter, float SecondsLeft)
 {
 	USkeletalMeshComponent* Body = FighterBodies[Index];
@@ -1284,19 +1330,53 @@ bool UOpenStanceCombatDebugSubsystem::UpdateFall(int32 Index, const FOpenStanceF
 	const bool bDown = State == EOpenStanceCombatState::KnockedDown || State == EOpenStanceCombatState::Recovering;
 	if (!bDown)
 	{
-		if (Fall.bRagdoll || Fall.bGettingUp)
+		if (Fall.bRagdoll || Fall.bGettingUp || Fall.bKneeling)
 		{
 			EndFall(Index);   // up (or the round reset them): the normal view takes over
 		}
 		return false;
 	}
-	if (!Fall.bRagdoll && !Fall.bGettingUp && !StartRagdoll(Index, Fighter))
+	if (!Fall.bRagdoll && !Fall.bGettingUp && !Fall.bKneeling)
 	{
-		return false;
+		// The ragdoll is for a fall: a head kick, a hit taken in the air, or a failed landing. A body kick on the ground
+		// folds the fighter onto a knee instead.
+		const FOpenStanceFighterSim& Other = Sim.Fighters[1 - Index];
+		const bool bBodyShot = Fighter.Machine.GetKnockdownCause() == EOpenStanceKnockdownCause::Hit
+			&& !Fighter.Machine.WasKnockedDownAirborne() && Other.LastTarget != TEXT("Head");
+		if (!(bBodyShot && StartKneel(Index, Fighter)) && !StartRagdoll(Index, Fighter))
+		{
+			return false;
+		}
 	}
 	const FOpenStanceCombatTuning& Tuning = Fighter.Machine.Tuning;
 	const float Total = Tuning.KnockdownSeconds + Tuning.GetUpSeconds;
 	const float Elapsed = State == EOpenStanceCombatState::KnockedDown ? Fighter.Machine.GetStateElapsed() : Tuning.KnockdownSeconds + Fighter.Machine.GetStateElapsed();
+	if (Fall.bKneeling && Fall.GetUp)
+	{
+		// Sink at the clip's own speed, hold (the hold keys stretched over the time down), rise so it ends as the match
+		// stands the fighter up.
+		const float Length = Fall.GetUp->GetPlayLength();
+		const float RiseStart = FMath::Max(KneelDownSeconds + 0.2f, Total - (Length - KneelHoldSeconds));
+		float T;
+		if (Elapsed < KneelDownSeconds)
+		{
+			T = Elapsed;
+		}
+		else if (Elapsed < RiseStart)
+		{
+			T = KneelDownSeconds + (KneelHoldSeconds - KneelDownSeconds) * (Elapsed - KneelDownSeconds) / (RiseStart - KneelDownSeconds);
+		}
+		else
+		{
+			const float RiseLeft = FMath::Max(Total - RiseStart, 0.01f);
+			T = KneelHoldSeconds + (Length - KneelHoldSeconds) * FMath::Min((Elapsed - RiseStart) / RiseLeft, 1.0f);
+		}
+		if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(FighterBodies[Index]->GetAnimInstance()))
+		{
+			Anim->ShowClip(Fall.GetUp, FMath::Min(T, Length), 0.15f);
+		}
+		return true;
+	}
 	if (Fall.bRagdoll)
 	{
 		// Down until the get-up has just time to finish as the match stands the fighter up (at least a moment on the mat).
@@ -1442,7 +1522,15 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 		{
 			float GuardTime = 0.0f, GuardBlend = 0.0f;
 			UAnimSequenceBase* Guard = PickGuardClip(Index, Fighter, GuardTime, GuardBlend);
-			if (Guard && !bRightLead)
+			// The guard the kick was thrown from, all through it: a back-leg or spinning kick changes the stance when it
+			// lands, and switching the layer to the other stance's guard then swung both arms across (60 cm in a frame).
+			const int32 Serial = Fighter.Machine.GetAttackSerial();
+			if (LayerSerial[Index] != Serial)
+			{
+				LayerSerial[Index] = Serial;
+				bLayerRightLead[Index] = bRightLead;
+			}
+			if (Guard && !bLayerRightLead[Index])
 			{
 				// The captured guards are recorded right lead.
 				UAnimSequenceBase* Left = MirrorClip(Guard);
@@ -1724,15 +1812,44 @@ void UOpenStanceCombatDebugSubsystem::UpdateBodies()
 			}
 		}
 
-		// Spinning kicks turn the whole body round once; jump kicks leave the ground.
-		const float SpinDegrees = Attack && Attack->Row.bSpinning && !Attack->bFake ? 360.0f * Smooth01(SpinFraction) : 0.0f;
+		// Spinning kicks turn the whole body round once, for the placeholder clips; a captured spin kick turns in the clip
+		// itself (the spin side kick about 190 degrees, the tornado 430), so turning the fighter as well spun it twice and
+		// sent the kick off sideways. Jump kicks leave the ground.
+		bool bCapturedSpin = false;
+		if (Attack)
+		{
+			const FOpenStanceMoveRow& R = Attack->Row;
+			bCapturedSpin = Attack->Leg == EOpenStanceLegSide::Left ? (!R.LeftLegMontage.IsNull() || !R.LeftLegLeadMontage.IsNull())
+				: (!R.RightLegMontage.IsNull() || !R.RightLegLeadMontage.IsNull());
+		}
+		const float SpinDegrees = Attack && Attack->Row.bSpinning && !Attack->bFake && !bCapturedSpin ? 360.0f * Smooth01(SpinFraction) : 0.0f;
 		const float Lift = Attack && Attack->bJump ? 0.26f * H * FMath::Sin(PI * FMath::Clamp(Overall, 0.0f, 1.0f)) : 0.0f;
 
 		const FVector Facing0 = FVector(F.Motion.Facing.X, F.Motion.Facing.Y, 0.0).GetSafeNormal();
-		const FVector Facing = FQuat(FVector::UpVector, FMath::DegreesToRadians(SpinDegrees)).RotateVector(Facing0);
+		const FVector TargetFacing = FQuat(FVector::UpVector, FMath::DegreesToRadians(SpinDegrees)).RotateVector(Facing0);
+		const FVector TargetBase = ToWorld(F.Motion.Position, Lift);
+		// What shows follows the simulation exactly, except where it would jump: a facing that turns more than
+		// ShownTurnLimitDegrees or a place that moves more than ShownMoveLimitCm in a step (a spin cut short, the fighters
+		// set back after a break or a get-up) catches up at that rate instead of snapping there in one frame.
+		const UWorld* StepWorld = GetWorld();
+		const float StepScale = FMath::Clamp((StepWorld ? StepWorld->GetDeltaSeconds() : 1.0f / 60.0f) * 60.0f, 0.25f, 4.0f);
+		const float TargetYaw = FMath::RadiansToDegrees(FMath::Atan2(TargetFacing.Y, TargetFacing.X));
+		if (!bShownInit[Index])
+		{
+			ShownYaw[Index] = TargetYaw;
+			ShownBase[Index] = TargetBase;
+			bShownInit[Index] = true;
+		}
+		const float YawStep = FMath::FindDeltaAngleDegrees(ShownYaw[Index], TargetYaw);
+		const float YawLimit = ShownTurnLimitDegrees * StepScale;
+		ShownYaw[Index] = FMath::UnwindDegrees(ShownYaw[Index] + FMath::Clamp(YawStep, -YawLimit, YawLimit));
+		const FVector Move = TargetBase - ShownBase[Index];
+		const float MoveLimit = ShownMoveLimitCm * StepScale;
+		ShownBase[Index] = Move.Size() > MoveLimit ? ShownBase[Index] + Move.GetSafeNormal() * MoveLimit : TargetBase;
+		const FVector Facing(FMath::Cos(FMath::DegreesToRadians(ShownYaw[Index])), FMath::Sin(FMath::DegreesToRadians(ShownYaw[Index])), 0.0);
 		const FVector Right(-Facing.Y, Facing.X, 0.0);
 		const FQuat BodyRotation = FRotationMatrix::MakeFromXY(Facing, Right).ToQuat();
-		const FVector Base = ToWorld(F.Motion.Position, Lift);
+		const FVector Base = ShownBase[Index];
 		const FVector Up = FVector::UpVector;
 
 		const float Bob = FMath::Sin(F.Motion.BouncePhase * 2.0f * PI) * 0.012f * H;
@@ -2366,12 +2483,90 @@ namespace
 	}
 }
 
-bool UOpenStanceCombatDebugSubsystem::PlayShowcase(bool bQuitAfter)
+namespace
 {
-	BuildShowcaseTrack(ProofTrack);
+	/**
+	 * os.PlayShowcase falls: head kicks reaching the opponent's head, then a knockdown on each fighter by a head kick and
+	 * a body kick (the ragdoll falls from the hit, then the get-up from where it lies). Caption lines starting with '!'
+	 * are actions, not shown: "!knockdown <fighter> <Head|Trunk>" knocks that fighter (0 Chung, 1 Hong) down as if hit
+	 * there by the other.
+	 */
+	void BuildFallsTrack(FOpenStanceGreyboxProof::FTrack& Track)
+	{
+		Track = FOpenStanceGreyboxProof::FTrack();
+		const FOpenStanceFighterControls Idle;
+		const auto Hold = [&Track](float Seconds, const FOpenStanceFighterControls& Controls)
+		{
+			for (int32 Step = FMath::RoundToInt(Seconds * 60.0f); Step > 0; --Step)
+			{
+				Track.Chung.Add(Controls);
+			}
+		};
+		const auto Caption = [&Track](const TCHAR* Text) { Track.Captions.Emplace(Track.Chung.Num(), Text); };
+		const auto Kick = [&Hold, &Idle](float Stick, bool bHead, bool bBackLeg)
+		{
+			FOpenStanceFighterControls C;
+			C.bRB = bHead;
+			C.bRT = bBackLeg;
+			C.RightStick = FVector2D(Stick, 0.0f);
+			Hold(3.0f / 60.0f, C);
+			FOpenStanceFighterControls Release;
+			Release.bRB = bHead;
+			Release.bRT = bBackLeg;
+			Hold(2.0f / 60.0f, Release);
+			Hold(1.8f, Idle);
+		};
+		FOpenStanceFighterControls Forward;
+		Forward.LeftStick = FVector2D(0.0f, 1.0f);
+
+		Caption(TEXT("Opening ceremony"));
+		Hold(4.3f, Idle);
+		Caption(TEXT("Close in"));
+		Hold(0.9f, Forward);
+		Hold(0.4f, Idle);
+		Caption(TEXT("Lead-leg head roundhouse (RB + RS toward the lead leg): the foot reaches the opponent's head, Flexibility 70"));
+		Kick(1.0f, true, false);
+		Caption(TEXT("Back-leg head roundhouse (RB + RT + RS toward the back leg)"));
+		Kick(-1.0f, true, true);
+		Caption(TEXT("Hong knocked down by a head kick: the ragdoll falls from the hit, then gets up from where it lies"));
+		Caption(TEXT("!knockdown 1 Head"));
+		Hold(4.6f, Idle);
+		Caption(TEXT("Chung knocked down by a body kick: no ragdoll, he folds onto a knee and gets up"));
+		Caption(TEXT("!knockdown 0 Trunk"));
+		Hold(4.6f, Idle);
+		Caption(TEXT("Chung caught in the air: a jump kick hit mid-jump falls as a ragdoll"));
+		FOpenStanceFighterControls JumpTap;
+		JumpTap.bY = true;
+		Hold(2.0f / 60.0f, JumpTap);
+		Hold(2.0f / 60.0f, Idle);
+		Kick(1.0f, false, false);
+		Track.Captions.Emplace(Track.Chung.Num() - FMath::RoundToInt(1.8f * 60.0f) + 14, TEXT("!hit 0 Trunk"));   // mid-jump
+		Hold(3.4f, Idle);
+	}
+}
+
+bool UOpenStanceCombatDebugSubsystem::PlayShowcase(bool bQuitAfter, bool bFalls, bool bMatch)
+{
+	ShowcaseMatch.Reset();
+	if (bMatch)
+	{
+		// A real two-fighter match: the director drives both pads (FOpenStanceShowcaseMatch); no fixed track
+		ProofTrack = FOpenStanceGreyboxProof::FTrack();
+		ShowcaseMatch = MakeShared<FOpenStanceShowcaseMatch>();
+		ShowcaseMatch->LogSink = [](const FString& Line) { UE_LOG(LogOpenStanceCombat, Display, TEXT("%s"), *Line); };
+	}
+	else if (bFalls)
+	{
+		BuildFallsTrack(ProofTrack);
+	}
+	else
+	{
+		BuildShowcaseTrack(ProofTrack);
+	}
 	Sim.bInfiniteStamina = true;
 	ProofResult.Reset();
 	bShowcase = true;
+	ShowcaseWarmUpFrames = 0;
 	bQuitAfterShowcase = bQuitAfter;
 	ShowcaseQuitAt = 0.0;
 	bPlayingProof = true;
@@ -2933,6 +3128,33 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 	{
 		return;
 	}
+	if (bShowcase)
+	{
+		// The showcase's pose trace (Tools/Mocap/check_showcase_motion.py reads it): each fighter's key bones in world
+		// space and the clip it shows, once a frame, for finding pops, holds and jitter in the recording.
+		static const FName TraceBones[] = {TEXT("pelvis"), TEXT("head"), TEXT("hand_l"), TEXT("hand_r"), TEXT("lowerarm_l"),
+			TEXT("lowerarm_r"), TEXT("foot_l"), TEXT("foot_r"), TEXT("calf_l"), TEXT("calf_r")};
+		for (int32 Index = 0; Index < FighterBodies.Num(); ++Index)
+		{
+			const USkeletalMeshComponent* Body = FighterBodies[Index].Get();
+			if (!Body)
+			{
+				continue;
+			}
+			FString Line = FString::Printf(TEXT("ShowcasePose %llu %d"), (unsigned long long)GFrameCounter, Index);
+			for (const FName& Bone : TraceBones)
+			{
+				const FVector P = Body->GetSocketLocation(Bone);
+				Line += FString::Printf(TEXT(" %.2f %.2f %.2f"), P.X, P.Y, P.Z);
+			}
+			Line += FString::Printf(TEXT(" %d %d"), Body->IsSimulatingPhysics() ? 1 : 0, ProofFrame);
+			const UOpenStanceFighterAnimInstance* Fighter = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance());
+			const UAnimSequenceBase* Shown = Fighter ? Fighter->GetShownClip() : nullptr;
+			Line += FString::Printf(TEXT(" %s %.2f %s"), Shown ? *Shown->GetName() : TEXT("-"), Fighter ? Fighter->GetBlendAlpha() : 1.0f,
+				Body->GetRelativeScale3D().X < 0.0 ? TEXT("flipped") : TEXT("-"));
+			UE_LOG(LogOpenStanceCombat, Display, TEXT("%s"), *Line);
+		}
+	}
 
 	// The pause menu holds the match through the HUD's model: the simulation stops while it is paused.
 	UOpenStanceMatchModel* Model = nullptr;
@@ -3007,10 +3229,47 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 		FPlatformMisc::RequestExit(false);
 	}
 	PushFighterPoses();
+	if (bShowcase && bPlayingProof && ProofFrame == 0 && ShowcaseWarmUpFrames < 900)
+	{
+		// The showcase waits on its first frame until every material has its shaders and every texture its mips: run from
+		// the editor, a material still compiling draws as the grey default checker (the doboks did, for seconds). The
+		// encoder starts the video at the first caption, so these frames are left out.
+		bool bReady = true;
+#if WITH_EDITOR
+		if (GShaderCompilingManager && GShaderCompilingManager->GetNumRemainingJobs() > 0)
+		{
+			GShaderCompilingManager->FinishAllCompilation();
+			bReady = false;
+		}
+#endif
+		if (IStreamingManager::Get().StreamAllResources(0.0f) > 0)
+		{
+			bReady = false;
+		}
+		++ShowcaseWarmUpFrames;
+		if (!bReady || ShowcaseWarmUpFrames < 10)
+		{
+			Accumulator = 0.0f;
+		}
+	}
 	while (Accumulator >= CombatDebugFixedStepSeconds)
 	{
 		// os.PlayProof: the recorded script drives Chung, one entry per step, and Hong stands still.
-		if (bPlayingProof)
+		if (bPlayingProof && ShowcaseMatch.IsValid())
+		{
+			// os.PlayShowcase match: both fighters from the director
+			FOpenStanceFighterControls Both[2];
+			const bool bMore = ShowcaseMatch->Step(Sim, Both);
+			(PlayerIndex == 0 ? PlayerControls : OpponentControls) = Both[0];
+			(PlayerIndex == 0 ? OpponentControls : PlayerControls) = Both[1];
+			++ProofFrame;
+			if (!bMore)
+			{
+				ShowcaseMatch.Reset();
+				FinishProof();
+			}
+		}
+		else if (bPlayingProof)
 		{
 			if (!ProofTrack.Chung.IsValidIndex(ProofFrame))
 			{
@@ -3020,6 +3279,20 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 			{
 				for (const TPair<int32, FString>& Caption : ProofTrack.Captions)
 				{
+					if (Caption.Key == ProofFrame && (Caption.Value.StartsWith(TEXT("!knockdown")) || Caption.Value.StartsWith(TEXT("!hit"))))
+					{
+						// os.PlayShowcase falls: a hit on a fighter, as if the other's technique landed there ("!knockdown"
+						// knocks down, "!hit" is a Normal hit, which knocks down a fighter caught in the air)
+						TArray<FString> Parts;
+						Caption.Value.ParseIntoArrayWS(Parts);
+						const int32 Down = Parts.Num() > 1 ? FMath::Clamp(FCString::Atoi(*Parts[1]), 0, 1) : 1;
+						Sim.Fighters[1 - Down].LastTarget = Parts.Num() > 2 ? Parts[2] : FString(TEXT("Trunk"));
+						TArray<FOpenStanceCombatEvent> Events;
+						Sim.Fighters[Down].Machine.ApplyHit(Caption.Value.StartsWith(TEXT("!hit")) ? EOpenStanceReactionSeverity::Normal
+							: EOpenStanceReactionSeverity::Knockdown, Sim.Fighters[Down].State, Events);
+						UE_CLOG(bShowcase, LogOpenStanceCombat, Display, TEXT("Showcase action: %s"), *Caption.Value);
+						continue;
+					}
 					if (Caption.Key == ProofFrame)
 					{
 						ProofCaption = Caption.Value;
@@ -3403,7 +3676,7 @@ namespace
 		{
 			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
 			{
-				Subsystem->PlayShowcase(Args.Contains(TEXT("quit")));
+				Subsystem->PlayShowcase(Args.Contains(TEXT("quit")), Args.Contains(TEXT("falls")), Args.Contains(TEXT("match")));
 			}
 		}));
 

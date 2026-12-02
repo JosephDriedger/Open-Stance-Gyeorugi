@@ -1,0 +1,343 @@
+{
+  "fighter": "D:\\Open-Stance-Gyeorugi\\Saved\\MotionBuilder\\Fighter_Skeleton_3.fbx",
+  "fighter_sha256": "d9e3b3f70917d14197a0bc9edd47ade15ce4c2ba7697e7e34871bdd5df134332",
+  "calibration": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_FTW_28_Mirror.c3d",
+  "trial": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\BoundaryCheck_Mirror.c3d",
+  "plot_fps": 60,
+  "passed": true,
+  "character": "OpenStance_Medium_Sparring",
+  "rest_ball_height_cm": 1.05,
+  "tpose_rotation_deg": {
+    "upperarm_l": 52.7,
+    "lowerarm_l": 36.6,
+    "hand_l": 8.1,
+    "upperarm_r": 52.7,
+    "lowerarm_r": 36.6,
+    "hand_r": 8.1
+  },
+  "tpose_residual": {
+    "l": [
+      0.9999999999999999,
+      -1.6134526302228595e-08,
+      -5.750407805630481e-09
+    ],
+    "r": [
+      -0.9999999999997319,
+      7.222826620933382e-07,
+      1.2107952586163386e-07
+    ]
+  },
+  "marker_labels": [
+    "C7",
+    "CLAV",
+    "LANK",
+    "LASI",
+    "LBHD",
+    "LELB",
+    "LFHD",
+    "LFIN",
+    "LFRM",
+    "LHEE",
+    "LHIP",
+    "LKNE",
+    "LMT5",
+    "LPSI",
+    "LSHO",
+    "LTHI",
+    "LTIB",
+    "LTOE",
+    "LUPA",
+    "LWRA",
+    "LWRB",
+    "RANK",
+    "RASI",
+    "RBHD",
+    "RELB",
+    "RFHD",
+    "RFIN",
+    "RFRM",
+    "RHEE",
+    "RHIP",
+    "RKNE",
+    "RMT5",
+    "RPSI",
+    "RSHO",
+    "RTHI",
+    "RTIB",
+    "RTOE",
+    "RUPA",
+    "RWRA",
+    "RWRB",
+    "STRN",
+    "T10"
+  ],
+  "calibration_frame_120hz": 107,
+  "optical_yaw_deg": 84.64592066409247,
+  "facing_check": {
+    "pelvis_forward": [
+      0.1513394577071166,
+      -0.2729325537699244,
+      0.9500548350666623
+    ],
+    "left": [
+      0.9989512025517858,
+      0.03497641126410627,
+      -0.02954903679352121
+    ],
+    "pelvis_marker_skew_deg": 9.1,
+    "pelvis_tilt_deg": 15.8
+  },
+  "joint_centres_cm": {
+    "LHip": [
+      10.83,
+      85.27,
+      2.01
+    ],
+    "LKnee": [
+      15.86,
+      52.83,
+      -2.91
+    ],
+    "LAnkle": [
+      34.86,
+      13.37,
+      0.64
+    ],
+    "LFoot": [
+      22.88,
+      3.44,
+      -0.84
+    ],
+    "LShoulder": [
+      16.22,
+      140.17,
+      -8.37
+    ],
+    "LElbow": [
+      44.14,
+      127.27,
+      -7.52
+    ],
+    "LWrist": [
+      72.74,
+      135.91,
+      1.3
+    ],
+    "RHip": [
+      -7.38,
+      84.63,
+      2.55
+    ],
+    "RKnee": [
+      -15.08,
+      52.02,
+      -3.87
+    ],
+    "RAnkle": [
+      -18.66,
+      7.82,
+      -5.45
+    ],
+    "RFoot": [
+      -20.73,
+      1.92,
+      12.42
+    ],
+    "RShoulder": [
+      -14.68,
+      141.21,
+      -5.16
+    ],
+    "RElbow": [
+      -43.71,
+      127.53,
+      -5.79
+    ],
+    "RWrist": [
+      -70.51,
+      137.45,
+      2.5
+    ],
+    "Hips": [
+      1.72,
+      88.95,
+      2.28
+    ],
+    "Chest": [
+      1.43,
+      116.13,
+      -1.27
+    ],
+    "Waist": [
+      1.58,
+      102.54,
+      0.51
+    ],
+    "Neck": [
+      0.93,
+      142.3,
+      -0.79
+    ],
+    "Head": [
+      -0.35,
+      159.43,
+      -0.82
+    ],
+    "LCollar": [
+      3.89,
+      134.71,
+      -0.79
+    ],
+    "RCollar": [
+      -2.11,
+      134.71,
+      -0.79
+    ]
+  },
+  "performer_estimates_cm": {
+    "head_marker_height": 168.4,
+    "pelvis_width_asis": 25.4,
+    "left_leg": 77.1,
+    "right_leg": 78.5,
+    "left_arm": 61.9,
+    "right_arm": 61.9
+  },
+  "calibration_arm_droop_deg": {
+    "L": 4.3,
+    "R": 3.9
+  },
+  "segment_lengths_cm": {
+    "thigh": 33.7,
+    "shank": 44.2,
+    "upperarm": 31.4,
+    "forearm": 30.5,
+    "hip_half_width": 9.1,
+    "shoulder_half_width": 15.5
+  },
+  "calibration_arm_direction": {
+    "L": [
+      0.983,
+      -0.074,
+      0.168
+    ],
+    "R": [
+      -0.989,
+      -0.067,
+      0.136
+    ]
+  },
+  "actor_fit_error_cm": {
+    "Hips": 0.0,
+    "Waist": 0.0,
+    "Chest": 0.0,
+    "Neck": 0.0,
+    "Head": 0.0,
+    "LHip": 0.0,
+    "LKnee": 0.0,
+    "LAnkle": 0.0,
+    "LFoot": 0.0,
+    "LCollar": 0.0,
+    "LShoulder": 0.0,
+    "LElbow": 0.0,
+    "LWrist": 0.0,
+    "RHip": 0.0,
+    "RKnee": 0.0,
+    "RAnkle": 0.0,
+    "RFoot": 0.0,
+    "RCollar": 0.0,
+    "RShoulder": 0.0,
+    "RElbow": 0.0,
+    "RWrist": 0.0
+  },
+  "markers_assigned": 42,
+  "markers_unassigned": [],
+  "snap_returned": false,
+  "snap_pose": "calibration",
+  "offsets_kept_after_redefine": true,
+  "zero_marker_offsets": [],
+  "optical_roots_after_trial_import": 1,
+  "trial_range_120hz": [
+    376,
+    580
+  ],
+  "trial_frames_120hz": 205,
+  "floor_lift_cm": 0.02,
+  "lowest_ball_height_cm": 1.03,
+  "bone_vs_marker_distance": {
+    "pelvis": {
+      "median_cm": 18.2,
+      "p95_cm": 18.5,
+      "max_cm": 18.5
+    },
+    "head": {
+      "median_cm": 13.2,
+      "p95_cm": 19.6,
+      "max_cm": 19.7
+    },
+    "foot_l": {
+      "median_cm": 4.4,
+      "p95_cm": 4.8,
+      "max_cm": 4.8
+    },
+    "foot_r": {
+      "median_cm": 3.6,
+      "p95_cm": 4.3,
+      "max_cm": 4.5
+    },
+    "hand_l": {
+      "median_cm": 4.6,
+      "p95_cm": 5.4,
+      "max_cm": 5.5
+    },
+    "hand_r": {
+      "median_cm": 7.6,
+      "p95_cm": 8.2,
+      "max_cm": 8.2
+    }
+  },
+  "left_right_swapped_samples": 0,
+  "samples_checked": 52,
+  "foot_bone_height_cm": {
+    "l": {
+      "min": 13.7,
+      "median": 14.1
+    },
+    "r": {
+      "min": 8.9,
+      "median": 9.4
+    }
+  },
+  "worst_foot_frame_120hz": 461,
+  "arms_targets": "BoundaryCheck_Mirror_arms.json",
+  "baked_root": {
+    "was": "RIG_Body_Medium",
+    "scaling": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "rotation": [
+      -90.00000762939453,
+      -0.0,
+      0.0
+    ]
+  },
+  "editable_fbx": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\BoundaryCheck_Mirror_Actor.fbx",
+  "baked_fbx": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Retarget\\BoundaryCheck_Mirror_Baked.fbx",
+  "reopened": {
+    "take": "BoundaryCheck_Mirror",
+    "seconds": 1.7,
+    "pelvis_rot_keys": 103,
+    "pelvis_start_cm": [
+      -9.7,
+      76.6,
+      7.8
+    ],
+    "pelvis_end_cm": [
+      -9.5,
+      79.6,
+      6.8
+    ]
+  },
+  "fighter_unchanged": true
+}

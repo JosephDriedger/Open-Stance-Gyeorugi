@@ -435,6 +435,35 @@ try:
     worst = max(samples, key=lambda s: s['foot_l'] + s['foot_r'])
     report['worst_foot_frame_120hz'] = worst['frame']
 
+    # Where each hand should be, every plotted frame, for Tools/Unreal/fix_mocap_twist.py to pull a hand back where the
+    # solve let it stray from the markers (Punch_ClinchBreak's left hand 59 cm): the performer's wrist from their
+    # shoulder marker, scaled to the fighter's arm (the clip's median ratio), placed on the fighter's shoulder, and the
+    # elbow's side as a pole. Positions are MotionBuilder world cm (Y up); with them the fighter's own shoulder, hand and
+    # pelvis, which the Unreal side fits its frame to.
+    arm_b = {s: (FBFindModelByLabelName(f'upperarm_{s.lower()}'), B[f'hand_{s.lower()}']) for s in 'LR'}
+    rows, ratio = [], {'L': [], 'R': []}
+    for f in range(s0, s0 + nframes, step):
+        goto_frame(f)
+        Q = {k: world(m) for k, m in mk.items()}
+        row = {'t': round((f - s0) / 120.0, 5), 'pelvis': world(B['pelvis'])}
+        for s in 'LR':
+            sh, hand = world(arm_b[s][0]), world(arm_b[s][1])
+            wrist = mean(Q[s + 'WRA'], Q[s + 'WRB'])
+            rel = sub(wrist, Q[s + 'SHO'])
+            row[s] = {'sh': sh, 'hand': hand, 'rel': rel, 'elbow_rel': sub(Q[s + 'ELB'], Q[s + 'SHO'])}
+            if norm(rel) > 1e-3:
+                ratio[s].append(norm(sub(hand, sh)) / norm(rel))
+        rows.append(row)
+    k = {s: sorted(v)[len(v) // 2] if v else 1.0 for s, v in ratio.items()}
+    for row in rows:
+        for s in 'LR':
+            r = row[s]
+            r['want'] = [a + b * k[s] for a, b in zip(r['sh'], r['rel'])]
+            r['pole'] = r.pop('elbow_rel')
+            del r['rel']
+    (OUT / f'{STEM}_arms.json').write_text(json.dumps({'fps': 120 // step, 'arm_ratio': k, 'frames': rows}), encoding='utf-8')
+    report['arms_targets'] = f'{STEM}_arms.json'
+
     # 9. Save editable scene, then a baked character-only file
     print('STAGE 9', flush=True)
     (OUT / f'{STEM}_report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')

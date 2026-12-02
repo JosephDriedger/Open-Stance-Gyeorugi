@@ -1,6 +1,12 @@
 """Record the captured-footwork showcase in the game and encode it as an MP4 with its captions.
 
-    py -I Tools/Mocap/make_showcase_video.py [--record] [--out Saved/Videos/Mocap_Showcase.mp4]
+    py -I Tools/Mocap/make_showcase_video.py [--record] [--falls] [--out Saved/Videos/Mocap_Showcase.mp4]
+
+--match records os.PlayShowcase match: a real two-fighter match driven by both pads that throws every technique in the
+move table at least once, with the footwork, guards, defences and each kind of knockdown, to Saved/Videos/Match_Showcase.mp4
+(Tools/Mocap/check_showcase_motion.py then checks it for joints jumping between frames).
+
+--falls records os.PlayShowcase falls instead (head kicks, then a knockdown and get-up on each fighter) to Saved/Videos/Falls_Showcase.mp4.
 
 --record runs the game offscreen (L_TrainingDojang, 1920x1080, a fixed 60 fps with -benchmark, every frame dumped with
 -dumpmovie) with `os.PlayShowcase quit`, which plays a match opening and a scripted Chung through the captured clips
@@ -25,12 +31,12 @@ LOG = ROOT / 'Saved/Logs/MocapShowcase.log'
 FPS = 60
 
 
-def record():
+def record(track=''):
     shutil.rmtree(FRAMES, ignore_errors=True)
     cmd = [EDITOR, str(ROOT / 'OpenStance.uproject'), '/Game/Maps/L_TrainingDojang', '-game', '-RenderOffscreen',
            '-ResX=1920', '-ResY=1080', '-windowed', f'-benchmark', f'-fps={FPS}', '-dumpmovie', '-nosound', '-unattended',
-           f'-log={LOG.name}', '-ExecCmds=os.PlayShowcase quit']
-    subprocess.run(cmd, timeout=900, check=False)
+           f'-log={LOG.name}', f'-ExecCmds=os.PlayShowcase {track} quit'.replace('  ', ' ')]
+    subprocess.run(cmd, timeout=1800, check=False)
 
 
 def captions():
@@ -60,15 +66,24 @@ def ts(frame):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--record', action='store_true')
-    ap.add_argument('--out', default=str(ROOT / 'Saved/Videos/Mocap_Showcase.mp4'))
+    ap.add_argument('--falls', action='store_true', help='the head kicks and knockdowns track (os.PlayShowcase falls)')
+    ap.add_argument('--match', action='store_true', help='a real two-fighter match covering every technique (os.PlayShowcase match)')
+    ap.add_argument('--out', default=None)
     a = ap.parse_args()
+    a.out = a.out or str(ROOT / ('Saved/Videos/Match_Showcase.mp4' if a.match else 'Saved/Videos/Falls_Showcase.mp4' if a.falls
+                                 else 'Saved/Videos/Mocap_Showcase.mp4'))
     if a.record:
-        record()
+        record('match' if a.match else 'falls' if a.falls else '')
     frames = sorted(FRAMES.glob('MovieFrame*.png'))
     if not frames:
         raise SystemExit('no frames: run with --record')
     first = int(frames[0].stem[len('MovieFrame'):])
     caps = captions()
+    # the showcase holds its first step until shaders and textures are ready (grey default materials until then): the
+    # video starts at its first caption
+    if caps and caps[0][0] > first:
+        frames = [f for f in frames if int(f.stem[len('MovieFrame'):]) >= caps[0][0]]
+        first = caps[0][0]
     ass = ['[Script Info]', 'ScriptType: v4.00+', 'PlayResX: 1920', 'PlayResY: 1080', '',
            '[V4+ Styles]',
            'Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginV',

@@ -71,6 +71,7 @@ bool FOpenStanceCombatMachine::Enter(EOpenStanceCombatState To, FOpenStanceFight
 	if (To == S::IdleMovement)
 	{
 		Cause = EOpenStanceKnockdownCause::None;
+		bKnockdownAirborne = false;
 	}
 
 	FOpenStanceCombatEvent& Event = OutEvents.AddDefaulted_GetRef();
@@ -245,7 +246,10 @@ void FOpenStanceCombatMachine::ApplyHit(EOpenStanceReactionSeverity Severity, FO
 		return;
 	}
 
-	const S Target = Severity == EOpenStanceReactionSeverity::Normal ? S::HitReaction
+	// A fighter caught in the air (in a jumping technique) has no footing to take the hit on: it is knocked down.
+	const bool bAirborne = bHasAttack && Attack.bJump;
+	const S Target = bAirborne ? S::KnockedDown
+		: Severity == EOpenStanceReactionSeverity::Normal ? S::HitReaction
 		: Severity == EOpenStanceReactionSeverity::Heavy ? S::Staggered
 		: S::KnockedDown;
 
@@ -254,13 +258,14 @@ void FOpenStanceCombatMachine::ApplyHit(EOpenStanceReactionSeverity Severity, FO
 	if (Target == S::KnockedDown)
 	{
 		Cause = EOpenStanceKnockdownCause::Hit;
+		bKnockdownAirborne = bAirborne;
 	}
 	if (Enter(Target, State, OutEvents) && Target == S::KnockedDown)
 	{
 		FOpenStanceCombatEvent& Down = OutEvents.AddDefaulted_GetRef();
 		Down.Type = EOpenStanceCombatEventType::KnockedDown;
 		Down.Cause = EOpenStanceKnockdownCause::Hit;
-		Down.Severity = Severity;
+		Down.Severity = bAirborne ? EOpenStanceReactionSeverity::Knockdown : Severity;
 		Down.bFoulFall = false;
 	}
 }
@@ -295,6 +300,7 @@ void FOpenStanceCombatMachine::ResetForRound(FOpenStanceFighterState& State, TAr
 	EndAttack();
 	CooldownLeft = 0.0f;
 	Cause = EOpenStanceKnockdownCause::None;
+	bKnockdownAirborne = false;
 	if (State.CombatState != S::IdleMovement)
 	{
 		Enter(S::IdleMovement, State, OutEvents, true);
@@ -359,6 +365,7 @@ void FOpenStanceCombatMachine::Tick(float DeltaSeconds, FOpenStanceFighterState&
 			{
 				// A failed landing: the fighter falls without being hit, and the referee will call a Falling penalty.
 				Cause = EOpenStanceKnockdownCause::FailedLanding;
+				bKnockdownAirborne = false;
 				EndAttack();
 				if (Enter(S::KnockedDown, State, OutEvents))
 				{

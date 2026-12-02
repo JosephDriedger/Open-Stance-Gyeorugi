@@ -83,6 +83,9 @@ public:
 	/** The most the arm contact moves an elbow or a hand (cm). */
 	static constexpr float ArmContactCapCm = 35.0f;
 
+	/** The arms' push off the protector eases to each frame's need over about this (seconds), so it cannot step. */
+	static constexpr float ArmContactEaseSeconds = 0.05f;
+
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;

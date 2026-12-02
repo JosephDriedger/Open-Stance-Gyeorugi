@@ -21,7 +21,7 @@ DEST = "/Game/Animation/GetUps"
 BODY = "/Game/Characters/Fighters/Export/MH_FighterBase_Body"
 EAL = unreal.EditorAssetLibrary
 LOG = open(f"{REPO}/Saved/Logs/import_getups.txt", "w", encoding="utf-8")
-NAMES = ["Back", "Front", "Side", "Back_Mirror", "Front_Mirror", "Side_Mirror"]
+NAMES = ["Back", "Front", "Side", "Kneel", "Back_Mirror", "Front_Mirror", "Side_Mirror", "Kneel_Mirror"]
 
 
 def log(*parts):

@@ -20,6 +20,7 @@ class UStaticMeshComponent;
 class USceneComponent;
 class USkeletalMeshComponent;
 class UAnimSequenceBase;
+class FOpenStanceShowcaseMatch;
 
 /** How the second fighter behaves while the AI does not exist yet (os.AIMode). */
 UENUM()
@@ -114,7 +115,7 @@ public:
 	 * and changes guard, with a caption for each, while Hong stands in guard. With bQuitAfter the game exits two seconds
 	 * after the script ends (for recording with -benchmark -fps=30 -dumpmovie).
 	 */
-	bool PlayShowcase(bool bQuitAfter);
+	bool PlayShowcase(bool bQuitAfter, bool bFalls = false, bool bMatch = false);
 
 private:
 	void FinishProof();
@@ -336,12 +337,15 @@ private:
 	bool UpdateFall(int32 Index, const struct FOpenStanceFighterSim& Fighter);
 	bool StartRagdoll(int32 Index, const struct FOpenStanceFighterSim& Fighter);
 	void StartGetUp(int32 Index, const struct FOpenStanceFighterSim& Fighter, float SecondsLeft);
+	/** A body-kick knockdown: no ragdoll, the fighter sinks onto a knee, stays down, and rises (AS_GetUp_Kneel). */
+	bool StartKneel(int32 Index, const struct FOpenStanceFighterSim& Fighter);
 	void EndFall(int32 Index);
 
 	struct FFallView
 	{
 		bool bRagdoll = false;
 		bool bGettingUp = false;
+		bool bKneeling = false;
 		double GetUpStart = 0.0;
 		float GetUpRate = 1.0f;
 		float StartYaw = 0.0f;
@@ -349,9 +353,25 @@ private:
 	};
 	FFallView FallView[2];
 
-	/** The get-ups: Back, Front, Side, then their _Mirror (right lead; lying on the left side). */
+	/** os.PlayShowcase match: the director driving both fighters (FOpenStanceShowcaseMatch), while it plays. */
+	TSharedPtr<FOpenStanceShowcaseMatch> ShowcaseMatch;
+
+	/** Each fighter's facing (degrees) and place as shown, eased where the simulation jumps (see the per-step update). */
+	float ShownYaw[2] = { 0.0f, 0.0f };
+	FVector ShownBase[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	bool bShownInit[2] = { false, false };
+	static constexpr float ShownTurnLimitDegrees = 20.0f;   // per 60 Hz step
+	static constexpr float ShownMoveLimitCm = 12.0f;
+	/** The kick each fighter's guard arm layer belongs to (its attack serial) and the stance it was thrown from. */
+	int32 LayerSerial[2] = { -1, -1 };
+	bool bLayerRightLead[2] = { true, true };
+
+	/** Frames os.PlayShowcase has waited for shaders and textures before its first step. */
+	int32 ShowcaseWarmUpFrames = 0;
+
+	/** The get-ups: Back, Front, Side, then their _Mirror (right lead; lying on the left side); then Kneel, Kneel_Mirror. */
 	UPROPERTY(Transient)
-	TObjectPtr<UAnimSequenceBase> GetUpClips[6];
+	TObjectPtr<UAnimSequenceBase> GetUpClips[8];
 
 	/** The mat a falling body lands on (an invisible floor under the arena). */
 	UPROPERTY(Transient)

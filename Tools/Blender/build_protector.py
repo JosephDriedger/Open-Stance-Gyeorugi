@@ -10,7 +10,8 @@ Asian Games 2018, Grand Prix and Olympic photos):
     wings from the belt up to the shoulder blades (BACK_TOP above the armpit), parted over the spine by LACING_GAP.
     The hem sits on the belt all the way round (HEM over its top). Edges are rounded.
   - Bound_Edge: an ivory binding round every edge of the shell.
-  - Shoulder_Strap_l/_r (STRAPS, off): webbing straps over the shoulders; in competition they sit under the collar.
+  - Shoulder_Strap_l/_r (STRAPS): padded white straps over the shoulders, over the dobok, from the front panel's top to
+    the back wings, each piped along both edges in the shell's colour (Rio 2016 Olympic reference photo, Daedo hogu).
   - Crossed_Back_Lacing: cords laced across the gap over the spine.
   - Panel_Stitching: two stitched lines across the front panel.
 The materials are the old protector's (the shell's colour follows MatchSide). Every part rides spine_04 alone (a rigid
@@ -48,7 +49,10 @@ BACK_START = 128.0   # degrees from straight ahead where the back wing starts ri
 BACK_CURVE = 38.0    # degrees over which it rises to its top, near the lacing
 COLUMNS, ROWS = 160, 40
 EDGE_ROUND = .004
-STRAPS = False
+STRAPS = True
+STRAP_WIDTH = .075    # the padded strap, at 175 cm
+STRAP_THICK = .010
+STRAP_PIPING = .0035  # radius of the coloured piping along each edge
 
 rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE' and o.name.startswith('RIG_Body_'))
 pose_position = rig.data.pose_position
@@ -348,7 +352,10 @@ def strap(side):
         if p.z > min(p_front.z, p_back.z):
             pts.append(p)
     pts.append(p_back)
-    width = .05 * SCALE
+    width = STRAP_WIDTH * SCALE
+    thick = STRAP_THICK * SCALE
+    # the padded strap lies on the jacket: lift its centre line by its thickness so it pads outward, not into the jacket
+    pts = [p if k in (0, len(pts) - 1) else p + Vector((0, 0, thick)) for k, p in enumerate(pts)]
     bmw = bmesh.new()
     rows_ = []
     for p in pts:
@@ -357,32 +364,77 @@ def strap(side):
         bmw.faces.new((a[0], b[0], b[1], a[1]))
     o = new_object('Shoulder_Strap_' + side, bmw, [BINDING])
     sol = o.modifiers.new('Thick', 'SOLIDIFY')
-    sol.thickness, sol.offset, sol.use_rim = .004 * SCALE, -1.0, True
+    sol.thickness, sol.offset, sol.use_rim = thick, -1.0, True
+    bev = o.modifiers.new('Round', 'BEVEL')
+    bev.width, bev.segments, bev.limit_method = thick * .45, 2, 'ANGLE'
     with bpy.context.temp_override(object=o, active_object=o):
-        bpy.ops.object.modifier_move_to_index(modifier='Thick', index=0)
-        bpy.ops.object.modifier_apply(modifier='Thick')
-    return o
+        for name in ('Thick', 'Round'):
+            bpy.ops.object.modifier_apply(modifier=name)
+    # the side's colour piped along both long edges, as on the panel's top edge
+    edges = [[p + Vector((s * width / 2, 0, 0)) for p in pts] for s in (-1, 1)]
+    pipe = tube('Shoulder_Strap_Piping_' + side, edges, STRAP_PIPING * SCALE, LEATHER)
+    return o, pipe
 
 
-# The straps sit under the dobok's collar in competition and do not show (reference photos); left out, so nothing can
-# float off the shoulders.
-straps = [strap('l'), strap('r')] if STRAPS else []
+# Worn over the dobok, in plain view (Rio 2016 reference): padded white straps with coloured piping.
+straps = []
+if STRAPS:
+    for sd in 'lr':
+        straps.extend(strap(sd))
+strap_sides = [o.name[-1] for o in straps]
 
-# --- weights: spine_04 for all; the straps blend to their clavicle over the top of the shoulder --------------------
+# --- weights: spine_04 for all; over the top of the shoulder the straps take the jacket's own weights ---------------
+# A strap lies on the jacket, so where it leaves the shell it moves as the jacket under it does (the shoulder there
+# follows the upper arm when the lead arm comes up in a guard; clavicle-only straps sank 1-1.5 cm into it).
 parts = [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith(PREFIX)]
 for o in parts:
     o.vertex_groups.clear()
     g = o.vertex_groups.new(name='spine_04')
     g.add([v.index for v in o.data.vertices], 1.0, 'REPLACE')
-for o, side in zip(straps, 'lr'):
-    clav = o.vertex_groups.new(name='clavicle_' + side)
+bones = {b.name for b in rig.data.bones}
+jmw = world(jacket)
+jgroups = {g.index: g.name for g in jacket.vertex_groups if g.name in bones}
+jacket.data.calc_loop_triangles()
+jtri = [tuple(t.vertices) for t in jacket.data.loop_triangles]
+jco = [jmw @ v.co for v in jacket.data.vertices]
+jfull = BVHTree.FromPolygons(jco, jtri, all_triangles=True)
+
+
+def vertex_weights(i):
+    return {jgroups[ge.group]: ge.weight for ge in jacket.data.vertices[i].groups if ge.group in jgroups and ge.weight > 0}
+
+
+def jacket_weights(p):
+    """The jacket's bone weights on its surface nearest p (barycentric over that triangle), normalised."""
+    hit, _n, fi, _d = jfull.find_nearest(p)
+    if hit is None:
+        return {'clavicle_' + side: 1.0}
+    a, b, c = (jco[i] for i in jtri[fi])
+    v0, v1, v2 = b - a, c - a, hit - a
+    d00, d01, d11, d20, d21 = v0.dot(v0), v0.dot(v1), v1.dot(v1), v2.dot(v0), v2.dot(v1)
+    den = d00 * d11 - d01 * d01 or 1e-12
+    bv = (d11 * d20 - d01 * d21) / den
+    bw_ = (d00 * d21 - d01 * d20) / den
+    acc = {}
+    for i, f in zip(jtri[fi], (1.0 - bv - bw_, bv, bw_)):
+        for name, x in vertex_weights(i).items():
+            acc[name] = acc.get(name, 0.0) + max(f, 0.0) * x
+    total = sum(acc.values())
+    return {k: v / total for k, v in acc.items()} if total > 0 else {'clavicle_' + side: 1.0}
+
+
+for o, side in zip(straps, strap_sides):
     spine = o.vertex_groups['spine_04']
     mw = world(o)
     for v in o.data.vertices:
         p = mw @ v.co
         w = max(0.0, min(1.0, (p.z - (armpit + FRONT_TOP * SCALE)) / (.05 * SCALE)))
-        clav.add([v.index], w, 'REPLACE')
-        spine.add([v.index], 1.0 - w, 'REPLACE')
+        weights = {'spine_04': 1.0 - w}
+        if w > 0:
+            for name, x in jacket_weights(p).items():
+                weights[name] = weights.get(name, 0.0) + w * x
+        for name, x in weights.items():
+            (o.vertex_groups.get(name) or o.vertex_groups.new(name=name)).add([v.index], x, 'REPLACE')
 
 rig.data.pose_position = pose_position
 report = {'parts': [o.name for o in parts], 'shell_vertices': len(shell.data.vertices), 'scale': round(SCALE, 3),
