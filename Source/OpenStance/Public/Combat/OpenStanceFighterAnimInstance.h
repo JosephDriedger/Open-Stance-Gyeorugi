@@ -62,6 +62,27 @@ public:
 	 */
 	void SetKickReach(UAnimSequenceBase* Kick, bool bLeftLeg, float ImpactTime, float TargetHeightCm);
 
+	/** Where the opponent's body is, for the kick's contact stop (SetKickContact). Component space, cm. */
+	struct FKickContact
+	{
+		bool bValid = false;
+		FVector TrunkAxis = FVector::ZeroVector;   // a point on the protector's vertical axis (the spine)
+		float TrunkRadius = 0.0f;                 // protector radius plus the foot guard's
+		float BeltZ = 0.0f;                       // below this the foot is not stopped (legs pass legs)
+		float HeadBottomZ = 0.0f;                 // above this the head ball stops it instead of the protector
+		FVector Head = FVector::ZeroVector;
+		float HeadRadius = 0.0f;                  // head ball radius plus the foot guard's
+	};
+
+	/**
+	 * The kick's contact stop: while the kick set by SetKickReach shows, a kicking foot that would go inside the opponent's
+	 * protector (a vertical cylinder from BeltZ to HeadBottomZ) or head ball stops where the line from the hip to it first
+	 * meets them, and the leg bends to it by the same two-bone IK. A kick thrown from too close then lands on the body
+	 * instead of passing through it, and never ends up behind the opponent. Call it every frame with the kick; an invalid
+	 * Contact turns it off.
+	 */
+	void SetKickContact(const FKickContact& Contact);
+
 	/**
 	 * Blends from a held pose into whatever shows: LocalPose (local bone transforms, by the mesh's bone index) at first,
 	 * fading to the clip over BlendSeconds. A knocked-down fighter gets up from where its ragdoll landed this way.
@@ -123,6 +144,7 @@ private:
 	bool bReachLeftLeg = false;
 	float ReachImpactTime = 0.0f;
 	float ReachTargetCm = 0.0f;
+	FKickContact KickContact;
 
 	/** SetPoseSnapshot: the held pose and how far its blend has run. */
 	TArray<FTransform> Snapshot;
