@@ -36,7 +36,9 @@ placeholder montages. The starting numbers are provisional and tuned in playtest
 passed, so an animation is never cut off: if the startup, active and recovery phases end sooner, the fighter is free to move
 but cannot throw until the animation ends (`GetCooldownLeft`, and a rejected attack says `cooldown`). Cancel windows still
 chain early on purpose, and a fake leaves no cooldown. Placeholder rows use the phases plus 0.15 s (jump rows 0.05 s more);
-set it to the montage length when the mocap lands. 0 means the three phases are the whole animation.
+set it to the montage length when the mocap lands. 0 means the three phases are the whole animation. Captured rows
+(both legs' montages set) hold the clip length, which is the three phases: `Tools/Mocap/prepare_takes.py` cuts each
+take to them, and the clip plays stretched over the phases, so the placeholder tail would only leave a dead gap after it.
 
 ## Runtime state
 

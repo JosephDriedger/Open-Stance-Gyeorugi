@@ -77,7 +77,9 @@ approved input (GDD 9.4) are not registered.
 
 Kicks without RT use the lead leg. The left stick moves the fighter, the Menu button pauses, and L3 and R3 are unused
 in v1.0. The spin hook requires RT, because the back leg throws it; its gesture is a half circle down, from either
-side, mirrored like any back-leg kick (GDD 7.2).
+side, mirrored like any back-leg kick (GDD 7.2). The spin side kick is thrown by the back leg too, with or without RT:
+its Down, Up has no side to mirror, and it turns on the lead foot as every capture of it does
+(`FOpenStanceMatchSim::Start`). Not specified in the GDD yet.
 
 ## Axe kick (GDD 7.2)
 
@@ -86,7 +88,7 @@ Down`, always to the head, from either side and with either leg (RT for the back
 
 ## Landing and switching sides (not yet in the GDD)
 
-Every back-leg kick (RT), and the spin side and spin hook kicks, land with the other leg in front: the sides switch as the
+Every back-leg kick (RT, and the spin side and spin hook kicks, which always throw the back leg) lands with the other leg in front: the sides switch as the
 recovery begins, with the same animated switch as the A button, never an instant mirror. The GDD does not say this yet; it
 needs a line in 7.4 or 8.7 if it stays.
 

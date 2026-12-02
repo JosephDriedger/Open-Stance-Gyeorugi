@@ -42,8 +42,13 @@ namespace
 		}
 	}
 
-	/** The kicks that spin the fighter half a turn, so they land with the sides switched. */
-	bool LandsFacingFront(EOpenStanceTechnique Technique)
+	/**
+	 * The spinning kicks turn on the lead foot and throw the back leg, with or without RT, and land with the sides
+	 * switched like any back-leg kick. The spin hook needs RT anyway (GDD 9.2); the spin side kick's Down, Up has no side,
+	 * so its leg is set here. Every capture of both (Session 2026-11-23) throws the back leg; a lead leg played the clip
+	 * from the other stance and flipped the feet as it started and as it ended.
+	 */
+	bool ThrownByBackLeg(EOpenStanceTechnique Technique)
 	{
 		return Technique == EOpenStanceTechnique::SpinSide || Technique == EOpenStanceTechnique::SpinHook;
 	}
@@ -585,6 +590,13 @@ void FOpenStanceMatchSim::Start(int32 Index, const FOpenStanceInputEvent& Event)
 		return;
 	}
 
+	FOpenStanceInputEvent Thrown = Event;
+	if (ThrownByBackLeg(Technique))
+	{
+		Thrown.Leg = F.State.GetBackLeg();
+		Thrown.LegRole = EOpenStanceLegRole::Back;
+	}
+
 	FOpenStanceAttackRequest Request;
 	Request.MoveName = RowName;
 	Request.Row = *Row;
@@ -595,8 +607,8 @@ void FOpenStanceMatchSim::Start(int32 Index, const FOpenStanceInputEvent& Event)
 		Request.Row.StartupSeconds += Extra;
 		Request.Row.AnimationSeconds += Extra;
 	}
-	Request.Leg = Event.Leg;
-	Request.LegRole = Event.LegRole;
+	Request.Leg = Thrown.Leg;
+	Request.LegRole = Thrown.LegRole;
 	Request.bFake = bFake;
 	Request.bJump = Event.bJump;
 
@@ -605,7 +617,7 @@ void FOpenStanceMatchSim::Start(int32 Index, const FOpenStanceInputEvent& Event)
 	{
 		F.LastMove = bFake ? Row->DisplayName + TEXT(" (fake)") : Row->DisplayName;
 		F.LastTarget = Target == EOpenStanceTarget::Head ? TEXT("Head") : TEXT("Trunk");
-		F.LastLeg = LegText(Event);
+		F.LastLeg = LegText(Thrown);
 		F.LastResult = bFake ? TEXT("fake") : TEXT("in flight");
 		F.bContactThisAttack = false;
 	}
@@ -832,7 +844,9 @@ void FOpenStanceMatchSim::RunTraces(int32 Index)
 	const FOpenStanceFighterBody Body = F.GetBody();
 	const float HeadHeight = FOpenStanceHitRegistry::HeadKickHeightCm(Body, D.GetBody(), bEqualTerms ? 70 : F.FlexibilityAttribute, Hits);
 	F.HeadKickHeightCm = HeadHeight;
-	FVector Tip = FOpenStanceHitRegistry::SyntheticTip(Body, FVector(F.Motion.Facing.X, F.Motion.Facing.Y, 0.0), Attack->Row, Progress, Hits, Attack->Leg, HeadHeight);
+	F.TrunkKickHeightCm = FOpenStanceHitRegistry::TrunkKickHeightCm(Body, D.GetBody(), Hits);
+	const float KickHeight = Attack->Row.Target == EOpenStanceTarget::Head ? F.HeadKickHeightCm : F.TrunkKickHeightCm;
+	FVector Tip = FOpenStanceHitRegistry::SyntheticTip(Body, FVector(F.Motion.Facing.X, F.Motion.Facing.Y, 0.0), Attack->Row, Progress, Hits, Attack->Leg, KickHeight);
 	if (F.Pose.bValid)
 	{
 		// Collision, not prediction: the animated foot guard, or the glove further out toward the opponent.
@@ -932,12 +946,12 @@ void FOpenStanceMatchSim::StepFighter(int32 Index, float DeltaSeconds, const FOp
 	F.Machine.Tick(DeltaSeconds, F.State, Match, Events);
 	for (const FOpenStanceCombatEvent& Event : Events)
 	{
-		// A back-leg kick, and a spin side or spin hook kick, land with the other leg in front: the sides switch as the
-		// recovery begins, the same animated switch as the A button. Not specified in the GDD yet; see Combat_Input.md.
+		// A back-leg kick (the spin side and spin hook always are) lands with the other leg in front: the sides switch as
+		// the recovery begins, the same animated switch as the A button. Not specified in the GDD yet; see Combat_Input.md.
 		if (Event.Type == EOpenStanceCombatEventType::ActiveEnded && Event.To == EOpenStanceCombatState::AttackRecovery && !F.Motion.bSwitching)
 		{
 			const FOpenStanceAttackRequest* Landing = F.Machine.GetCurrentAttack();
-			if (Landing && !Landing->bFake && (Landing->LegRole == EOpenStanceLegRole::Back || LandsFacingFront(Landing->Row.Technique)))
+			if (Landing && !Landing->bFake && Landing->LegRole == EOpenStanceLegRole::Back)
 			{
 				F.Motion.bSwitching = true;
 				F.Motion.SwitchElapsed = 0.0f;

@@ -240,6 +240,10 @@ struct OPENSTANCE_API FOpenStanceFighterSim
 	 * through each attack for the animation to bend the kicking leg to. */
 	float HeadKickHeightCm = 0.0f;
 
+	/** Where this fighter's body kick peaks, cm above its root: on the opponent's protector, whatever their heights
+	 * (FOpenStanceHitRegistry::TrunkKickHeightCm). Updated through each attack, as HeadKickHeightCm. */
+	float TrunkKickHeightCm = 0.0f;
+
 	/** Attacks this fighter blocked or evaded this match, for the overlay and Results. */
 	int32 Blocks = 0;
 

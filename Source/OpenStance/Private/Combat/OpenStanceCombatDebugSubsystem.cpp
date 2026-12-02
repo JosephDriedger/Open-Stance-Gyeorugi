@@ -1499,20 +1499,23 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
 	{
 		Anim->ShowClip(Clip, Time, Blend);
-		// A head kick reaches the height the match gives it: the defender's real head, plus what this fighter's
-		// Flexibility allows (FOpenStanceHitRegistry::HeadKickHeightCm). The kicking leg bends to it around the impact,
-		// which the clip (retimed to the row's phases) puts in the middle of the active phase. Not for a feint.
+		// A kick reaches the height the match gives it from the defender's body, so a difference in height never makes it
+		// miss or land in the wrong zone: a head kick the defender's real head, plus what this fighter's Flexibility allows
+		// (FOpenStanceHitRegistry::HeadKickHeightCm), a body kick the defender's protector (TrunkKickHeightCm). The kicking
+		// leg bends to it around the impact, which the clip (retimed to the row's phases) puts in the middle of the active
+		// phase. Not for a feint.
 		UAnimSequenceBase* ReachClip = nullptr;
 		bool bReachLeft = false;
 		float ReachImpact = 0.0f, ReachTarget = 0.0f;
-		if (Attack && bKick && !Attack->bFake && Attack->Row.Target == EOpenStanceTarget::Head)
+		if (Attack && bKick && !Attack->bFake)
 		{
 			const FOpenStanceMoveRow& Row = Attack->Row;
 			ReachClip = Clip;
 			ReachImpact = Clip->GetPlayLength() * (Row.StartupSeconds + 0.5f * Row.ActiveSeconds) / FMath::Max(Row.GetTotalSeconds(), 0.01f);
 			// Under a -1 scale (no mirrored clip) the skeleton's legs show the other way round.
 			bReachLeft = (Attack->Leg == EOpenStanceLegSide::Left) != (bMirror && !Mirrored);
-			ReachTarget = Fighter.HeadKickHeightCm / FMath::Max(static_cast<float>(FMath::Abs(Body->GetComponentScale().Z)), 0.01f);
+			const float KickHeight = Row.Target == EOpenStanceTarget::Head ? Fighter.HeadKickHeightCm : Fighter.TrunkKickHeightCm;
+			ReachTarget = KickHeight / FMath::Max(static_cast<float>(FMath::Abs(Body->GetComponentScale().Z)), 0.01f);
 		}
 		Anim->SetKickReach(ReachClip, bReachLeft, ReachImpact, ReachTarget);
 		// A kick is thrown from whatever guard the fighter holds, and holds it: the arms keep the guard loop (in the
@@ -1812,18 +1815,18 @@ void UOpenStanceCombatDebugSubsystem::UpdateBodies()
 			}
 		}
 
-		// Spinning kicks turn the whole body round once, for the placeholder clips; a captured spin kick turns in the clip
-		// itself (the spin side kick about 190 degrees, the tornado 430), so turning the fighter as well spun it twice and
-		// sent the kick off sideways. Jump kicks leave the ground.
-		bool bCapturedSpin = false;
+		// Spinning kicks turn the whole body round once, and jump kicks lift it off the ground, for the placeholder clips
+		// only. A captured spin kick turns in the clip itself (the spin side kick about 190 degrees, the tornado 430), and a
+		// captured jump kick leaves the floor in the clip (the pelvis rises 25 to 45 cm, the feet up to 73 cm): turning or
+		// lifting the fighter as well spun it twice or threw it about twice as high. Captured means the montage that plays
+		// for this throw (lead or back leg), the same choice the clip above makes.
+		bool bCaptured = false;
 		if (Attack)
 		{
-			const FOpenStanceMoveRow& R = Attack->Row;
-			bCapturedSpin = Attack->Leg == EOpenStanceLegSide::Left ? (!R.LeftLegMontage.IsNull() || !R.LeftLegLeadMontage.IsNull())
-				: (!R.RightLegMontage.IsNull() || !R.RightLegLeadMontage.IsNull());
+			bCaptured = !Attack->Row.ResolveMontage(Attack->Leg, Attack->Leg == F.State.GetLeadLeg(), false).IsNull();
 		}
-		const float SpinDegrees = Attack && Attack->Row.bSpinning && !Attack->bFake && !bCapturedSpin ? 360.0f * Smooth01(SpinFraction) : 0.0f;
-		const float Lift = Attack && Attack->bJump ? 0.26f * H * FMath::Sin(PI * FMath::Clamp(Overall, 0.0f, 1.0f)) : 0.0f;
+		const float SpinDegrees = Attack && Attack->Row.bSpinning && !Attack->bFake && !bCaptured ? 360.0f * Smooth01(SpinFraction) : 0.0f;
+		const float Lift = Attack && Attack->bJump && !bCaptured ? 0.26f * H * FMath::Sin(PI * FMath::Clamp(Overall, 0.0f, 1.0f)) : 0.0f;
 
 		const FVector Facing0 = FVector(F.Motion.Facing.X, F.Motion.Facing.Y, 0.0).GetSafeNormal();
 		const FVector TargetFacing = FQuat(FVector::UpVector, FMath::DegreesToRadians(SpinDegrees)).RotateVector(Facing0);
@@ -1877,7 +1880,8 @@ void UOpenStanceCombatDebugSubsystem::UpdateBodies()
 		// The throwing limb reaches for the trace's tip.
 		if (Attack && Blend > 0.0f)
 		{
-			const FVector Tip = FOpenStanceHitRegistry::SyntheticTip(F.GetBody(), Facing0, Attack->Row, 1.0f, Sim.Hits, Attack->Leg, F.HeadKickHeightCm) + Origin + Up * Lift;
+			const FVector Tip = FOpenStanceHitRegistry::SyntheticTip(F.GetBody(), Facing0, Attack->Row, 1.0f, Sim.Hits, Attack->Leg,
+				Attack->Row.Target == EOpenStanceTarget::Head ? F.HeadKickHeightCm : F.TrunkKickHeightCm) + Origin + Up * Lift;
 			const bool bRightSide = Attack->Leg == EOpenStanceLegSide::Right;
 			if (Attack->Row.Limb == EOpenStanceStrikeLimb::Glove)
 			{
