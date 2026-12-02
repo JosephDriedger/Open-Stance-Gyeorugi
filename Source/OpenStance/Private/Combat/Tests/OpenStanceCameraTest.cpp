@@ -1,4 +1,6 @@
 #include "Combat/OpenStanceCameraDirector.h"
+#include "Combat/OpenStanceCameraPresets.h"
+#include "Combat/OpenStanceReferee.h"
 #include "Combat/OpenStanceMatchSim.h"
 #include "Combat/OpenStanceMoveData.h"
 #include "Misc/AutomationTest.h"
@@ -257,6 +259,36 @@ bool FOpenStanceCameraSplitTest::RunTest(const FString& Parameters)
 	const FOpenStanceCameraFrame Two = Halves[1].FrameCombat(Rig.Sim, 1);
 	TestTrue(TEXT("player 1's camera is behind Chung"), One.Position.X < -100.0);
 	TestTrue(TEXT("player 2's camera is behind Hong"), Two.Position.X > 100.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceCameraRefereeSideTest, "OpenStance.Camera.RefereeNeverInTheWay", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceCameraRefereeSideTest::RunTest(const FString& Parameters)
+{
+	// The side-on and corner shots go on the far side of the line from the referee, on either player's camera: player 2's
+	// spin-score cut, ceremony, break and results had been filmed through the referee's back.
+	FCameraRig Rig;
+	Rig.Place(FVector2D(-100.0, 0.0), FVector2D(100.0, 0.0));
+	FOpenStanceReferee Referee;
+	const FVector2D RefereeAt = Referee.GetTarget(Rig.Sim, 0);
+	for (const TCHAR* Name : { TEXT("SideBroadcast"), TEXT("SideHigh"), TEXT("ThreeQuarterCorner"), TEXT("HighJudge") })
+	{
+		const FOpenStanceCameraPreset* Preset = OpenStanceCameraPresets::Find(Name);
+		if (!TestNotNull(FString::Printf(TEXT("%s exists"), Name), Preset))
+		{
+			continue;
+		}
+		for (int32 Player = 0; Player < 2; ++Player)
+		{
+			Rig.Director.RefereeSideOf = 0;
+			const FOpenStanceCameraFrame Frame = Rig.Director.FramePreset(*Preset, Rig.Sim, Player);
+			TestTrue(FString::Printf(TEXT("%s on player %d's camera is on the far side from the referee"), Name, Player + 1),
+				Frame.Position.Y * RefereeAt.Y < 0.0);
+		}
+	}
+	// A shot behind a fighter still follows that fighter.
+	const FOpenStanceCameraPreset* Behind = OpenStanceCameraPresets::Find(TEXT("BehindShoulder"));
+	TestTrue(TEXT("player 2's behind shot is behind Hong"), Behind && Rig.Director.FramePreset(*Behind, Rig.Sim, 1).Position.X > 100.0);
 	return true;
 }
 

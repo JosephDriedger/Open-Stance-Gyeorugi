@@ -74,6 +74,9 @@ public:
 		float HeadRadius = 0.0f;                  // head ball radius plus the foot guard's
 		FVector BodyAim = FVector::ZeroVector;    // where a body kick aims: the protector's front (KickTarget_Body)
 		float AimRadius = 0.0f;                   // how far from BodyAim the ankle stops (half the foot guard)
+		FVector Leg[2][3];                        // each leg's thigh, calf and foot bones: below the belt the foot passes beside them
+		float ThighRadius = 0.0f;                 // thigh capsule radius plus half the foot guard
+		float ShinRadius = 0.0f;                  // shin capsule radius plus half the foot guard
 	};
 
 	/**

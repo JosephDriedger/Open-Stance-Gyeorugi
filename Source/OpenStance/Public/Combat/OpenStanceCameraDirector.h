@@ -80,6 +80,13 @@ class OPENSTANCE_API FOpenStanceCameraDirector
 public:
 	FOpenStanceCameraTuning Tuning;
 
+	/**
+	 * The fighter whose left of the line the referee stands on (FOpenStanceReferee::GetTarget), or -1. The presets
+	 * framed on the fighters' midpoint (side-on and corner shots) are placed from this fighter, so they stay on the far
+	 * side from the referee whoever's camera it is: player 2's split-screen shots had been filmed through the referee.
+	 */
+	int32 RefereeSideOf = -1;
+
 	/** Starts from the combat shot, ignoring any contacts the simulation already has. */
 	void Reset(const FOpenStanceMatchSim& Sim);
 

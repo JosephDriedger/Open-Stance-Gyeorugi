@@ -63,8 +63,10 @@ void FOpenStanceCameraDirector::Reset(const FOpenStanceMatchSim& Sim)
 FOpenStanceCameraFrame FOpenStanceCameraDirector::FramePreset(const FOpenStanceCameraPreset& Preset, const FOpenStanceMatchSim& Sim, int32 PlayerIndex) const
 {
 	FOpenStanceCameraFrame Frame;
-	const FOpenStanceFighterSim& Player = Sim.Fighters[PlayerIndex];
-	const FOpenStanceFighterSim& Opponent = Sim.Fighters[1 - PlayerIndex];
+	// A shot on the midpoint goes on the far side from the referee (RefereeSideOf); a shot behind a fighter follows them.
+	const int32 From = Preset.Anchor == EOpenStanceCameraAnchor::Midpoint && (RefereeSideOf == 0 || RefereeSideOf == 1) ? RefereeSideOf : PlayerIndex;
+	const FOpenStanceFighterSim& Player = Sim.Fighters[From];
+	const FOpenStanceFighterSim& Opponent = Sim.Fighters[1 - From];
 	OpenStanceCameraPresets::Pose(Preset, Floor(Player), Floor(Opponent), Frame.Position, Frame.Rotation);
 	Frame.FieldOfViewDeg = Preset.FieldOfViewDeg;
 
