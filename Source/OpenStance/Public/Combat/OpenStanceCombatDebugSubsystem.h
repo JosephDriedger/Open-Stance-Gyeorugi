@@ -414,6 +414,13 @@ private:
 	/** A was down on the last tick, so one press skips one break. */
 	bool bPrevSkipBreak = false;
 
+	/** The round whose break has put the pause menu up (0: none yet this match), so it opens once per break. */
+	int32 BreakPausedRound = 0;
+
+	/** The longest the break waits for the referee's KEU-MAN gesture before the pause menu opens anyway (Referee Mode has
+	 * no NPC gesture). */
+	static constexpr float BreakPauseMaxSeconds = 3.0f;
+
 	/** Player 2's Menu button was down on the last tick. */
 	bool bPrevPlayerTwoMenu = false;
 

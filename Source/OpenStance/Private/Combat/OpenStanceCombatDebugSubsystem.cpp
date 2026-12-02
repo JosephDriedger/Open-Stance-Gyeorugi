@@ -3221,6 +3221,32 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 		Sim.SkipBreak();
 	}
 	bPrevSkipBreak = bSkipPressed;
+	// Between rounds: once the stop has played (the referee's KEU-MAN gesture into the wide break shot), the match goes
+	// to the pause menu, once per break. The break waits there; Resume lets it run on (A still skips it). Not in the
+	// recorded showcase, the proof or the demo, which play themselves.
+	if (Sim.Match.State != EOpenStanceMatchState::RoundBreak)
+	{
+		if (Sim.Match.State == EOpenStanceMatchState::Ready && Sim.Match.Round <= 1)
+		{
+			BreakPausedRound = 0;   // a new match
+		}
+	}
+	else if (!bHeld && !bShowcase && !bPlayingProof && Model && !Model->bDemoMode && BreakPausedRound != Sim.Match.Round)
+	{
+		const UWorld* BreakWorld = GetWorld();
+		const double BreakNow = BreakWorld ? BreakWorld->GetTimeSeconds() : 0.0;
+		const bool bStopPlayed = Referee.GetPose() == EOpenStanceRefereePose::Stop && RefereeShownClip
+			&& BreakNow - RefereeClipStart >= RefereeShownClip->GetPlayLength();
+		const float BreakElapsed = Sim.RoundRules.BreakSeconds - Sim.GetPauseSecondsLeft();
+		if (bStopPlayed || BreakElapsed >= BreakPauseMaxSeconds)
+		{
+			BreakPausedRound = Sim.Match.Round;
+			if (UOpenStanceMenuSubsystem* Menu = GetMenu())
+			{
+				Menu->ShowPauseMenu();
+			}
+		}
+	}
 	// The deciding kick ends the proof: the result replaces the last stage's caption through the hold and on Results,
 	// which can pause the simulation before the recorded track runs out.
 	if (bPlayingProof && Sim.Fighters[0].State.CombatState == EOpenStanceCombatState::MatchFinished)
