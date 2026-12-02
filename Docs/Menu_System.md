@@ -20,6 +20,11 @@ Sizes use the prototype's units: `OpenStanceMenu::U(1.0f)` is 1% of the stage wi
 
 B, Escape or Backspace goes back. LB and RB (Q and E, Page Up and Down, `[` and `]`) change tabs. A, Enter or Space presses. Left and right (D-pad, left stick or arrows) change a value row. The mouse hovers to focus and clicks to press. In a match the menu button or Escape pauses; while the match model is in demo mode A scores a random technique.
 
+Between rounds the match goes to the pause menu by itself, once per break: when the stop has played (the referee's
+KEU-MAN gesture, under the wide break shot), or after 3 s where no referee gesture plays (Referee Mode). The break waits
+while the menu is up; Resume lets it run on, and A still skips it. The recorded showcase, the proof and demo mode play
+on without it (`UOpenStanceCombatDebugSubsystem::Tick`, `BreakPausedRound`).
+
 ## Connecting gameplay
 
 - Bind `UOpenStanceMenuSubsystem::OnMatchRequested`. It carries the chosen mode, both fighters and the setup rows (ruleset, difficulty, arena, bracket size) when a match starts.
