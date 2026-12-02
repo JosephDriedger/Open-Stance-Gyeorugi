@@ -92,6 +92,20 @@ against opponents 15% shorter to 15% taller: the foot stays between 55% and 75% 
 whole active phase, above the belt line and, with the foot guard's 9 cm, below the head (82%). Test
 `OpenStance.Hit.TrunkKickHeight`.
 
+## Contact stop and technique travel
+
+A kick never goes into or through the opponent. While a kick's clip shows, `UOpenStanceFighterAnimInstance::SetKickContact`
+gives the leg IK the opponent's protector (a vertical cylinder on their animated `spine_04`, from the belt line to the
+head zone, radius `TrunkRadiusFraction` of their height plus half the foot guard) and head ball. A kicking foot that
+would go inside stops where the line from the hip first meets them, and the knee bends to it; below the belt nothing is
+stopped. The foot guard still touches the zone, so the kick scores as before.
+
+Captured back-leg and spinning kicks carry the hips 40 to 63 cm forward. The match follows the hips while a captured
+technique shows (`UOpenStanceCombatDebugSubsystem::UpdateTechniqueTravel`, `FOpenStanceMatchSim::MoveFighterWithTechnique`),
+stopping 100 cm between centres (contact range 76 + `TechniqueTravelMarginCm` 24), and the mesh is held back by the
+clip's step, so the hips go where the match goes and nothing slides back into the guard afterwards. Tests
+`OpenStance.Greybox.TechniqueTravel`; the showcase is checked with `Tools/Mocap/check_showcase_stance.py` and by eye.
+
 ## Using it
 
 ```cpp

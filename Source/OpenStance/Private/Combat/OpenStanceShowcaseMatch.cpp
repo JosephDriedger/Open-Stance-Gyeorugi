@@ -181,7 +181,11 @@ FName FOpenStanceShowcaseMatch::ExpectedRow(const FItem& Item)
 
 float FOpenStanceShowcaseMatch::WantDistanceCm(const FItem& Item)
 {
-	// never inside the clinch range (FOpenStanceClinchTuning::ContactRangeCm, 76 cm between centres)
+	// Never inside the clinch range (FOpenStanceClinchTuning::ContactRangeCm, 76 cm between centres), and from where the
+	// captured technique reaches the protector: a lead-leg kick reaches about 90-100 cm, a back-leg or spinning kick steps
+	// in 40-60 cm on the way (UOpenStanceCombatDebugSubsystem::UpdateTechniqueTravel), jumps and the tornado kick in place.
+	// Thrown from 84-90 cm as before, the captured back-leg and spin kicks went through the opponent. Every distance stays
+	// inside the move's reach for the headless match (FOpenStanceHitRegistry's range check).
 	if (Item.bCounterPunch)
 	{
 		return 86.0f;
@@ -189,11 +193,11 @@ float FOpenStanceShowcaseMatch::WantDistanceCm(const FItem& Item)
 	switch (Item.Technique)
 	{
 	case T::Punch: return 84.0f;
-	case T::Axe: return 86.0f;
+	case T::Axe: return 95.0f;
 	case T::SpinSide:
-	case T::SpinHook:
-	case T::Tornado: return 90.0f;
-	default: return Item.bJump ? 100.0f : 88.0f;
+	case T::SpinHook: return Item.bJump ? 105.0f : 125.0f;
+	case T::Tornado: return 105.0f;
+	default: return Item.bJump ? 105.0f : (Item.bBackLeg ? 125.0f : 100.0f);
 	}
 }
 

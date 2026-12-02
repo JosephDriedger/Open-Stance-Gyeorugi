@@ -430,7 +430,9 @@ public:
 	 * Returns the move made.
 	 */
 	FVector2D MoveFighterWithTechnique(int32 Index, const FVector2D& Delta);
-	static constexpr float TechniqueTravelMarginCm = 10.0f;
+	// 100 cm between centres with the 76 cm contact range: at 86 the turned shoulders and guard arms of a back-leg kick
+	// went into the opponent's protector.
+	static constexpr float TechniqueTravelMarginCm = 24.0f;
 
 	/** The controls fighter Index acts on this step: Raw while play is live, nothing otherwise (see Step). */
 	FOpenStanceFighterControls GateControls(int32 Index, const FOpenStanceFighterControls& Raw);

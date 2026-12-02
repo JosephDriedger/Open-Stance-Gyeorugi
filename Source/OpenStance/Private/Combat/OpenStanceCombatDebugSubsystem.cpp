@@ -1592,6 +1592,28 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 			ReachTarget = KickHeight / FMath::Max(static_cast<float>(FMath::Abs(Body->GetComponentScale().Z)), 0.01f);
 		}
 		Anim->SetKickReach(ReachClip, bReachLeft, ReachImpact, ReachTarget);
+		// The contact stop: the opponent's protector (on their animated spine) and head ball, in this fighter's component
+		// space, sized as hit registration sizes them (FOpenStanceHitTuning) with half the foot guard: the guard touches
+		// the zone and scores, the leg never passes through or behind the body.
+		UOpenStanceFighterAnimInstance::FKickContact Contact;
+		const USkeletalMeshComponent* Opponent = FighterBodies.IsValidIndex(1 - Index) ? FighterBodies[1 - Index].Get() : nullptr;
+		if (ReachClip && Opponent && Opponent->IsVisible() && Opponent->GetBoneIndex(TEXT("spine_04")) != INDEX_NONE)
+		{
+			const FTransform Me = Body->GetComponentTransform();
+			const float Scale = FMath::Max(static_cast<float>(FMath::Abs(Me.GetScale3D().Z)), 0.01f);
+			const float Height = Sim.Fighters[1 - Index].GetBody().HeightCm;
+			const FOpenStanceHitTuning& Hits = Sim.Hits;
+			const FVector Spine = Opponent->GetBoneLocation(TEXT("spine_04"));
+			const double Floor = Opponent->GetComponentLocation().Z;
+			Contact.TrunkAxis = Me.InverseTransformPosition(Spine);
+			Contact.Head = Me.InverseTransformPosition(Opponent->GetBoneLocation(TEXT("head")) + FVector(0.0, 0.0, 0.03 * Height));
+			Contact.TrunkRadius = (Hits.TrunkRadiusFraction * Height + 0.5f * Hits.FootGuardRadiusCm) / Scale;
+			Contact.HeadRadius = (Hits.HeadRadiusFraction * Height + 0.5f * Hits.FootGuardRadiusCm) / Scale;
+			Contact.BeltZ = Me.InverseTransformPosition(FVector(Spine.X, Spine.Y, Floor + Hits.BeltLineFraction * Height)).Z;
+			Contact.HeadBottomZ = Me.InverseTransformPosition(FVector(Spine.X, Spine.Y, Floor + Hits.HeadBottomFraction * Height)).Z;
+			Contact.bValid = true;
+		}
+		Anim->SetKickContact(Contact);
 		// A kick is thrown from whatever guard the fighter holds, and holds it: the arms keep the guard loop (in the
 		// fighter's stance) that would show without the kick, on its own clock, so they run on unbroken in and out.
 		// Not with a -1 scale (no mirrored clip): the guard would be mirrored with the kick.

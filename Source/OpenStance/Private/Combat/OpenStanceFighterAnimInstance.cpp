@@ -156,6 +156,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		bReachLeftLeg = Fighter->bReachLeftLeg;
 		ReachImpactTime = Fighter->ReachImpactTime;
 		ReachTargetCm = Fighter->ReachTargetCm;
+		Contact = Fighter->KickContact;
 		const bool bHold = Fighter->Snapshot.Num() > 0 && Fighter->SnapshotElapsed < Fighter->SnapshotBlend;
 		if (bHold)
 		{
@@ -277,6 +278,43 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		return true;
 	}
 
+	/**
+	 * The contact stop (UOpenStanceFighterAnimInstance::SetKickContact): Foot, moved back along the line from Hip to where
+	 * that line first enters the opponent's protector (between the belt and the head, a vertical cylinder) or head ball.
+	 * Foot unchanged when it is outside them, below the belt, or the hip itself is already inside.
+	 */
+	FVector StopAtBody(const FVector& Hip, const FVector& Foot) const
+	{
+		if (!Contact.bValid || Foot.Z < Contact.BeltZ)
+		{
+			return Foot;
+		}
+		const bool bHead = Foot.Z >= Contact.HeadBottomZ;
+		// |Hip + t (Foot - Hip) - Centre| = Radius, in the plane for the protector and in 3D for the head.
+		FVector FromCentre = Hip - (bHead ? Contact.Head : Contact.TrunkAxis);
+		FVector Along = Foot - Hip;
+		if (!bHead)
+		{
+			FromCentre.Z = 0.0;
+			Along.Z = 0.0;
+		}
+		const double Radius = bHead ? Contact.HeadRadius : Contact.TrunkRadius;
+		const double A = Along.SizeSquared();
+		const double B = 2.0 * (FromCentre | Along);
+		const double C = FromCentre.SizeSquared() - Radius * Radius;
+		if (A < KINDA_SMALL_NUMBER || C < 0.0)
+		{
+			return Foot;
+		}
+		const double Disc = B * B - 4.0 * A * C;
+		if (Disc <= 0.0)
+		{
+			return Foot;   // the line passes by
+		}
+		const double Enter = (-B - FMath::Sqrt(Disc)) / (2.0 * A);
+		return Enter >= 0.0 && Enter < 1.0 ? Hip + (Foot - Hip) * Enter : Foot;
+	}
+
 	/** UOpenStanceFighterAnimInstance::SetKickReach: the kicking foot to the match's head-kick height. */
 	void ReachHeadKick(FPoseContext& Output)
 	{
@@ -324,19 +362,23 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			: 1.0f - Since / UOpenStanceFighterAnimInstance::KickReachOutSeconds;
 		const float R = FMath::Clamp(Ramp, 0.0f, 1.0f);
 		const float Weight = R * R * (3.0f - 2.0f * R);
-		if (Weight <= 0.0f || FMath::Abs(Change) < 0.5f)
-		{
-			return;
-		}
+		const float Lift = FMath::Abs(Change) >= 0.5f ? Change * Weight : 0.0f;
 
 		FCSPose<FCompactPose> Component;
 		Component.InitPose(Output.Pose);
 		const FTransform KickFoot = Component.GetComponentSpaceTransform(K[2]);
-		const FVector KickTarget = KickFoot.GetLocation() + FVector(0.0, 0.0, Change * Weight);
+		const FVector Raised = KickFoot.GetLocation() + FVector(0.0, 0.0, Lift);
+		// The contact stop (SetKickContact): a foot that would go into the opponent stops on the body.
+		const FVector KickTarget = StopAtBody(Component.GetComponentSpaceTransform(K[0]).GetLocation(), Raised);
+		const bool bStopped = !KickTarget.Equals(Raised, 0.1);
+		if (Lift == 0.0f && !bStopped)
+		{
+			return;
+		}
 		const FTransform SupportFoot = Component.GetComponentSpaceTransform(S[2]);
 
 		// A raise lifts the hips a little too (the support leg straightens, or its heel comes up).
-		const float Hip = Change > 0.0f
+		const float Hip = Change > 0.0f && Lift != 0.0f
 			? FMath::Min(Change * UOpenStanceFighterAnimInstance::KickReachHipShare, UOpenStanceFighterAnimInstance::KickReachHipMaxCm) * Weight : 0.0f;
 		if (Hip > 0.0f)
 		{
@@ -781,6 +823,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	bool bReachLeftLeg = false;
 	float ReachImpactTime = 0.0f;
 	float ReachTargetCm = 0.0f;
+	UOpenStanceFighterAnimInstance::FKickContact Contact;
 	// The capture's own foot height at the impact, cached per kick
 	const UAnimSequenceBase* PeakClip = nullptr;
 	float PeakTime = -1.0f;
@@ -823,6 +866,11 @@ void UOpenStanceFighterAnimInstance::SetKickReach(UAnimSequenceBase* Kick, bool 
 	bReachLeftLeg = bLeftLeg;
 	ReachImpactTime = Kick ? FMath::Clamp(ImpactTime, 0.0f, Kick->GetPlayLength()) : 0.0f;
 	ReachTargetCm = TargetHeightCm;
+}
+
+void UOpenStanceFighterAnimInstance::SetKickContact(const FKickContact& InContact)
+{
+	KickContact = InContact;
 }
 
 void UOpenStanceFighterAnimInstance::SetProtectorProfile(const FOpenStanceProtectorProfile* Profile)
