@@ -144,7 +144,11 @@ bool FOpenStanceMatchSimTest::RunTest(const FString& Parameters)
 		Context.Trace.Start = FVector(Context.Defender.Root.X - 10.0, 0.0, 60.0);
 		Context.Trace.End = FVector(Context.Defender.Root.X, 0.0, 60.0);
 		TArray<FOpenStanceContact> Contacts;
-		TestTrue(TEXT("a low trace registers a foul"), Rig.Sim.Fighters[0].Registry.Trace(Context, Contacts));
+		// Below the kick's aim it waits to the end of the active phase, in case the foot goes on to the protector.
+		TestFalse(TEXT("a low trace is held"), Rig.Sim.Fighters[0].Registry.Trace(Context, Contacts));
+		TestTrue(TEXT("while the active phase lasts"), Rig.Sim.Fighters[0].Registry.HasPending());
+		Context.bCanScore = false;
+		TestTrue(TEXT("and registers a foul when it ends there"), Rig.Sim.Fighters[0].Registry.Trace(Context, Contacts));
 		TestEqual(TEXT("it is the below-belt kind"), Contacts.Num() ? Contacts[0].Type : EOpenStanceContactType::Score, EOpenStanceContactType::KickBelowBelt);
 	}
 	// Stopped play: nothing scores and no attack starts.

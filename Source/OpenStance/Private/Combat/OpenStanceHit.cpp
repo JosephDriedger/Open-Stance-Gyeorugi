@@ -390,6 +390,20 @@ bool FOpenStanceHitRegistry::Trace(const FOpenStanceHitContext& Context, TArray<
 	Debug.Start = Context.Trace.Start;
 	Debug.End = Context.Trace.End;
 
+	// A head kick's contact held below the head goes in once its active phase is over without reaching the head (the
+	// recovery's first trace). A technique cut short before then (the kicker was hit) loses it.
+	if (bHasPending && !bConsumed && Context.AttackSerial == Serial && (!Context.bCanScore || !Context.Attack))
+	{
+		OutContacts.Add(Pending);
+		bHasPending = false;
+		bConsumed = true;
+		if (!Context.bCanScore || !Context.Attack)
+		{
+			Debug.Ignored = TEXT("the active phase ended: the head kick registered where it touched");
+			return true;
+		}
+	}
+
 	// Startup, recovery, fakes, stopped play and finished matches never register: the machine says so.
 	if (!Context.bCanScore || !Context.Attack)
 	{
@@ -402,6 +416,7 @@ bool FOpenStanceHitRegistry::Trace(const FOpenStanceHitContext& Context, TArray<
 	{
 		Serial = Context.AttackSerial;
 		bConsumed = false;
+		bHasPending = false;
 	}
 	if (bConsumed)
 	{
@@ -437,6 +452,31 @@ bool FOpenStanceHitRegistry::Trace(const FOpenStanceHitContext& Context, TArray<
 	}
 
 	const bool bPunch = Row.Technique == EOpenStanceTechnique::Punch;
+	// A kick that touches below the zone it is aimed at on its way up (a head kick on the protector's edge or the guard
+	// at body height, any kick on a leg) is held to the end of its active phase: a contact at its aim meanwhile replaces
+	// it. Any other contact registers now.
+	const float HeadBottom = Context.Defender.Root.Z + Context.Defender.HeightCm * Tuning.HeadBottomFraction;
+	const bool bHeadKick = Row.Target == EOpenStanceTarget::Head && !bPunch;
+	const auto Register = [&](const FOpenStanceContact& Made)
+	{
+		const bool bBelowAim = bPunch ? false
+			: Made.Zone == EOpenStanceBodyZone::BelowBelt
+			|| (bHeadKick && (Made.Type == EOpenStanceContactType::Blocked ? Made.Point.Z < HeadBottom : Made.Zone != EOpenStanceBodyZone::Head));
+		if (bBelowAim)
+		{
+			if (!bHasPending)
+			{
+				Pending = Made;
+				bHasPending = true;
+			}
+			Debug.Ignored = TEXT("below the kick's aim: held to the end of its active phase");
+			return false;
+		}
+		bHasPending = false;
+		bConsumed = true;
+		OutContacts.Add(Made);
+		return true;
+	};
 	FOpenStanceContact Contact;
 	Contact.Move = Context.Attack->MoveName;
 	Contact.Technique = Row.Technique;
@@ -451,10 +491,10 @@ bool FOpenStanceHitRegistry::Trace(const FOpenStanceHitContext& Context, TArray<
 	// An arm or leg of the guard took it: the technique is spent and nothing registers on the protector.
 	if (bBlocked)
 	{
+		// Where the guard took it, by height: a high block of a head kick is on the head, not the trunk the arm stands over.
 		Contact.Type = EOpenStanceContactType::Blocked;
-		bConsumed = true;
-		OutContacts.Add(Contact);
-		return true;
+		Contact.Zone = Point.Z >= HeadBottom ? EOpenStanceBodyZone::Head : EOpenStanceBodyZone::Trunk;
+		return Register(Contact);
 	}
 
 	if (Zone == EOpenStanceBodyZone::BelowBelt)
@@ -463,31 +503,23 @@ bool FOpenStanceHitRegistry::Trace(const FOpenStanceHitContext& Context, TArray<
 		if (!bPunch)
 		{
 			Contact.Type = EOpenStanceContactType::KickBelowBelt;
-			bConsumed = true;
-			OutContacts.Add(Contact);
-			return true;
+			return Register(Contact);
 		}
 		return false;
 	}
 	if (Zone == EOpenStanceBodyZone::Head && bPunch)
 	{
 		Contact.Type = EOpenStanceContactType::PunchToHead;
-		bConsumed = true;
-		OutContacts.Add(Contact);
-		return true;
+		return Register(Contact);
 	}
 	if (Zone == EOpenStanceBodyZone::Trunk && !bPunch && Contact.Impact < Tuning.TrunkImpactThreshold)
 	{
 		Contact.Type = EOpenStanceContactType::WeakImpact;
-		bConsumed = true;
-		OutContacts.Add(Contact);
-		return true;
+		return Register(Contact);
 	}
 
 	// The zone that was touched sets the value: a trunk kick that lands on the head is worth the head's points.
 	Contact.Type = EOpenStanceContactType::Score;
 	Contact.Points = FOpenStanceMoveData::PointsFor(Row.Technique, Zone == EOpenStanceBodyZone::Head ? EOpenStanceTarget::Head : EOpenStanceTarget::Trunk, Row.bSpinning);
-	bConsumed = true;
-	OutContacts.Add(Contact);
-	return true;
+	return Register(Contact);
 }

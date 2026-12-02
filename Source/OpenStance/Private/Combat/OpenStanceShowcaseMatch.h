@@ -56,7 +56,8 @@ public:
 		None,
 		HighBlock,
 		LegCheck,
-		Sway
+		Sway,
+		ClosedGuard
 	};
 
 	struct FItem

@@ -114,6 +114,55 @@ namespace
 	// The other captured clips (Tools/Mocap/prepare_takes.py, Resources/Mocap/Session_2026-11-23/Prepared/prepared_takes.json).
 	// Times are seconds from the clip's start: the one-shots are cut 0.5 s before their event (the step, the switch) and
 	// held 0.8 s after it; the travel loops' speeds are what the performer travelled.
+	// The captured hit reactions, blocks, covers and evades (Session 2026-11-23, HIT-xx and DEF-xx), all recorded right lead
+	// and in place. Start is where the game starts the clip: just before the head first moves for a hit (the contact), a
+	// little before the arms are fully up for a block (they are already up when the kick arrives), and the first move for a
+	// held defence. Peak is where a held defence holds (the cover or the check at its fullest; < 0: played through). End is
+	// where the body has settled back into the guard. Measured from Saved/Logs/mocap_takes_poses.
+	struct FReactionClipInfo
+	{
+		const TCHAR* Name;
+		float Start;
+		float Peak;
+		float End;
+	};
+	const FReactionClipInfo ReactionClipInfo[] = {
+		{ TEXT("Hit_Minor_Trunk"), 0.49f, -1.0f, 1.10f },
+		{ TEXT("Hit_Minor_Head"), 0.56f, -1.0f, 1.29f },
+		{ TEXT("Hit_Trunk"), 0.48f, -1.0f, 1.56f },
+		{ TEXT("Hit_Head"), 0.52f, -1.0f, 1.67f },
+		{ TEXT("Hit_Heavy_Trunk"), 0.23f, -1.0f, 2.08f },
+		{ TEXT("Hit_Heavy_Head"), 0.32f, -1.0f, 2.02f },
+		{ TEXT("Hit_Groin"), 0.47f, -1.0f, 2.67f },
+		{ TEXT("Hit_Chambered"), 0.09f, -1.0f, 2.10f },
+		{ TEXT("Hit_Chambered_Back"), 0.13f, -1.0f, 2.12f },
+		{ TEXT("Hit_DuringSpin"), 0.39f, -1.0f, 1.80f },
+		{ TEXT("Block_Body_Lead"), 0.64f, -1.0f, 1.82f },
+		{ TEXT("Block_Body_Rear"), 0.63f, -1.0f, 1.87f },
+		{ TEXT("Block_Head_Lead"), 0.66f, -1.0f, 1.95f },
+		{ TEXT("Block_Head_Rear"), 0.82f, -1.0f, 2.08f },
+		{ TEXT("Evade_Sway"), 0.52f, -1.0f, 1.50f },
+	};
+	// The defences held with LT (GDD 8.8), from their first move to their peak, held there while LT is, then played out.
+	const FReactionClipInfo DefenseClipInfo[] = {
+		{ TEXT("Cover_Double"), 0.07f, 0.79f, 2.38f },     // ClosedGuard
+		{ TEXT("Block_Head_Lead"), 0.02f, 0.78f, 1.95f },  // HighBlock
+		{ TEXT("LegCheck"), 0.03f, 1.01f, 2.33f },         // LegCheck
+		{ TEXT("Evade_Sway"), 0.52f, -1.0f, 1.50f },       // Sway: played through
+	};
+
+	const FReactionClipInfo* FindReactionInfo(const TCHAR* Name)
+	{
+		for (const FReactionClipInfo& Info : ReactionClipInfo)
+		{
+			if (FCString::Strcmp(Info.Name, Name) == 0)
+			{
+				return &Info;
+			}
+		}
+		return nullptr;
+	}
+
 	struct FMotionClipInfo
 	{
 		const TCHAR* Name;
@@ -464,11 +513,15 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
 		for (int32 Fighter = 0; Fighter < 2; ++Fighter)
 		{
-			const int32 RosterIndex = Menu ? (Fighter == 0 ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter) : Fighter;
+			const int32 RosterIndex = RosterOverride[Fighter] >= 0 ? RosterOverride[Fighter]
+			: Menu ? (Fighter == 0 ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter) : Fighter;
 			Sim.Fighters[Fighter].Protector = Roster.IsValidIndex(RosterIndex) ? OpenStanceProtectorProfiles::Find(MatchBuildKey(Roster[RosterIndex])) : nullptr;
 		}
 	}
 	Sim.StartMatch(bShowcase ? 300.0f : bPlayingProof ? FOpenStanceGreyboxProof::StartDistanceCm : 200.0f);
+	UE_CLOG(bShowcase, LogOpenStanceCombat, Display, TEXT("Showcase fighters: Chung %s %.0f cm, Hong %s %.0f cm"),
+		Sim.Fighters[0].Protector ? Sim.Fighters[0].Protector->Build : TEXT("-"), Sim.Fighters[0].Motion.HeightCm,
+		Sim.Fighters[1].Protector ? Sim.Fighters[1].Protector->Build : TEXT("-"), Sim.Fighters[1].Motion.HeightCm);
 	Director.Reset(Sim);
 	// A referee picked at random for each match (GDD 11.2).
 	Referee.Reset(Sim, PlayerIndex, FMath::Rand());
@@ -679,6 +732,20 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 		MotionClips.Add(Info.Name, Clip);
 		MotionFound += Clip ? 1 : 0;
 	}
+	// The hit reactions, blocks and held defences too, loaded once and held here: a reaction played from a clip nothing
+	// held was garbage-collected mid-match and the next frame read a freed object (a crash in PickReactionClip).
+	for (const FReactionClipInfo& Info : ReactionClipInfo)
+	{
+		MotionClips.Add(Info.Name, LoadMocapClip(Info.Name));
+	}
+	for (const FReactionClipInfo& Info : DefenseClipInfo)
+	{
+		MotionClips.Add(Info.Name, LoadMocapClip(Info.Name));
+	}
+	for (FReactionView& View : ReactionView)
+	{
+		View = FReactionView();
+	}
 	for (FMotionView& View : MotionView)
 	{
 		View = FMotionView();
@@ -700,7 +767,8 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
 	for (int32 Fighter = 0; Fighter < 2; ++Fighter)
 	{
-		const int32 RosterIndex = Menu ? (Fighter == 0 ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter) : Fighter;
+		const int32 RosterIndex = RosterOverride[Fighter] >= 0 ? RosterOverride[Fighter]
+			: Menu ? (Fighter == 0 ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter) : Fighter;
 		// The match fighter as separate assets when they are built: its body with the dobok, and its build's gear
 		// (Tools/Unreal/import_match_split.py). Otherwise the older single mesh with everything in the side's colour.
 		const FString Key = Roster.IsValidIndex(RosterIndex) ? OpenStanceMenuContent::GetPortraitKey(Roster[RosterIndex]) : FString();
@@ -1087,8 +1155,11 @@ void UOpenStanceCombatDebugSubsystem::PushFighterPoses()
 			if (bAll)
 			{
 				const float H = Sim.Fighters[Index].Motion.HeightCm;
-				// The head bone pivots at the skull's base: the head's middle is a little up the neck-to-head line.
-				Pose.HeadCentre = Head + (Head - Neck).GetSafeNormal() * (0.055f * H);
+				// The head ball: the KickTarget_Head socket, where head kicks also aim (GetKickTargets); without it the
+				// head's middle, a little up the neck-to-head line from the head bone, which pivots at the skull's base.
+				FVector HeadTarget, BodyTarget;
+				Pose.HeadCentre = GetKickTargets(Index, HeadTarget, BodyTarget) ? HeadTarget - Origin
+					: Head + (Head - Neck).GetSafeNormal() * (0.055f * H);
 				Pose.TorsoOrigin = Spine4;
 				Pose.TorsoUp = (Spine5 - Spine3).GetSafeNormal();
 				FVector Lateral = ClavR - ClavL;
@@ -1408,6 +1479,205 @@ bool UOpenStanceCombatDebugSubsystem::UpdateFall(int32 Index, const FOpenStanceF
 	return true;
 }
 
+bool UOpenStanceCombatDebugSubsystem::GetKickTargets(int32 Index, FVector& OutHead, FVector& OutBody) const
+{
+	const USkeletalMeshComponent* Body = FighterBodies.IsValidIndex(Index) ? FighterBodies[Index].Get() : nullptr;
+	if (!Body || !Body->GetSkeletalMeshAsset() || Body->GetBoneIndex(TEXT("head")) == INDEX_NONE || Body->GetBoneIndex(TEXT("spine_04")) == INDEX_NONE)
+	{
+		return false;
+	}
+	static const FName HeadSocket(TEXT("KickTarget_Head")), BodySocket(TEXT("KickTarget_Body"));
+	const float H = Sim.Fighters[Index].Motion.HeightCm;
+	if (Body->DoesSocketExist(HeadSocket))
+	{
+		OutHead = Body->GetSocketLocation(HeadSocket);
+	}
+	else
+	{
+		// The head bone pivots at the skull's base: the head's middle is a little up the neck-to-head line.
+		const FVector Head = Body->GetBoneLocation(TEXT("head"));
+		const FVector Neck = Body->GetBoneLocation(TEXT("neck_01"));
+		OutHead = Head + (Head - Neck).GetSafeNormal() * (0.055f * H);
+	}
+	if (Body->DoesSocketExist(BodySocket))
+	{
+		OutBody = Body->GetSocketLocation(BodySocket);
+	}
+	else
+	{
+		const FVector2D Facing = Sim.Fighters[Index].Motion.Facing.GetSafeNormal();
+		OutBody = Body->GetBoneLocation(TEXT("spine_04")) + FVector(Facing.X, Facing.Y, 0.0) * (Sim.Hits.TrunkRadiusFraction * H);
+	}
+	return true;
+}
+
+const TCHAR* UOpenStanceCombatDebugSubsystem::ReactionClipName(const FOpenStanceContact& Contact, const FOpenStanceFighterState& Defender,
+	const FOpenStanceAttackRequest* Attack, bool bWasChambered, bool bWasSpinning)
+{
+	const bool bHead = Contact.Zone == EOpenStanceBodyZone::Head;
+	const TCHAR* Name = nullptr;
+	switch (Contact.Type)
+	{
+	case EOpenStanceContactType::Score:
+	case EOpenStanceContactType::WeakImpact:
+		if (Contact.Reaction == EOpenStanceReactionSeverity::Knockdown || Defender.CombatState == EOpenStanceCombatState::KnockedDown)
+		{
+			return nullptr;   // the fall plays (ragdoll or kneel)
+		}
+		if (Contact.Type == EOpenStanceContactType::WeakImpact)
+		{
+			Name = TEXT("Hit_Minor_Trunk");   // touched, not scored
+		}
+		else if (bWasSpinning)
+		{
+			Name = TEXT("Hit_DuringSpin");
+		}
+		else if (bWasChambered)
+		{
+			// Caught on one leg: knocked back by a heavy hit, rocked where it stands otherwise.
+			Name = Contact.Reaction == EOpenStanceReactionSeverity::Heavy ? TEXT("Hit_Chambered_Back") : TEXT("Hit_Chambered");
+		}
+		else
+		{
+			switch (Contact.Reaction)
+			{
+			case EOpenStanceReactionSeverity::Minor: Name = bHead ? TEXT("Hit_Minor_Head") : TEXT("Hit_Minor_Trunk"); break;
+			case EOpenStanceReactionSeverity::Heavy: Name = bHead ? TEXT("Hit_Heavy_Head") : TEXT("Hit_Heavy_Trunk"); break;
+			default: Name = bHead ? TEXT("Hit_Head") : TEXT("Hit_Trunk"); break;
+			}
+		}
+		break;
+	case EOpenStanceContactType::KickBelowBelt:
+		Name = TEXT("Hit_Groin");
+		break;
+	case EOpenStanceContactType::PunchToHead:
+		Name = TEXT("Hit_Minor_Head");
+		break;
+	case EOpenStanceContactType::Blocked:
+	{
+		// The arm on the side the technique comes from: a kick with the attacker's right leg arrives on the defender's
+		// left, so it is the lead arm's when the defender leads with the left. Straight techniques meet the lead arm.
+		const EOpenStanceTechnique T = Contact.Technique;
+		const bool bStraight = T == EOpenStanceTechnique::SideKick || T == EOpenStanceTechnique::Punch || T == EOpenStanceTechnique::Axe;
+		const bool bLeftSide = Attack && Attack->Leg == EOpenStanceLegSide::Right;
+		const bool bLead = bStraight || !Attack || bLeftSide == (Defender.Stance == EOpenStanceStance::LeftLead);
+		Name = bHead ? (bLead ? TEXT("Block_Head_Lead") : TEXT("Block_Head_Rear")) : (bLead ? TEXT("Block_Body_Lead") : TEXT("Block_Body_Rear"));
+		break;
+	}
+	case EOpenStanceContactType::Evaded:
+		Name = TEXT("Evade_Sway");
+		break;
+	default:
+		return nullptr;
+	}
+	return Name;
+}
+
+void UOpenStanceCombatDebugSubsystem::StartReaction(const FOpenStanceContact& Contact)
+{
+	const int32 Defender = Contact.Defender == EOpenStanceSide::Chung ? 0 : 1;
+	const FOpenStanceFighterSim& D = Sim.Fighters[Defender];
+	if (ReactionView[Defender].Defense >= 0
+		&& (Contact.Type == EOpenStanceContactType::Blocked || Contact.Type == EOpenStanceContactType::Evaded))
+	{
+		return;   // the defence held with LT took it and is already showing
+	}
+	const TCHAR* Name = ReactionClipName(Contact, D.State, Sim.Fighters[1 - Defender].Machine.GetCurrentAttack(), bWasChambered[Defender],
+		bWasSpinning[Defender]);
+	// Every contact, for checking a recording: where it landed (height as a share of the defender's) and what plays.
+	// Type: 0 Score, then EOpenStanceContactType's order; Zone: EOpenStanceBodyZone's order.
+	UE_LOG(LogOpenStanceCombat, Display, TEXT("Contact: %d %s type %d zone %d %s at %.0f%% of height -> %s"), Defender, *Contact.Move.ToString(),
+		static_cast<int32>(Contact.Type), static_cast<int32>(Contact.Zone), *UEnum::GetValueAsString(Contact.Reaction),
+		100.0 * Contact.Point.Z / FMath::Max(D.GetBody().HeightCm, 1.0f), Name ? Name : TEXT("none"));
+	const FReactionClipInfo* Info = Name ? FindReactionInfo(Name) : nullptr;
+	UAnimSequenceBase* Clip = Info ? MotionClip(Name) : nullptr;   // held in MotionClips
+	if (!Clip)
+	{
+		return;
+	}
+	FReactionView& View = ReactionView[Defender];
+	View.Clip = Clip;
+	View.Time = Info->Start;
+	View.Peak = -1.0f;
+	View.End = FMath::Min(Info->End, Clip->GetPlayLength());
+	// The reactions are recorded right lead; the spin one starts left lead (the fighter is turned when it is hit).
+	const bool bClipStartsRight = FCString::Strcmp(Name, TEXT("Hit_DuringSpin")) != 0;
+	View.bMirror = (D.State.Stance == EOpenStanceStance::RightLead) != bClipStartsRight;
+	View.Defense = -1;
+}
+
+UAnimSequenceBase* UOpenStanceCombatDebugSubsystem::PickReactionClip(int32 Index, const FOpenStanceFighterSim& Fighter, float& OutTime, float& OutBlend,
+	bool& bOutMirror)
+{
+	FReactionView& View = ReactionView[Index];
+	const UWorld* World = GetWorld();
+	const float Delta = bCameraHeld || !World ? 0.0f : FMath::Min(World->GetDeltaSeconds(), 0.1f);
+	const EOpenStanceCombatState State = Fighter.State.CombatState;
+	const bool bRightLead = Fighter.State.Stance == EOpenStanceStance::RightLead;
+
+	// A defence held with LT: its clip to the peak, held while LT is, then played out once released.
+	if (State == EOpenStanceCombatState::ActiveDefense && Sim.Match.IsPlayLive())
+	{
+		const int32 Guarding = static_cast<int32>(Fighter.Guarding);
+		if (Guarding >= 0 && Guarding < UE_ARRAY_COUNT(DefenseClipInfo) && View.Defense != Guarding)
+		{
+			const FReactionClipInfo& Info = DefenseClipInfo[Guarding];
+			if (UAnimSequenceBase* Clip = MotionClip(Info.Name))   // held in MotionClips
+			{
+				View.Clip = Clip;
+				View.Time = Info.Start;
+				View.Peak = Info.Peak;
+				View.End = FMath::Min(Info.End, Clip->GetPlayLength());
+				View.bMirror = !bRightLead;
+				View.Defense = Guarding;
+				OutBlend = 0.08f;
+				OutTime = View.Time;
+				bOutMirror = View.bMirror;
+				return View.Clip;
+			}
+		}
+		if (View.Defense >= 0 && View.Clip)
+		{
+			View.Time = View.Peak >= 0.0f ? FMath::Min(View.Time + Delta, View.Peak) : View.Time + Delta;
+			if (View.Time < View.End)
+			{
+				OutBlend = 0.0f;
+				OutTime = View.Time;
+				bOutMirror = View.bMirror;
+				return View.Clip;
+			}
+		}
+		return nullptr;
+	}
+	View.Defense = -1;   // released: what was held plays out like a reaction
+	if (!View.Clip)
+	{
+		return nullptr;
+	}
+
+	// Moving, switching or knocked down ends it (a hit reaction or a stagger holds the fighter while it lasts).
+	const bool bHeld = State == EOpenStanceCombatState::HitReaction || State == EOpenStanceCombatState::Staggered;
+	const FOpenStanceMotionState& Motion = Fighter.Motion;
+	const bool bMoving = Motion.Velocity.Size() > TravelMinSpeed || Motion.DashRemaining > 0.0f || Motion.bSwitching;
+	if (State == EOpenStanceCombatState::KnockedDown || State == EOpenStanceCombatState::Recovering || (!bHeld && bMoving))
+	{
+		View.Clip = nullptr;
+		return nullptr;
+	}
+	const bool bNew = View.Time <= 0.0f || ShownAnimation[Index] != (View.bMirror ? MirrorClip(View.Clip) : View.Clip);
+	View.Time += Delta;
+	if (View.Time >= View.End)
+	{
+		View.Clip = nullptr;
+		return nullptr;
+	}
+	// A hit snaps in; it then plays on its own clock.
+	OutBlend = bNew ? 0.06f : 0.0f;
+	OutTime = View.Time;
+	bOutMirror = View.bMirror;
+	return View.Clip;
+}
+
 void UOpenStanceCombatDebugSubsystem::UpdateTechniqueTravel(int32 Index, const FVector& Base, const FOpenStanceFighterSim& Fighter,
 	const FOpenStanceAttackRequest* Attack, bool bFlipped)
 {
@@ -1524,11 +1794,22 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	if (Clip)
 	{
 		MotionView[Index].OneShot = nullptr;   // a technique cuts a step or switch short
+		ReactionView[Index].Clip = nullptr;    // and a reaction (a minor hit does not stop it, GDD 8.10)
+		ReactionView[Index].Defense = -1;
 	}
 	// Footwork in play (the travel loops and the dash steps) keeps the guard's arms, as a kick does: the captured footwork
 	// was moved in one guard and some takes carry the arms away from it (Strafe_Left held the rear arm out at the shoulder).
 	// The side switch and the opening ceremony keep their captured arms.
 	bool bFootwork = false;
+	// A hit reaction, a block or evade, or a defence held with LT, before footwork and the guard.
+	if (!Clip)
+	{
+		Clip = PickReactionClip(Index, Fighter, Time, Blend, bMirror);
+		if (Clip)
+		{
+			MotionView[Index].OneShot = nullptr;
+		}
+	}
 	if (!Clip)
 	{
 		Clip = PickMotionClip(Index, Fighter, Time, Blend, bMirror);
@@ -1591,7 +1872,6 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 			const float KickHeight = Row.Target == EOpenStanceTarget::Head ? Fighter.HeadKickHeightCm : Fighter.TrunkKickHeightCm;
 			ReachTarget = KickHeight / FMath::Max(static_cast<float>(FMath::Abs(Body->GetComponentScale().Z)), 0.01f);
 		}
-		Anim->SetKickReach(ReachClip, bReachLeft, ReachImpact, ReachTarget);
 		// The contact stop: the opponent's protector (on their animated spine) and head ball, in this fighter's component
 		// space, sized as hit registration sizes them (FOpenStanceHitTuning) with half the foot guard: the guard touches
 		// the zone and scores, the leg never passes through or behind the body.
@@ -1605,14 +1885,29 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 			const FOpenStanceHitTuning& Hits = Sim.Hits;
 			const FVector Spine = Opponent->GetBoneLocation(TEXT("spine_04"));
 			const double Floor = Opponent->GetComponentLocation().Z;
+			// The opponent's kick targets (their sockets): the head ball the foot stops on and aims at, the protector front
+			// a body kick aims at.
+			FVector HeadTarget, BodyTarget;
+			GetKickTargets(1 - Index, HeadTarget, BodyTarget);
 			Contact.TrunkAxis = Me.InverseTransformPosition(Spine);
-			Contact.Head = Me.InverseTransformPosition(Opponent->GetBoneLocation(TEXT("head")) + FVector(0.0, 0.0, 0.03 * Height));
+			Contact.Head = Me.InverseTransformPosition(HeadTarget);
+			Contact.BodyAim = Me.InverseTransformPosition(BodyTarget);
+			Contact.AimRadius = 0.5f * Hits.FootGuardRadiusCm / Scale;
 			Contact.TrunkRadius = (Hits.TrunkRadiusFraction * Height + 0.5f * Hits.FootGuardRadiusCm) / Scale;
 			Contact.HeadRadius = (Hits.HeadRadiusFraction * Height + 0.5f * Hits.FootGuardRadiusCm) / Scale;
 			Contact.BeltZ = Me.InverseTransformPosition(FVector(Spine.X, Spine.Y, Floor + Hits.BeltLineFraction * Height)).Z;
 			Contact.HeadBottomZ = Me.InverseTransformPosition(FVector(Spine.X, Spine.Y, Floor + Hits.HeadBottomFraction * Height)).Z;
 			Contact.bValid = true;
+			// A head kick goes to the head target itself (where its head ball scores), plus what Flexibility allows over the
+			// head's middle: the match's height for it is the head zone's middle by fractions, which a tall opponent's real
+			// head sits well above.
+			if (Attack->Row.Target == EOpenStanceTarget::Head)
+			{
+				const float Overshoot = FMath::Max(0.0f, Fighter.HeadKickHeightCm - 0.5f * (Hits.HeadBottomFraction + 1.0f) * Height);
+				ReachTarget = Contact.Head.Z + Overshoot / Scale;
+			}
 		}
+		Anim->SetKickReach(ReachClip, bReachLeft, ReachImpact, ReachTarget);
 		Anim->SetKickContact(Contact);
 		// A kick is thrown from whatever guard the fighter holds, and holds it: the arms keep the guard loop (in the
 		// fighter's stance) that would show without the kick, on its own clock, so they run on unbroken in and out.
@@ -1872,10 +2167,12 @@ void UOpenStanceCombatDebugSubsystem::UpdateBodies()
 		return;
 	}
 
-	// A new contact flashes the defender white for a moment.
+	// A new contact flashes the defender white for a moment, and starts their reaction (by zone and severity, or the
+	// block or evade that stopped it).
 	for (; SeenContacts < Sim.Contacts.Num(); ++SeenContacts)
 	{
 		FlashUntil[Sim.Contacts[SeenContacts].Defender == EOpenStanceSide::Chung ? 0 : 1] = World->GetTimeSeconds() + 0.15;
+		StartReaction(Sim.Contacts[SeenContacts]);
 	}
 
 	for (int32 Index = 0; Index < 2; ++Index)
@@ -2020,6 +2317,10 @@ void UOpenStanceCombatDebugSubsystem::UpdateBodies()
 		const bool bAttacking = Attack && (CombatState == EOpenStanceCombatState::AttackStartup || CombatState == EOpenStanceCombatState::AttackActive
 			|| CombatState == EOpenStanceCombatState::AttackRecovery);
 		UpdateFighterMesh(Index, Base, BodyRotation, F, bAttacking ? Attack : nullptr, Overall);
+		// How a hit next frame catches this fighter (StartReaction): on one leg in a kick's chamber, or mid-spin.
+		bWasChambered[Index] = bAttacking && !Attack->bFake && Attack->Row.Limb == EOpenStanceStrikeLimb::FootGuard
+			&& CombatState == EOpenStanceCombatState::AttackStartup;
+		bWasSpinning[Index] = bAttacking && !Attack->bFake && (Attack->Row.bSpinning || Attack->Row.Technique == EOpenStanceTechnique::Tornado);
 
 		const FVector HipLeft = Hip - Right * (0.055f * H), HipRight = Hip + Right * (0.055f * H);
 		const FVector Shoulder = Hip + Up * (0.30f * H);
@@ -3816,11 +4117,19 @@ namespace
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs PlayShowcaseCommand(TEXT("os.PlayShowcase"),
-		TEXT("os.PlayShowcase [quit] - plays the captured footwork showcase in the live match (ceremony, travel, dashes, switches, guard changes); quit exits when it ends"),
+		TEXT("os.PlayShowcase [match|falls] [chung=<n>] [hong=<n>] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; chung/hong pick roster fighters (to try heights and builds); quit exits when it ends"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
 			{
+				Subsystem->RosterOverride[0] = Subsystem->RosterOverride[1] = -1;
+				for (const FString& Arg : Args)
+				{
+					if (Arg.StartsWith(TEXT("chung=")) || Arg.StartsWith(TEXT("hong=")))
+					{
+						Subsystem->RosterOverride[Arg.StartsWith(TEXT("chung=")) ? 0 : 1] = FCString::Atoi(*Arg.RightChop(Arg.Find(TEXT("=")) + 1));
+					}
+				}
 				Subsystem->PlayShowcase(Args.Contains(TEXT("quit")), Args.Contains(TEXT("falls")), Args.Contains(TEXT("match")));
 			}
 		}));

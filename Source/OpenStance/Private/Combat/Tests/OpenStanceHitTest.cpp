@@ -170,6 +170,59 @@ bool FOpenStanceHitDedupTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceHitHeadKickRisesTest, "OpenStance.Hit.HeadKickRisesPastTrunk", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceHitHeadKickRisesTest::RunTest(const FString& Parameters)
+{
+	// A head kick's foot rises past the protector's edge as its active phase begins: that touch waits, and the head contact
+	// a frame later is what registers. A head kick that only ever reaches the body scores the body once the phase ends.
+	const auto Throw = [](const TCHAR* Row, FHitRig& Rig)
+	{
+		Rig.Machine.RequestAttack(FHitRig::Request(Row), Rig.State, Rig.Match, true, Rig.Events);
+		Rig.Machine.Tick(Rig.Machine.GetCurrentAttack()->Row.StartupSeconds + 0.01f, Rig.State, Rig.Match, Rig.Events);
+	};
+	const auto Context = [](FHitRig& Rig, bool bCanScore, float FromZ, float ToZ)
+	{
+		FOpenStanceHitContext C;
+		C.Attack = Rig.Machine.GetCurrentAttack();
+		C.bCanScore = bCanScore;
+		C.AttackSerial = Rig.Machine.GetAttackSerial();
+		C.Attacker = Rig.Attacker;
+		C.Defender = Rig.Defender;
+		C.Trace.Start = FVector(80.0, 0.0, FromZ);
+		C.Trace.End = FVector(100.0, 0.0, ToZ);
+		return C;
+	};
+	const float H = 175.0f;
+
+	{
+		FHitRig Rig;
+		Throw(TEXT("Roundhouse_Head"), Rig);
+		TestFalse(TEXT("the rising foot brushing the protector does not register yet"), Rig.Registry.Trace(Context(Rig, true, 0.66f * H, 0.74f * H), Rig.Contacts));
+		TestTrue(TEXT("it is held"), Rig.Registry.HasPending());
+		TestTrue(TEXT("the head a frame later registers"), Rig.Registry.Trace(Context(Rig, true, 0.88f * H, 0.92f * H), Rig.Contacts));
+		TestEqual(TEXT("one contact"), Rig.Contacts.Num(), 1);
+		TestEqual(TEXT("on the head"), Rig.Contacts.Num() ? Rig.Contacts[0].Zone : EOpenStanceBodyZone::None, EOpenStanceBodyZone::Head);
+		TestEqual(TEXT("for the head's 3 points"), Rig.Contacts.Num() ? Rig.Contacts[0].Points : 0, 3);
+		TestFalse(TEXT("nothing more after the phase"), Rig.Registry.Trace(Context(Rig, false, 0.6f * H, 0.6f * H), Rig.Contacts));
+	}
+	{
+		FHitRig Rig;
+		Throw(TEXT("Roundhouse_Head"), Rig);
+		Rig.Registry.Trace(Context(Rig, true, 0.66f * H, 0.74f * H), Rig.Contacts);
+		TestEqual(TEXT("held through the active phase"), Rig.Contacts.Num(), 0);
+		TestTrue(TEXT("the recovery's first trace registers the body"), Rig.Registry.Trace(Context(Rig, false, 0.6f * H, 0.6f * H), Rig.Contacts));
+		TestEqual(TEXT("on the trunk"), Rig.Contacts.Num() ? Rig.Contacts[0].Zone : EOpenStanceBodyZone::None, EOpenStanceBodyZone::Trunk);
+		TestEqual(TEXT("for a body kick's 2 points"), Rig.Contacts.Num() ? Rig.Contacts[0].Points : 0, 2);
+	}
+	{
+		FHitRig Rig;
+		Throw(TEXT("Roundhouse_Trunk"), Rig);
+		TestTrue(TEXT("a body kick registers on the body at once"), Rig.Registry.Trace(Context(Rig, true, 0.66f * H, 0.74f * H), Rig.Contacts));
+		TestFalse(TEXT("and holds nothing"), Rig.Registry.HasPending());
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceHitNoScoreTest, "OpenStance.Hit.NoScore", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 bool FOpenStanceHitNoScoreTest::RunTest(const FString& Parameters)
 {

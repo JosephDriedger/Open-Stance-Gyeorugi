@@ -229,7 +229,9 @@ struct OPENSTANCE_API FOpenStanceHitContext
 /**
  * PSS-style hit registration for one attacker (GDD 8.3). Each frame the attacker's limb trace is tested against the
  * defender's head, trunk and below-belt zones, but only in a real technique's active phase and only within the move's
- * reach. A technique registers one contact: further traces of the same attack are ignored.
+ * reach. A technique registers one contact: further traces of the same attack are ignored. A kick aimed at the head that
+ * touches below the head first keeps tracing to the end of its active phase: it registers on the head if it gets there,
+ * on what it touched first otherwise (appended by the first trace after the active phase).
  */
 class OPENSTANCE_API FOpenStanceHitRegistry
 {
@@ -238,6 +240,9 @@ public:
 
 	/** Tests one frame's trace and appends at most one contact. Returns true if a contact was appended. */
 	bool Trace(const FOpenStanceHitContext& Context, TArray<FOpenStanceContact>& OutContacts);
+
+	/** A head kick's contact below the head is being held to the end of its active phase (registered on the next trace). */
+	bool HasPending() const { return bHasPending && !bConsumed; }
 
 	const FOpenStanceTraceDebug& GetLastTrace() const { return Debug; }
 
@@ -307,5 +312,13 @@ public:
 private:
 	int32 Serial = -1;
 	bool bConsumed = false;
+
+	/**
+	 * A head kick's contact below the head (the protector, or the guard at body height), held until its active phase
+	 * ends: a head contact meanwhile replaces it. The rising foot brushed the protector's edge as the active phase began,
+	 * so every head kick registered on the trunk a frame or two before it reached the head.
+	 */
+	bool bHasPending = false;
+	FOpenStanceContact Pending;
 	FOpenStanceTraceDebug Debug;
 };

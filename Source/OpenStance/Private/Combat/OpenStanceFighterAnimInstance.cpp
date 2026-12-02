@@ -351,12 +351,12 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			ReachKick->GetAnimationPose(AtPose, FAnimExtractContext(static_cast<double>(ReachImpactTime)));
 			FCSPose<FCompactPose> AtComponent;
 			AtComponent.InitPose(At.Pose);
-			PeakFootCm = AtComponent.GetComponentSpaceTransform(K[2]).GetLocation().Z;
+			PeakFoot = AtComponent.GetComponentSpaceTransform(K[2]).GetLocation();
 			PeakClip = ReachKick;
 			PeakTime = ReachImpactTime;
 			bPeakLeft = bReachLeftLeg;
 		}
-		const float Change = ReachTargetCm - PeakFootCm;
+		const float Change = ReachTargetCm - PeakFoot.Z;
 		const float Since = Time - ReachImpactTime;
 		const float Ramp = Since < 0.0f ? 1.0f + Since / UOpenStanceFighterAnimInstance::KickReachInSeconds
 			: 1.0f - Since / UOpenStanceFighterAnimInstance::KickReachOutSeconds;
@@ -367,19 +367,58 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		FCSPose<FCompactPose> Component;
 		Component.InitPose(Output.Pose);
 		const FTransform KickFoot = Component.GetComponentSpaceTransform(K[2]);
-		const FVector Raised = KickFoot.GetLocation() + FVector(0.0, 0.0, Lift);
+		// Reach: where the capture's foot at the impact falls short of the target (the near side of the opponent's head
+		// ball for a head kick, of the protector for a body kick), it is carried there too, up to KickReachMaxCm: a short
+		// fighter's leg is shorter than the performer's, and a tall opponent's head further away.
+		FVector Shift(0.0, 0.0, Lift);
+		if (Contact.bValid)
+		{
+			// Aim: the head ball around KickTarget_Head, or the protector front at KickTarget_Body.
+			const bool bHeadAim = ReachTargetCm >= Contact.HeadBottomZ;
+			const FVector Centre = bHeadAim ? Contact.Head : Contact.BodyAim;
+			const double Radius = (bHeadAim ? Contact.HeadRadius : Contact.AimRadius) - UOpenStanceFighterAnimInstance::KickReachIntoZoneCm;
+			const FVector2D ToCentre(Centre.X - PeakFoot.X, Centre.Y - PeakFoot.Y);
+			const double Distance = ToCentre.Size();
+			const double Short = FMath::Clamp(Distance - Radius, 0.0, static_cast<double>(UOpenStanceFighterAnimInstance::KickReachMaxCm));
+			if (Short > 0.0 && Distance > KINDA_SMALL_NUMBER)
+			{
+				// Only over the last moment before the impact: the foot rises outside the body and comes in at the end, as a
+				// roundhouse does. Drawn in from the start, a short kicker's foot crossed a tall opponent's shoulder on the
+				// way up. (By the time, not the height: a foot that cannot reach the target's height still comes in.)
+				const double In = Since >= 0.0f ? 1.0 : FMath::Clamp(1.0 + Since / UOpenStanceFighterAnimInstance::KickReachComeInSeconds, 0.0, 1.0);
+				const double Along = Short * Weight * In * In * (3.0 - 2.0 * In);
+				Shift.X += ToCentre.X / Distance * Along;
+				Shift.Y += ToCentre.Y / Distance * Along;
+			}
+		}
+		const FVector Raised = KickFoot.GetLocation() + Shift;
 		// The contact stop (SetKickContact): a foot that would go into the opponent stops on the body.
 		const FVector KickTarget = StopAtBody(Component.GetComponentSpaceTransform(K[0]).GetLocation(), Raised);
 		const bool bStopped = !KickTarget.Equals(Raised, 0.1);
-		if (Lift == 0.0f && !bStopped)
+		if (Shift.IsNearlyZero(0.5) && !bStopped)
 		{
 			return;
 		}
 		const FTransform SupportFoot = Component.GetComponentSpaceTransform(S[2]);
 
 		// A raise lifts the hips a little too (the support leg straightens, or its heel comes up).
-		const float Hip = Change > 0.0f && Lift != 0.0f
+		float Hip = Change > 0.0f && Lift != 0.0f
 			? FMath::Min(Change * UOpenStanceFighterAnimInstance::KickReachHipShare, UOpenStanceFighterAnimInstance::KickReachHipMaxCm) * Weight : 0.0f;
+		// A target beyond the leg's reach from the hip (a short fighter's head kick on a tall opponent): the hips rise as
+		// much as it takes, up to KickReachStretchMaxCm, as a kicker rises onto the ball of the support foot.
+		{
+			const FVector Thigh = Component.GetComponentSpaceTransform(K[0]).GetLocation();
+			const double Leg = (Component.GetComponentSpaceTransform(K[1]).GetLocation() - Thigh).Size()
+				+ (KickFoot.GetLocation() - Component.GetComponentSpaceTransform(K[1]).GetLocation()).Size();
+			const double Reach = Leg * 0.98;
+			const FVector ToTarget = KickTarget - Thigh;
+			const double Across = FVector2D(ToTarget.X, ToTarget.Y).Size();
+			if (ToTarget.Size() > Reach && Across < Reach)
+			{
+				const double Need = ToTarget.Z - FMath::Sqrt(Reach * Reach - Across * Across);
+				Hip = FMath::Max(Hip, static_cast<float>(FMath::Min(Need, static_cast<double>(UOpenStanceFighterAnimInstance::KickReachStretchMaxCm))) * Weight);
+			}
+		}
 		if (Hip > 0.0f)
 		{
 			const FCompactPoseBoneIndex PelvisParent = Bones.GetParentBoneIndex(Pelvis);
@@ -828,7 +867,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	const UAnimSequenceBase* PeakClip = nullptr;
 	float PeakTime = -1.0f;
 	bool bPeakLeft = false;
-	float PeakFootCm = 0.0f;
+	FVector PeakFoot = FVector::ZeroVector;
 };
 
 void UOpenStanceFighterAnimInstance::ShowClip(UAnimSequenceBase* Clip, float Time, float BlendSeconds)

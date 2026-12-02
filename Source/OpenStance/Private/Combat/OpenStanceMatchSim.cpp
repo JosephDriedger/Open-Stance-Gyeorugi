@@ -7,6 +7,9 @@ namespace
 {
 	constexpr int32 MaxRecentInput = 12;
 
+	/** Where the posed guard's upper arm starts blocking, from the shoulder (0) to the elbow (1). */
+	constexpr float GuardUpperArmFrom = 0.4f;
+
 	/** The presses a fighter must release after play resumes before they count again (FOpenStanceFighterSim::HeldThroughLock). */
 	enum EOpenStanceHeldControl : uint8
 	{
@@ -110,7 +113,11 @@ FOpenStanceFighterBody FOpenStanceFighterSim::GetBody() const
 				Body.Guard.Reset();
 				for (int32 Arm = 0; Arm < 2; ++Arm)
 				{
-					Body.Guard.Add({ Pose.Shoulder[Arm], Pose.Elbow[Arm], Radius });
+					// The upper arm blocks from 40% of the way down: the shoulder itself is not a block (a foot coming over it
+					// to the head is a head kick), and from the shoulder joint every short kicker's head kick on a tall
+					// opponent was taken there on its way up, even against a low guard.
+					const FVector Upper = FMath::Lerp(Pose.Shoulder[Arm], Pose.Elbow[Arm], GuardUpperArmFrom);
+					Body.Guard.Add({ Upper, Pose.Elbow[Arm], Radius });
 					Body.Guard.Add({ Pose.Elbow[Arm], Pose.Wrist[Arm], Radius });
 				}
 			}
@@ -994,7 +1001,9 @@ void FOpenStanceMatchSim::StepFighter(int32 Index, float DeltaSeconds, const FOp
 				F.Motion.SwitchBlend = 0.0f;
 			}
 		}
-		if (Event.Type == EOpenStanceCombatEventType::ActiveEnded && Event.To == EOpenStanceCombatState::AttackRecovery && !F.bContactThisAttack)
+		// (A head kick's contact held below the head registers on this frame's trace: not a miss.)
+		if (Event.Type == EOpenStanceCombatEventType::ActiveEnded && Event.To == EOpenStanceCombatState::AttackRecovery && !F.bContactThisAttack
+			&& !F.Registry.HasPending())
 		{
 			F.LastResult = TEXT("MISS");
 			AddLog(F.Side, TEXT("miss"));
