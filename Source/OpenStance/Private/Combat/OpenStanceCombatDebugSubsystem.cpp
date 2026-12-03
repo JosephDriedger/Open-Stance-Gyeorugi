@@ -2243,11 +2243,33 @@ void UOpenStanceCombatDebugSubsystem::UpdateReferee(float DeltaSeconds)
 
 void UOpenStanceCombatDebugSubsystem::PlayRefereeVoice(const FOpenStanceRefereeCall& Call)
 {
-	// The selected referee's voice set; temporary until the production recordings (GDD 11.2, Audio Recording List).
+	// The selected referee's voice set (GDD 11.2, Audio Recording List): up to three takes of each line, <Cue>, <Cue>_2
+	// and <Cue>_3, one picked at random and never the take this line played last.
 	const FString Name = FOpenStanceReferee::GetRefereeName(Referee.GetRefereeIndex());
 	const FString Cue = Call.Cue.ToString();
 	const FString Path = FString::Printf(TEXT("/Game/Audio/Referee/%s/%s.%s"), *Name, *Cue, *Cue);
-	USoundBase* Sound = LoadObject<USoundBase>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	TArray<USoundBase*, TInlineAllocator<3>> Takes;
+	for (int32 Take = 1; Take <= 3; ++Take)
+	{
+		const FString Asset = Take == 1 ? Cue : FString::Printf(TEXT("%s_%d"), *Cue, Take);
+		const FString TakePath = FString::Printf(TEXT("/Game/Audio/Referee/%s/%s.%s"), *Name, *Asset, *Asset);
+		if (USoundBase* TakeSound = LoadObject<USoundBase>(nullptr, *TakePath, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			Takes.Add(TakeSound);
+		}
+	}
+	USoundBase* Sound = nullptr;
+	if (Takes.Num() > 0)
+	{
+		int32& Last = LastRefereeTake.FindOrAdd(Call.Cue, INDEX_NONE);
+		int32 Pick = FMath::RandHelper(Takes.Num());
+		if (Takes.Num() > 1 && Pick == Last)
+		{
+			Pick = (Pick + 1 + FMath::RandHelper(Takes.Num() - 1)) % Takes.Num();
+		}
+		Last = Pick;
+		Sound = Takes[Pick];
+	}
 	if (!Sound)
 	{
 		if (!MissingRefereeVoice.Contains(Call.Cue))
