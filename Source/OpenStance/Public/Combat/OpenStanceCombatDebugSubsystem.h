@@ -125,6 +125,9 @@ public:
 	 * from=chung|hong, to review a recording from either side. */
 	int32 ViewFromOverride = -1;
 
+	/** os.PlayShowcase guards: the guards review (each guard held, moved in and kicked from) in place of the match. */
+	bool bShowcaseGuards = false;
+
 private:
 	void FinishProof();
 	void DrawProofCaption(UCanvas* Canvas) const;

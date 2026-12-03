@@ -21,7 +21,9 @@
 class FOpenStanceShowcaseMatch
 {
 public:
-	FOpenStanceShowcaseMatch();
+	/** bGuards: the guards review (os.PlayShowcase guards) instead of the whole match: each guard held, moved in and kicked
+	 * from by both fighters. */
+	explicit FOpenStanceShowcaseMatch(bool bGuards = false);
 
 	/** Rules for the showcase: one long round and no point-gap win, so the match runs until everything is shown. */
 	static void UseShowcaseRules(FOpenStanceMatchSim& Sim);
@@ -82,6 +84,7 @@ public:
 
 private:
 	void Build();
+	void BuildGuards();
 	TArray<FOpenStanceFighterControls> GestureFrames(const FItem& Item, const FOpenStanceFighterState& State) const;
 	static float WantDistanceCm(const FItem& Item);
 	void Log(const FString& Line) const;

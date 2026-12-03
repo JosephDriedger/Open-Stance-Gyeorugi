@@ -38,9 +38,16 @@ namespace
 	}
 }
 
-FOpenStanceShowcaseMatch::FOpenStanceShowcaseMatch()
+FOpenStanceShowcaseMatch::FOpenStanceShowcaseMatch(bool bGuards)
 {
-	Build();
+	if (bGuards)
+	{
+		BuildGuards();
+	}
+	else
+	{
+		Build();
+	}
 }
 
 void FOpenStanceShowcaseMatch::UseShowcaseRules(FOpenStanceMatchSim& Sim)
@@ -62,6 +69,46 @@ TArray<FName> FOpenStanceShowcaseMatch::ExpectedRows()
 		TEXT("SpinHook_Head"), TEXT("Tornado_Trunk"), TEXT("Tornado_Head"), TEXT("SideKick_Trunk_Jump"), TEXT("SideKick_Head_Jump"),
 		TEXT("Roundhouse_Trunk_Jump"), TEXT("Roundhouse_Head_Jump"), TEXT("Hook_Trunk_Jump"), TEXT("Hook_Head_Jump"),
 		TEXT("Axe_Head_Jump"), TEXT("SpinHook_Trunk_Jump"), TEXT("SpinHook_Head_Jump") };
+}
+
+void FOpenStanceShowcaseMatch::BuildGuards()
+{
+	// Each guard in turn on both fighters (D-pad: Down Low, Left Cross, Right Mixed, Up High): taken, held in the bounce,
+	// moved in, and kicked from, so the arms can be checked in each.
+	const auto Add = [this](EKind Kind, int32 Fighter, const TCHAR* Caption) -> FItem&
+	{
+		FItem& Item = Items.AddDefaulted_GetRef();
+		Item.Kind = Kind;
+		Item.Fighter = Fighter;
+		Item.Caption = Caption;
+		return Item;
+	};
+	Add(EKind::Wait, 0, TEXT("Opening ceremony: charyeot, kyeongrye, joon-bi, shi-jak"));
+	struct FGuardStep
+	{
+		EOpenStanceDPad Pad;
+		const TCHAR* Name;
+	};
+	const FGuardStep Guards[] = { { EOpenStanceDPad::Down, TEXT("Low") }, { EOpenStanceDPad::Left, TEXT("Cross") },
+		{ EOpenStanceDPad::Right, TEXT("Mixed") }, { EOpenStanceDPad::Up, TEXT("High") } };
+	for (const FGuardStep& G : Guards)
+	{
+		for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+		{
+			FItem& Take = Add(EKind::Guard, Fighter, *FString::Printf(TEXT("%s: %s guard"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), G.Name));
+			Take.Pad = G.Pad;
+		}
+		Add(EKind::Wait, 0, *FString::Printf(TEXT("Both in the %s guard, bouncing"), G.Name)).Seconds = 2.0f;
+		FItem& Circle = Add(EKind::Walk, 0, *FString::Printf(TEXT("Chung circles in the %s guard"), G.Name));
+		Circle.Stick = FVector2D(1.0f, 0.0f);
+		Circle.Seconds = 1.2f;
+		for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+		{
+			FItem& Kick = Add(EKind::Technique, Fighter, *FString::Printf(TEXT("%s: body roundhouse from the %s guard"),
+				Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), G.Name));
+			Kick.Technique = T::Roundhouse;
+		}
+	}
 }
 
 void FOpenStanceShowcaseMatch::Build()
