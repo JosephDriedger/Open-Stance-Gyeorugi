@@ -206,11 +206,12 @@ void FOpenStanceHitRegistry::BuildGuard(FOpenStanceFighterBody& Body, EOpenStanc
 	switch (Cover)
 	{
 	case EOpenStanceGuardCover::Closed:
-		// The guard closed over the protector: forearms together in front, elbows tight at the flanks. The head is open.
-		Add(At(26.0f, -8.0f, 0.58f), At(26.0f, -8.0f, 0.80f));
-		Add(At(26.0f, 8.0f, 0.58f), At(26.0f, 8.0f, 0.80f));
-		Add(At(14.0f, -22.0f, 0.60f), At(14.0f, -22.0f, 0.78f));
-		Add(At(14.0f, 22.0f, 0.60f), At(14.0f, 22.0f, 0.78f));
+		// The guard closed over the protector: forearms together in front, elbows tight at the flanks, down to the
+		// protector's lower edge where body kicks land (55-63% of the height). The head is open.
+		Add(At(26.0f, -8.0f, 0.52f), At(26.0f, -8.0f, 0.80f));
+		Add(At(26.0f, 8.0f, 0.52f), At(26.0f, 8.0f, 0.80f));
+		Add(At(14.0f, -22.0f, 0.52f), At(14.0f, -22.0f, 0.78f));
+		Add(At(14.0f, 22.0f, 0.52f), At(14.0f, 22.0f, 0.78f));
 		return;
 	case EOpenStanceGuardCover::High:
 		// Forearms up in front of the face and the upper arms beside the head. The trunk is open.

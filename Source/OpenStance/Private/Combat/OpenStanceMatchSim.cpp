@@ -105,12 +105,17 @@ FOpenStanceFighterBody FOpenStanceFighterSim::GetBody() const
 		if (!(Cover == EOpenStanceGuardCover::Posture && Motion.GuardTransitionLeft > 0.0f))
 		{
 			FOpenStanceHitRegistry::BuildGuard(Body, State.Guard, Cover, State.Stance == EOpenStanceStance::RightLead);
-			// Posed: the guard posture blocks with the arms where the animation holds them. (The active covers, which the
-			// view does not animate yet, keep their modelled limbs.)
-			if (Pose.bValid && Cover == EOpenStanceGuardCover::Posture)
+			// Posed: the guard blocks with the limbs where the animation holds them: the arms, and for a leg check the
+			// lifted leg. The posture blocks with those alone; a defence held with LT keeps its modelled cover too (GDD 8.8:
+			// the closed guard, the high block and the check are colliders), which the captured defence clips, raised as fast
+			// as the match raises them, only roughly show. Unposed (the headless match), the modelled limbs stand in.
+			if (Pose.bValid)
 			{
 				const float Radius = 6.0f * Body.HeightCm / 175.0f;
-				Body.Guard.Reset();
+				if (Cover == EOpenStanceGuardCover::Posture)
+				{
+					Body.Guard.Reset();
+				}
 				for (int32 Arm = 0; Arm < 2; ++Arm)
 				{
 					// The upper arm blocks from 40% of the way down: the shoulder itself is not a block (a foot coming over it
@@ -119,6 +124,17 @@ FOpenStanceFighterBody FOpenStanceFighterSim::GetBody() const
 					const FVector Upper = FMath::Lerp(Pose.Shoulder[Arm], Pose.Elbow[Arm], GuardUpperArmFrom);
 					Body.Guard.Add({ Upper, Pose.Elbow[Arm], Radius });
 					Body.Guard.Add({ Pose.Elbow[Arm], Pose.Wrist[Arm], Radius });
+					// The glove past the wrist, to the knuckles: it blocks as much as the forearm does.
+					Body.Guard.Add({ Pose.Wrist[Arm], Arm == 0 ? Pose.GloveLeft : Pose.GloveRight, Radius });
+				}
+				if (Cover == EOpenStanceGuardCover::LegCheck)
+				{
+					// The leg that is up: its thigh from halfway down, the shin and the foot guard.
+					const int32 Leg = Pose.FootLeft.Z > Pose.FootRight.Z ? 0 : 1;
+					const FVector Foot = Leg == 0 ? Pose.FootLeft : Pose.FootRight;
+					const float LegRadius = 7.0f * Body.HeightCm / 175.0f;
+					Body.Guard.Add({ FMath::Lerp(Pose.Hip[Leg], Pose.Knee[Leg], 0.5f), Pose.Knee[Leg], LegRadius });
+					Body.Guard.Add({ Pose.Knee[Leg], Foot, LegRadius });
 				}
 			}
 		}

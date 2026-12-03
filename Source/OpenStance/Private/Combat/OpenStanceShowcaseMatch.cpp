@@ -38,15 +38,13 @@ namespace
 	}
 }
 
-FOpenStanceShowcaseMatch::FOpenStanceShowcaseMatch(bool bGuards)
+FOpenStanceShowcaseMatch::FOpenStanceShowcaseMatch(EScript Script)
 {
-	if (bGuards)
+	switch (Script)
 	{
-		BuildGuards();
-	}
-	else
-	{
-		Build();
+	case EScript::Guards: BuildGuards(); break;
+	case EScript::Blocks: BuildBlocks(); break;
+	default: Build(); break;
 	}
 }
 
@@ -108,6 +106,72 @@ void FOpenStanceShowcaseMatch::BuildGuards()
 				Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), G.Name));
 			Kick.Technique = T::Roundhouse;
 		}
+	}
+}
+
+void FOpenStanceShowcaseMatch::BuildBlocks()
+{
+	// Chung kicks into each of Hong's guards (D-pad: Down Low, Left Cross, Right Mixed, Up High) with each leg, to the body
+	// and the head, and punches; then Hong holds each defence with LT against what it is for, and the roles swap.
+	const auto Add = [this](EKind Kind, int32 Fighter, const FString& Caption) -> FItem&
+	{
+		FItem& Item = Items.AddDefaulted_GetRef();
+		Item.Kind = Kind;
+		Item.Fighter = Fighter;
+		Item.Caption = Caption;
+		return Item;
+	};
+	const auto Kick = [&](int32 Fighter, const FString& Caption, T Technique, bool bHead, bool bBackLeg) -> FItem&
+	{
+		FItem& I = Add(EKind::Technique, Fighter, Caption);
+		I.Technique = Technique;
+		I.bHead = bHead;
+		I.bBackLeg = bBackLeg;
+		return I;
+	};
+	const TCHAR* Names[] = { TEXT("Chung"), TEXT("Hong") };
+	Add(EKind::Wait, 0, TEXT("Opening ceremony: charyeot, kyeongrye, joon-bi, shi-jak"));
+	struct FGuardStep
+	{
+		EOpenStanceDPad Pad;
+		const TCHAR* Name;
+	};
+	const FGuardStep Guards[] = { { EOpenStanceDPad::Down, TEXT("Low") }, { EOpenStanceDPad::Left, TEXT("Cross") },
+		{ EOpenStanceDPad::Right, TEXT("Mixed") }, { EOpenStanceDPad::Up, TEXT("High") } };
+	for (int32 Attacker = 0; Attacker < 2; ++Attacker)
+	{
+		const int32 Defender = 1 - Attacker;
+		for (const FGuardStep& G : Guards)
+		{
+			Add(EKind::Guard, Defender, FString::Printf(TEXT("%s: %s guard"), Names[Defender], G.Name)).Pad = G.Pad;
+			for (int32 Target = 0; Target < 2; ++Target)
+			{
+				for (int32 Leg = 0; Leg < 2; ++Leg)
+				{
+					Kick(Attacker, FString::Printf(TEXT("Block test: %s %s roundhouse to the %s into the %s guard"), Names[Attacker],
+						Leg ? TEXT("back-leg") : TEXT("lead-leg"), Target ? TEXT("head") : TEXT("body"), G.Name), T::Roundhouse, Target == 1, Leg == 1);
+				}
+			}
+			Kick(Attacker, FString::Printf(TEXT("Block test: %s punch to the body into the %s guard"), Names[Attacker], G.Name), T::Punch, false, false);
+		}
+		// The defences held with LT (GDD 8.8), from the guard the match starts in.
+		Add(EKind::Guard, Defender, FString::Printf(TEXT("%s: Mixed guard"), Names[Defender])).Pad = EOpenStanceDPad::Right;
+		for (int32 Leg = 0; Leg < 2; ++Leg)
+		{
+			const TCHAR* LegName = Leg ? TEXT("back-leg") : TEXT("lead-leg");
+			Kick(Attacker, FString::Printf(TEXT("Block test: %s %s roundhouse to the body, %s covers (LT)"), Names[Attacker], LegName, Names[Defender]),
+				T::Roundhouse, false, Leg == 1).Defend = EDefend::ClosedGuard;
+			Kick(Attacker, FString::Printf(TEXT("Block test: %s %s roundhouse to the head, %s high-blocks (LT + RS up)"), Names[Attacker], LegName, Names[Defender]),
+				T::Roundhouse, true, Leg == 1).Defend = EDefend::HighBlock;
+			Kick(Attacker, FString::Printf(TEXT("Block test: %s %s roundhouse to the body, %s checks it (LT + RS down)"), Names[Attacker], LegName, Names[Defender]),
+				T::Roundhouse, false, Leg == 1).Defend = EDefend::LegCheck;
+		}
+		Kick(Attacker, FString::Printf(TEXT("Block test: %s side kick to the body, %s sways (LT + RS sideways)"), Names[Attacker], Names[Defender]),
+			T::SideKick, false, false).Defend = EDefend::Sway;
+		Kick(Attacker, FString::Printf(TEXT("Block test: %s punch to the body, %s covers (LT)"), Names[Attacker], Names[Defender]),
+			T::Punch, false, false).Defend = EDefend::ClosedGuard;
+		Kick(Attacker, FString::Printf(TEXT("Block test: %s punch to the body, %s sways (LT + RS sideways)"), Names[Attacker], Names[Defender]),
+			T::Punch, false, false).Defend = EDefend::Sway;
 	}
 }
 

@@ -165,10 +165,22 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		ReachImpactTime = Fighter->ReachImpactTime;
 		ReachTargetCm = Fighter->ReachTargetCm;
 		Contact = Fighter->KickContact;
+		ReachPunchClip = Fighter->ReachPunch.Get();
+		PunchImpactTime = Fighter->PunchImpactTime;
+		PunchTarget = Fighter->PunchTarget;
 		// The elbows' tuck eases toward the guard's (UOpenStanceFighterAnimInstance::SetGuardTuck).
 		GuardTuck = FMath::FInterpConstantTo(GuardTuck, Fighter->GuardTuckTarget, DeltaSeconds,
 			1.0f / UOpenStanceFighterAnimInstance::GuardTuckSeconds);
 		GuardRearArm = Fighter->GuardRearArm;
+		// Each hand eases onto and off the face guard as the guard changes.
+		for (int32 Arm = 0; Arm < 2; ++Arm)
+		{
+			GuardFace[Arm] = FMath::FInterpConstantTo(GuardFace[Arm], (Fighter->GuardHandArms & (1 << Arm)) ? 1.0f : 0.0f, DeltaSeconds,
+				1.0f / UOpenStanceFighterAnimInstance::GuardTuckSeconds);
+		}
+		GuardFaceHead = Fighter->GuardHandCentre;
+		GuardFaceFacing = Fighter->GuardHandFacing;
+		GuardHandOffset = Fighter->GuardHandOffset;
 		const bool bHold = Fighter->Snapshot.Num() > 0 && Fighter->SnapshotElapsed < Fighter->SnapshotBlend;
 		if (bHold)
 		{
@@ -242,6 +254,10 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		if (ReachKick && Clip == ReachKick)
 		{
 			ReachHeadKick(Output);
+		}
+		if (ReachPunchClip && Clip == ReachPunchClip)
+		{
+			ReachPunch(Output);
 		}
 		if (SnapshotWeight > 0.0f && Snapshot.Num() > 0)
 		{
@@ -357,6 +373,122 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	}
 
 	/** UOpenStanceFighterAnimInstance::SetKickReach: the kicking foot to the match's head-kick height. */
+	/**
+	 * UOpenStanceFighterAnimInstance::SetPunchReach: the punching glove is carried from where the capture has it at the
+	 * impact to the opponent's protector front (up, down or further in, at most PunchReachMaxCm), eased in over
+	 * PunchReachInSeconds before the impact and out over PunchReachOutSeconds after it, the arm bent to it by two-bone IK.
+	 */
+	void ReachPunch(FPoseContext& Output)
+	{
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		const auto Find = [&Bones](const TCHAR* Name)
+		{
+			const int32 Mesh = Bones.GetPoseBoneIndexForBoneName(FName(Name));
+			return Mesh == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Mesh));
+		};
+		static const TCHAR* ArmNames[2][4] = { { TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), TEXT("middle_01_l") },
+			{ TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"), TEXT("middle_01_r") } };
+		FCompactPoseBoneIndex Arm[2][4];
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			for (int32 Bone = 0; Bone < 4; ++Bone)
+			{
+				Arm[Side][Bone] = Find(ArmNames[Side][Bone]);
+				if (Arm[Side][Bone] == INDEX_NONE)
+				{
+					return;
+				}
+			}
+		}
+		const FCompactPoseBoneIndex Pelvis = Find(TEXT("pelvis"));
+		const FCompactPoseBoneIndex Spine = Find(TEXT("spine_01"));
+		if (Pelvis == INDEX_NONE || Spine == INDEX_NONE)
+		{
+			return;
+		}
+		// The punching arm, and its glove at the impact in the capture: the glove furthest out from the hips then.
+		if (PunchPeakClip != ReachPunchClip || PunchPeakTime != PunchImpactTime)
+		{
+			FPoseContext At(Output);
+			FAnimationPoseData AtPose(At);
+			ReachPunchClip->GetAnimationPose(AtPose, FAnimExtractContext(static_cast<double>(PunchImpactTime)));
+			FCSPose<FCompactPose> AtComponent;
+			AtComponent.InitPose(At.Pose);
+			const FVector Hips = AtComponent.GetComponentSpaceTransform(Pelvis).GetLocation();
+			double Furthest = -1.0;
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const FVector Glove = AtComponent.GetComponentSpaceTransform(Arm[Side][3]).GetLocation();
+				const double Out = FVector2D(Glove.X - Hips.X, Glove.Y - Hips.Y).Size();
+				if (Out > Furthest)
+				{
+					Furthest = Out;
+					PunchArm = Side;
+					PunchPeakGlove = Glove;
+				}
+			}
+			PunchPeakSpine = AtComponent.GetComponentSpaceTransform(Spine).GetLocation();
+			PunchPeakClip = ReachPunchClip;
+			PunchPeakTime = PunchImpactTime;
+		}
+		const float Since = Time - PunchImpactTime;
+		const float Ramp = Since < 0.0f ? 1.0f + Since / UOpenStanceFighterAnimInstance::PunchReachInSeconds
+			: 1.0f - Since / UOpenStanceFighterAnimInstance::PunchReachOutSeconds;
+		const float R = FMath::Clamp(Ramp, 0.0f, 1.0f);
+		const float Weight = R * R * (3.0f - 2.0f * R);
+		if (Weight <= 0.0f)
+		{
+			return;
+		}
+		// Aim: the upper body turns at the waist so the punch heads for the target (the capture's punch ended well off the
+		// line to the opponent), the legs where they are; then the arm takes the glove the rest of the way.
+		const FVector2D Captured(PunchPeakGlove.X - PunchPeakSpine.X, PunchPeakGlove.Y - PunchPeakSpine.Y);
+		const FVector2D To(PunchTarget.X - PunchPeakSpine.X, PunchTarget.Y - PunchPeakSpine.Y);
+		const double Most = UOpenStanceFighterAnimInstance::PunchTurnMaxDegrees * PI / 180.0;
+		const double Yaw = Captured.IsNearlyZero() || To.IsNearlyZero() ? 0.0
+			: FMath::Clamp(FMath::Atan2(Captured ^ To, Captured | To), -Most, Most);
+		const FQuat Turn(FVector::UpVector, Yaw * Weight);
+		const FVector AimedGlove = PunchPeakSpine + FQuat(FVector::UpVector, Yaw).RotateVector(PunchPeakGlove - PunchPeakSpine);
+		FVector Change = PunchTarget - AimedGlove;
+		const double Reach = UOpenStanceFighterAnimInstance::PunchReachMaxCm;
+		if (Change.Size() > Reach)
+		{
+			Change = Change.GetSafeNormal() * Reach;
+		}
+		FCSPose<FCompactPose> Component;
+		Component.InitPose(Output.Pose);
+		if (!FMath::IsNearlyZero(Yaw))
+		{
+			const FCompactPoseBoneIndex SpineParent = Bones.GetParentBoneIndex(Spine);
+			const FTransform ParentCS = SpineParent == INDEX_NONE ? FTransform::Identity : Component.GetComponentSpaceTransform(SpineParent);
+			FTransform SpineCS = Component.GetComponentSpaceTransform(Spine);
+			SpineCS.SetRotation(Turn * SpineCS.GetRotation());
+			Output.Pose[Spine] = SpineCS.GetRelativeTransform(ParentCS);
+			Component.InitPose(Output.Pose);
+		}
+		if (Change.IsNearlyZero(0.5))
+		{
+			return;
+		}
+		const FCompactPoseBoneIndex* Bone = Arm[PunchArm];
+		FTransform Upper = Component.GetComponentSpaceTransform(Bone[0]);
+		FTransform Lower = Component.GetComponentSpaceTransform(Bone[1]);
+		FTransform Hand = Component.GetComponentSpaceTransform(Bone[2]);
+		const FQuat HandRotation = Hand.GetRotation();
+		// The elbow keeps bending the way it bends: its pole is out past the elbow from the shoulder-wrist line.
+		const FVector Line = (Hand.GetLocation() - Upper.GetLocation()).GetSafeNormal();
+		FVector Out = Lower.GetLocation() - Upper.GetLocation();
+		Out -= Line * (Out | Line);
+		const FVector Pole = Lower.GetLocation() + (Out.IsNearlyZero() ? FVector(0.0, 0.0, -1.0) : Out.GetSafeNormal()) * 40.0;
+		AnimationCore::SolveTwoBoneIK(Upper, Lower, Hand, Pole, Hand.GetLocation() + Change * Weight, false, 1.0, 1.0);
+		Hand.SetRotation(HandRotation);
+		const FCompactPoseBoneIndex UpperParent = Bones.GetParentBoneIndex(Bone[0]);
+		const FTransform ParentCS = UpperParent == INDEX_NONE ? FTransform::Identity : Component.GetComponentSpaceTransform(UpperParent);
+		Output.Pose[Bone[0]] = Upper.GetRelativeTransform(ParentCS);
+		Output.Pose[Bone[1]] = Lower.GetRelativeTransform(Upper);
+		Output.Pose[Bone[2]] = Hand.GetRelativeTransform(Lower);
+	}
+
 	void ReachHeadKick(FPoseContext& Output)
 	{
 		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
@@ -602,6 +734,21 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		FVector Lateral = Component.GetComponentSpaceTransform(ClavR).GetLocation() - Component.GetComponentSpaceTransform(ClavL).GetLocation();
 		Lateral = (Lateral - Up * (Lateral | Up)).GetSafeNormal();
 		const FVector Forward = FVector::CrossProduct(Up, Lateral).GetSafeNormal() * ForwardSign;
+		// The placed hands' sides: of the two, the one further across the line to the opponent goes to that side and the
+		// other to the other.
+		const FVector Toward = FVector(GuardFaceFacing.X, GuardFaceFacing.Y, 0.0).GetSafeNormal();
+		const FVector Across(-Toward.Y, Toward.X, 0.0);
+		float CheekSign[2] = { -1.0f, 1.0f };
+		{
+			const FCompactPoseBoneIndex HandL = Find(TEXT("hand_l")), HandR = Find(TEXT("hand_r"));
+			if (HandL != INDEX_NONE && HandR != INDEX_NONE)
+			{
+				const bool bLeftFurther = (Component.GetComponentSpaceTransform(HandL).GetLocation() | Across)
+					> (Component.GetComponentSpaceTransform(HandR).GetLocation() | Across);
+				CheekSign[0] = bLeftFurther ? 1.0f : -1.0f;
+				CheekSign[1] = -CheekSign[0];
+			}
+		}
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const FCompactPoseBoneIndex Upper = Find(Side == 0 ? TEXT("upperarm_l") : TEXT("upperarm_r"));
@@ -637,6 +784,13 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				{
 					Target -= Lateral * (FMath::Sign(X) * (FMath::Abs(X) - SideMax));
 				}
+			}
+			// The hands placed for the guard (SetGuardHands): by the face, or closed over the protector.
+			if (GuardFace[Side] > 0.0f)
+			{
+				const float W = GuardFace[Side] * GuardFace[Side] * (3.0f - 2.0f * GuardFace[Side]);
+				Target = FMath::Lerp(Target, GuardFaceHead + Toward * GuardHandOffset.X + Across * (CheekSign[Side] * GuardHandOffset.Y)
+					- FVector(0.0, 0.0, GuardHandOffset.Z), W);
 			}
 			FTransform A = UpperCS, B = LowerCS, C = HandCS;
 			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Target, false, 1.0, 1.0);
@@ -986,7 +1140,20 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	UOpenStanceFighterAnimInstance::FKickContact Contact;
 	float GuardTuck = 0.0f;
 	int32 GuardRearArm = -1;
+	float GuardFace[2] = { 0.0f, 0.0f };
+	FVector GuardFaceHead = FVector::ZeroVector;
+	FVector GuardFaceFacing = FVector::ForwardVector;
+	FVector GuardHandOffset = FVector::ZeroVector;
 	// The capture's own foot height at the impact, cached per kick
+	const UAnimSequenceBase* ReachPunchClip = nullptr;
+	float PunchImpactTime = 0.0f;
+	FVector PunchTarget = FVector::ZeroVector;
+	/** The punch's arm (0 left, 1 right, as the skeleton has it) and its glove at the impact in the capture, once per punch. */
+	const UAnimSequenceBase* PunchPeakClip = nullptr;
+	float PunchPeakTime = -1.0f;
+	int32 PunchArm = 0;
+	FVector PunchPeakGlove = FVector::ZeroVector;
+	FVector PunchPeakSpine = FVector::ZeroVector;
 	const UAnimSequenceBase* PeakClip = nullptr;
 	float PeakTime = -1.0f;
 	bool bPeakLeft = false;
@@ -1028,6 +1195,13 @@ void UOpenStanceFighterAnimInstance::SetKickReach(UAnimSequenceBase* Kick, bool 
 	bReachLeftLeg = bLeftLeg;
 	ReachImpactTime = Kick ? FMath::Clamp(ImpactTime, 0.0f, Kick->GetPlayLength()) : 0.0f;
 	ReachTargetCm = TargetHeightCm;
+}
+
+void UOpenStanceFighterAnimInstance::SetPunchReach(UAnimSequenceBase* Punch, float ImpactTime, const FVector& Target)
+{
+	ReachPunch = Punch;
+	PunchImpactTime = Punch ? FMath::Clamp(ImpactTime, 0.0f, Punch->GetPlayLength()) : 0.0f;
+	PunchTarget = Target;
 }
 
 void UOpenStanceFighterAnimInstance::SetKickContact(const FKickContact& InContact)

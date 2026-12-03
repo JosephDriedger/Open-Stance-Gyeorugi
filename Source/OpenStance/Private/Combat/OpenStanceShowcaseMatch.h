@@ -21,9 +21,18 @@
 class FOpenStanceShowcaseMatch
 {
 public:
-	/** bGuards: the guards review (os.PlayShowcase guards) instead of the whole match: each guard held, moved in and kicked
-	 * from by both fighters. */
-	explicit FOpenStanceShowcaseMatch(bool bGuards = false);
+	/** Which script plays (os.PlayShowcase match|guards|blocks). */
+	enum class EScript : uint8
+	{
+		/** The whole match: footwork, every guard change, every technique, the defences and the knockdowns. */
+		Match,
+		/** Each guard held, moved in and kicked from, for checking the arms. */
+		Guards,
+		/** Every kick into every guard, then every defence held with LT, for checking what blocks. */
+		Blocks
+	};
+
+	explicit FOpenStanceShowcaseMatch(EScript Script = EScript::Match);
 
 	/** Rules for the showcase: one long round and no point-gap win, so the match runs until everything is shown. */
 	static void UseShowcaseRules(FOpenStanceMatchSim& Sim);
@@ -85,6 +94,7 @@ public:
 private:
 	void Build();
 	void BuildGuards();
+	void BuildBlocks();
 	TArray<FOpenStanceFighterControls> GestureFrames(const FItem& Item, const FOpenStanceFighterState& State) const;
 	static float WantDistanceCm(const FItem& Item);
 	void Log(const FString& Line) const;

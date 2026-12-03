@@ -62,6 +62,22 @@ public:
 	 */
 	void SetKickReach(UAnimSequenceBase* Kick, bool bLeftLeg, float ImpactTime, float TargetHeightCm);
 
+	/**
+	 * Brings a punch to the opponent's protector: while Punch shows, the upper body turns at the waist (at most
+	 * PunchTurnMaxDegrees) so the punch heads for Target, and the punching arm (the one whose glove is furthest out at
+	 * ImpactTime in the capture) is bent by two-bone IK so its glove, at ImpactTime, is at Target (component space: the
+	 * opponent's KickTarget_Body, the protector's front) instead of where the capture has it, by at most PunchReachMaxCm,
+	 * eased in over PunchReachInSeconds and out over PunchReachOutSeconds. A height difference or a punch thrown from a
+	 * little further out then still lands on the protector. Null Punch clears it. Call it every frame the punch shows.
+	 */
+	void SetPunchReach(UAnimSequenceBase* Punch, float ImpactTime, const FVector& Target);
+
+	static constexpr float PunchReachMaxCm = 25.0f;
+	static constexpr float PunchReachInSeconds = 0.2f;
+	static constexpr float PunchReachOutSeconds = 0.25f;
+	/** The most the upper body turns at the waist to aim the punch at the target (the capture's ended off the line). */
+	static constexpr float PunchTurnMaxDegrees = 40.0f;
+
 	/** Where the opponent's body is, for the kick's contact stop (SetKickContact). Component space, cm. */
 	struct FKickContact
 	{
@@ -101,6 +117,35 @@ public:
 		GuardTuckTarget = FMath::Clamp(Target, 0.0f, 1.0f);
 		GuardRearArm = RearArm;
 	}
+
+	/**
+	 * Hands placed for the guard: while the guard tucks (SetGuardTuck), the hands in Arms (bit 0 the left, bit 1 the right,
+	 * as the skeleton has them) are kept at Centre + ForwardCm toward the opponent - DownCm, SideCm to the side (two hands
+	 * either side), the forearm upright under the wrist. The face guard (the High guard's hands, the Mixed guard's high
+	 * lead hand and the high block): Centre the head's middle and GuardFace*Cm, so the gloves cover the cheeks. The closed
+	 * guard: Centre the protector's front and GuardClosed*Cm, the forearms down over the protector. The captured high
+	 * guard held the lead glove out toward the opponent, pumping it lower and further out every bounce, and the rear one
+	 * wide, so a roundhouse to the head came in between them to the face; the captured closed guard covered the head.
+	 * Component space; Arms 0 lets the hands ease back to the clip.
+	 */
+	void SetGuardHands(int32 Arms, const FVector& Centre, const FVector& Facing, float ForwardCm, float SideCm, float DownCm)
+	{
+		GuardHandArms = Arms;
+		if (Arms != 0)
+		{
+			// kept while the hands ease back
+			GuardHandCentre = Centre;
+			GuardHandFacing = Facing;
+			GuardHandOffset = FVector(ForwardCm, SideCm, DownCm);
+		}
+	}
+
+	static constexpr float GuardFaceForwardCm = 13.0f;
+	static constexpr float GuardFaceDownCm = 13.0f;
+	static constexpr float GuardFaceSideCm = 11.0f;
+	static constexpr float GuardClosedForwardCm = 9.0f;
+	static constexpr float GuardClosedSideCm = 8.0f;
+	static constexpr float GuardClosedDownCm = -6.0f;
 
 	static constexpr float GuardTuckSeconds = 0.15f;
 	/** Where a tucked elbow points, from the middle of the shoulder-to-hand line: down, a little forward and out (cm). */
@@ -185,8 +230,19 @@ private:
 	float ReachImpactTime = 0.0f;
 	float ReachTargetCm = 0.0f;
 	FKickContact KickContact;
+
+	/** SetPunchReach: the punch whose glove is brought to the protector, when, and where. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> ReachPunch;
+
+	float PunchImpactTime = 0.0f;
+	FVector PunchTarget = FVector::ZeroVector;
 	float GuardTuckTarget = 0.0f;
 	int32 GuardRearArm = -1;
+	int32 GuardHandArms = 0;
+	FVector GuardHandCentre = FVector::ZeroVector;
+	FVector GuardHandFacing = FVector::ForwardVector;
+	FVector GuardHandOffset = FVector::ZeroVector;
 
 	/** SetPoseSnapshot: the held pose and how far its blend has run. */
 	TArray<FTransform> Snapshot;
