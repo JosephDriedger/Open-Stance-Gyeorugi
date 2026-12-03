@@ -150,8 +150,16 @@ FVector2D FOpenStanceReferee::GetTarget(const FOpenStanceMatchSim& Sim, int32 Pl
 	FVector2D Target;
 	if (Sim.IsCounting())
 	{
-		// Over the fighter on the floor, on the far side.
-		Target = Spot(Sim.Fighters[Sim.GetCountedFighter()]) + Away * Tuning.CountOffCm;
+		// Over the fighter on the floor, on the far side, and clear of the one standing: the count's arms reached into
+		// the standing fighter's head.
+		const int32 Down = Sim.GetCountedFighter();
+		Target = Spot(Sim.Fighters[Down]) + Away * Tuning.CountOffCm;
+		const FVector2D Standing = Spot(Sim.Fighters[1 - Down]);
+		const FVector2D Off = Target - Standing;
+		if (Off.Size() < Tuning.CountClearOfStandingCm)
+		{
+			Target = Standing + (Off.IsNearlyZero() ? Away : Off.GetSafeNormal()) * Tuning.CountClearOfStandingCm;
+		}
 	}
 	else if (Sim.IsInClinch() || Pose == P::Separate)
 	{

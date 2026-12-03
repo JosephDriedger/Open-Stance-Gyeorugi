@@ -55,8 +55,9 @@ ball bones), the gloves (over the knuckles), the head, the spine and clavicles, 
 - the guard blocks with the arms where the animation holds them: the upper arm from 40% of the way down, the forearm and
   the glove past the wrist to the knuckles. A defence held with LT adds its lifted leg for a leg check (thigh from
   halfway, shin, foot guard) and keeps its modelled cover too (`FOpenStanceHitRegistry::BuildGuard`: the closed guard's
-  forearms from 52% to 80% of the height, where body kicks land, the high block's forearms by the face), which the view
-  shows by placing the arms there (Guard arms, below);
+  forearms from 52% to 80% of the height, where body kicks land, the high block's forearms by the face): the captured
+  defence clips (the shot list's double-arm head cover for LT, a one-arm head block for LT + RS Up) do not cover all of
+  it;
 - the row's reach no longer gates a posed strike: only touching decides.
 
 A fighter with no skeleton showing (unit tests, a headless match) falls back to `SyntheticTip` and the zones on the root.
@@ -71,6 +72,16 @@ wherever the hit sends it. Once the get-up has just time to finish as the match 
 blends into the get-up for how the body lies (back, front, left or right side: `AS_GetUp_*`, hand-keyed by
 `Tools/Blender/build_getups.py` until FAL-11 to FAL-13 are captured), placed on the body; the fighter turns back to the
 opponent as it rises and stands where it fell. `os.PlayShowcase falls` shows a knockdown on each fighter.
+
+While a fighter is down, nothing from before the fall carries on: the guard's tuck and arm layer, the kick and punch
+reach and the technique a stop cut short are switched off. No ankle goes below 6 cm over the mat in any clip
+(`UOpenStanceFighterAnimInstance::FootFloorCm`, two-bone IK on the leg): the keyed get-up from the back took the right
+ankle 12 cm under it as the body rocked back.
+
+The kick that scores a knockdown (or any technique a stop in play cuts short while its fighter is unhurt) plays on to
+the end of its clip, with the reach and guard arms it had, before the guard comes back: cut, the guard blended the
+kicking leg down from head height in a fifth of a second. The captured spinning and tornado kicks still end with the
+kicking foot 50 to 100 cm up, and the blend into the guard lands it.
 
 ## Head-kick height (Flexibility)
 
@@ -161,7 +172,7 @@ The scores are independent of the menu's sample score events.
 
 ## Guard arms
 
-While the arms show the guard (its clip, or its layer over footwork or a kick), each elbow is tucked
+While the arms show the low guard (its clip, or its layer over footwork or a kick), each elbow is tucked
 (`UOpenStanceFighterAnimInstance::SetGuardTuck`), eased in and out over 0.15 s: the elbow points down from the middle of
 the arm (40 cm down, 10 cm forward, 6 cm out), whatever the hand does, so a high hand's elbow comes down in front of the
 ribs and a low hand's hangs by the side. A rear hand the clip holds at the side or behind the protector's front (the
@@ -169,26 +180,28 @@ captured low guard rested it on the hip) comes forward to 4 cm past the glove's 
 the middle, at the height the clip has it. The lead hand, reaching toward the opponent past the chest's side, and any
 rear hand already in front stay where the clip holds them. The captured high guard held the
 elbows 28 cm out to the sides with the ribs and the protector's flanks open; tucked they sit about 15 cm out, so the
-posed guard's forearms also cover the body when blocking.
+posed guard's forearms also cover the body when blocking. The hand keeps the clip's wrist: it turns with the forearm
+instead of bending at the wrist. Otherwise the arms are the captured guards', which match the reference footage
+(`C:\Users\joeyd\Downloads\Mocap Ref Videos`, IMG_3126 about 4:45 to 6:00): hands low, around the belt and the
+stomach, elbows bent and close in. The high, mixed and cross guards are not tucked: their captured elbows already sit
+in front of the ribs. The captured mixed and cross guards held the cross-body forearm across the middle of the chest,
+inside the protector, so `Tools/Unreal/lower_guard_arm.py` brings it down to the belly in front of the shell, in those
+guards' clips and eased in or out of the guard changes into and out of them (the mocap import runs it on them). Left to
+the arms' rest on the protector, the cross guard's forearm had been pushed up across the collarbones.
 
-The hands are also placed for the guard (`SetGuardHands`), eased on and off over 0.15 s, the forearm upright under the
-wrist and two hands either side:
+The arms rest on the protector (`os.ArmProtectorContact`): a forearm or upper arm that the clip puts inside the shell is
+moved out to it, the hand first (forward, at most 30 cm, keeping the elbow low), then the elbow round the arm's axis.
+The arms may sink 12 cm into the shell's collision shape (`os.ArmContactOverlap`): the shape is the padded shell's
+outside, and the captured high guard's rear forearm lies on the protector, pressing the padding. With no overlap the
+solver lifted that forearm across the face. `os.GuardTuck 0` turns off the tuck and `os.ArmContactDebug 1` logs each
+arm's depth and the solver's choice, to compare a runtime adjustment with the capture.
 
-| Guard | Hands | Where the wrist goes |
-| --- | --- | --- |
-| High | both | by the cheeks: 13 cm out from the head's middle toward the opponent, 13 cm down, 11 cm to the side |
-| Mixed | the high lead hand | by its cheek, as above; the low rear hand keeps the clip's place |
-| High block (LT + RS up) | both | by the cheeks, the captured one-arm block's body underneath |
-| Closed guard (LT) | both | over the protector: 9 cm out from its front (`KickTarget_Body`), 6 cm up, 8 cm to the side |
+Over a kick, the guard's layer is full while the trunk is within 12 degrees of upright and gone by 30 degrees: a
+roundhouse's lean otherwise swung the guard's arm across the face.
 
-The captured high guard held the lead glove out toward the opponent, pumping it lower and further out every bounce, and
-the rear one wide: a roundhouse to the head came in between them to the face and scored on the High guard. With the
-gloves at the cheeks it is blocked from either leg, unless it comes over the top of a much shorter defender's head. The
-captured closed guard (`Cover_Double`) covered the head while the match blocked over the protector.
-
-The held defences rise to their peak in 0.15 s (the high block in the fighter's raise time from its guard), as fast as
-the match puts their cover up; their captured clips took about 0.7 s. Punches, hit reactions and the ceremony keep their
-own arms.
+The held defences rise to their peak in 0.25 s (the high block in the fighter's raise time from its guard, if longer);
+the match's cover is up at once, and their captured clips took about 0.7 s. (At 0.15 s the leg check's foot moved 33 cm
+in a frame.) Punches, hit reactions and the ceremony keep their own arms.
 
 `os.PlayShowcase blocks` throws every roundhouse (both legs, body and head) and a punch into each guard, then each
 defence held with LT, both ways round; every contact is logged with the defender's state and held defence.

@@ -357,6 +357,7 @@ void UOpenStanceMenuSubsystem::ShowPauseMenu()
 	}
 	ShowDialog(MakePauseRequest());
 	GetMatchModel()->SetPaused(true);
+	UE_LOG(LogOpenStanceMenu, Log, TEXT("Showing the pause menu"));
 }
 
 void UOpenStanceMenuSubsystem::ShowQuitGameDialog()

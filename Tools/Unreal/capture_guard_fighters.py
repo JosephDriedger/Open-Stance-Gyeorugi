@@ -29,9 +29,23 @@ ARM_CONTACT = "noarms" not in sys.argv[1:]
 ROSTER = {f["key"]: f"{f['kind']}_{f['sex']}" for f in json.load(open("D:/Open-Stance-Gyeorugi/Tools/Blender/portrait_roster.json"))["fighters"]}
 # OS_GUARDS=Low,High,... picks the guards; OS_VIEWS=all shoots every angle (front, both sides, both three-quarters, back,
 # top and a low front view) instead of the default three.
-# OS_CLIPS=Guard_Mixed,GuardChange_LowToHigh,... plays those AS_Mocap_<clip> assets instead of the guards.
+# OS_CLIPS=Guard_Mixed,GuardChange_LowToHigh,... plays those AS_Mocap_<clip> assets instead of the guards. An entry can
+# name the time to hold (Roundhouse_Trunk@0.66) and the guard loop whose arms the match lays over it
+# (GuardChange_LowToMixed@0.70:Guard_Mixed, UOpenStanceFighterAnimInstance::ShowGuardLayer, held at the same time);
+# REF holds the skeleton's reference pose (neutral).
 CLIPS = [c for c in os.environ.get("OS_CLIPS", "").split(",") if c]
-GUARDS = [(g, 1.2) for g in (CLIPS or os.environ.get("OS_GUARDS", "High,Mixed").split(","))]
+GUARDS = []
+for g in (CLIPS or os.environ.get("OS_GUARDS", "High,Mixed").split(",")):
+    name, _, layer = g.partition(":")
+    name, _, at = name.partition("@")
+    GUARDS.append((name, float(at) if at else 1.2, layer))
+# The match's runtime adjustments, one at a time: OS_TUCK=<rear arm 0|1> tucks the elbows (SetGuardTuck), and
+# OS_REST=0 turns the arms' rest on the protector off (os.ArmProtectorContact 0).
+TUCK_REAR = int(os.environ["OS_TUCK"]) if os.environ.get("OS_TUCK") else None
+REST = os.environ.get("OS_REST", "1") != "0"
+# OS_ONLY_GEAR=Protector shows only those gear parts; OS_HIDE_BODY=1 hides the body (the dobok), to see each piece.
+ONLY_GEAR = [p for p in os.environ.get("OS_ONLY_GEAR", "").split(",") if p]
+HIDE_BODY = bool(os.environ.get("OS_HIDE_BODY"))
 # OS_FRAMES=N: an animation preview, N shots through each clip per view (OS_SHOT_S seconds apart, default 4).
 FRAMES = int(os.environ.get("OS_FRAMES", "0"))
 VIEWS = {"front34": (-110.0, -170.0, 125.0), "side": (-200.0, 0.0, 120.0), "back": (60.0, 190.0, 125.0)}
@@ -64,7 +78,7 @@ class Capture:
         self.quit_after = quit_after
         self.state, self.until = "load", 0.0
         self.jobs = []
-        self.clips, self.builds, self.gear = {}, {}, {}
+        self.clips, self.builds, self.gear, self.layers = {}, {}, {}, {}
         self.handle = unreal.register_slate_post_tick_callback(self.tick)
 
     def log(self, msg):
@@ -149,7 +163,7 @@ class Capture:
                 # Separate assets (import_match_split.py): the body with the dobok, and the build's gear following it.
                 mesh = EAL.load_asset(split)
                 build = ROSTER.get(key, "")
-                for part in ("Protector", "Helmet", "Gloves", "FootGuards"):
+                for part in (ONLY_GEAR or ("Protector", "Helmet", "Gloves", "FootGuards")):
                     path = f"{MATCH}/Gear/{build}/SK_MatchGear_{build}_{part}"
                     hong = f"{MATCH}/Gear/{build}/Hong/SK_MatchGear_{build}_{part}_Hong"
                     if side == "Hong" and EAL.does_asset_exist(hong):
@@ -162,17 +176,21 @@ class Capture:
             if not mesh:
                 self.log(f"missing {f}")
                 continue
-            for g, t in GUARDS:
+            for g, t, layer in GUARDS:
                 # Every fighter stands on the same spot in the middle of the mat and is shown alone in its shots
                 # (the others are hidden), so no wall or other fighter gets in the way of any angle.
                 x = CENTRE_X
                 n += 1
                 label = f"{f}_{g}"
                 self.builds[label] = ROSTER.get(f.rsplit("_", 1)[0], "")
-                anim = EAL.load_asset(f"{MOCAP}/AS_Mocap_{g}" if CLIPS else f"{MOCAP}/AS_Mocap_Guard_{g}")
+                anim = None if g == "REF" else EAL.load_asset(f"{MOCAP}/AS_Mocap_{g}" if CLIPS else f"{MOCAP}/AS_Mocap_Guard_{g}")
+                self.layers[label] = EAL.load_asset(f"{MOCAP}/AS_Mocap_{layer}") if layer else None
                 body = self.spawn(label, unreal.Vector(x, ROW_Y, 0), mesh, anim)
+                if HIDE_BODY:
+                    body.skeletal_mesh_component.set_editor_property("render_in_main_pass", False)
+                    body.skeletal_mesh_component.set_editor_property("cast_shadow", False)
                 self.attach_gear(label, body, self.gear[f])
-                if FRAMES:
+                if FRAMES and anim:
                     # An animation preview: the clip from start to end in FRAMES evenly spaced shots per view.
                     length = anim.get_play_length()
                     for v, (dx, dy, z) in VIEWS.items():
@@ -218,6 +236,9 @@ class Capture:
             anim = c.get_anim_instance()
             anim.set_protector_build(self.builds[label])
             anim.show_clip(self.clips[label], t, 0.0)
+            layer = self.layers.get(label)
+            anim.show_guard_layer(self.clips[label] if layer else None, layer, t, bool(layer) and "Guard" not in self.clips[label].get_name())
+            anim.set_guard_tuck(1.0 if TUCK_REAR is not None else 0.0, TUCK_REAR if TUCK_REAR is not None else -1)
         else:
             c.set_play_rate(0.0)
             if os.environ.get("OS_FORCE_BLINK"):
@@ -241,6 +262,12 @@ class Capture:
             self.state, self.until = "sim", now + LOAD_SETTLE_S
         elif self.state == "sim":
             unreal.EditorLevelLibrary.editor_play_simulate()
+            unreal.SystemLibrary.execute_console_command(None, f"os.ArmProtectorContact {1 if REST else 0}")
+            # OS_DEBUG_ARMS=1 logs the arms' rest on the protector (os.ArmContactDebug) into the editor log.
+            unreal.SystemLibrary.execute_console_command(None, f"os.ArmContactDebug {1 if os.environ.get('OS_DEBUG_ARMS') else 0}")
+            # OS_CONSOLE="cmd a;cmd b": more console commands for the run (os.ArmContactOverlap 8, to compare settings).
+            for command in [c.strip() for c in os.environ.get("OS_CONSOLE", "").split(";") if c.strip()]:
+                unreal.SystemLibrary.execute_console_command(None, command)
             self.state, self.until = "collect", now + SIM_START_S
         elif self.state == "collect":
             self.collect()

@@ -1,23 +1,25 @@
-"""Bring the Mixed guard's cross-body forearm down to belly height, in front of the chest protector.
+"""Bring the Mixed and Cross guards' cross-body forearm down to belly height, in front of the chest protector.
 
     UnrealEditor-Cmd.exe D:/Open-Stance-Gyeorugi/OpenStance.uproject -RenderOffscreen -unattended -SCCProvider=None
         -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/lower_guard_arm.py [Clip ...] [dry] quit"
 
 In the WT Mixed guard the rear arm lies across the lower trunk, the forearm level at the belly in front of the
-protector, the other hand high by the face. The captured clip (AS_Mocap_Guard_Mixed, and its _Mirror) holds that forearm
+protector, the other hand high by the face; in the Cross guard the forearm lies across the belly too (the reference
+footage). The captured clips (AS_Mocap_Guard_Mixed and AS_Mocap_Guard_Cross, and their _Mirror) hold that forearm
 across the middle of the chest, some 19 cm inside the protector the fighters now wear, so in game the arm contact could
 only push it up the front of the protector to the collarbones.
 
-Per frame, for the cross-body arm (the one whose hand is lower), in the torso frame (Up from spine_03 to spine_05,
+Per frame, for the cross-body arm (the one whose hand reaches furthest past the centre line), in the torso frame (Up from spine_03 to spine_05,
 Lateral from clavicle_l to clavicle_r, Forward square to both, the fighter's +Y):
-  - the hand goes down to BELLY below spine_04 and out to at least FRONT from the spine axis, keeping its own
-    left-right place; the change is the same every frame (worked out on the first frame), so the clip's own motion stays;
+  - the hand goes down to BELLY below spine_04, out to at least FRONT from the spine axis and across to
+    just past the centre line (HAND_ACROSS); the change is the same every frame (worked out on the first frame), so the clip's own motion stays;
   - shoulder (upperarm), elbow and hand are re-solved as a two-bone chain to it: bone lengths kept, the elbow bending
     the way it did;
   - the upper arm, forearm and hand turn by the change; the hand keeps its grip on the forearm, the forearm's twist
     bones (set by fix_mocap_twist.py) stay as they were.
 Writes the upper arm, forearm and hand tracks and saves (Perforce: check the assets out first). With `dry` it only
-reports. Log: Saved/Logs/lower_guard_arm.txt.
+reports. A clip whose hand is already within 1 cm of its target is left alone, so running it again is safe; the mocap
+import (import_mocap_takes.py) runs it on these clips whenever it re-imports them. Log: Saved/Logs/lower_guard_arm.txt.
 """
 import math
 import sys
@@ -26,19 +28,34 @@ import traceback
 import unreal
 
 FOLDER = "/Game/Animation/Mocap"
-CLIPS = [a for a in sys.argv[1:] if a not in ("dry", "quit")] or [
-    "AS_Mocap_Guard_Mixed", "AS_Mocap_Guard_Mixed_Mirror",
-    "AS_Mocap_GuardChange_LowToMixed", "AS_Mocap_GuardChange_LowToMixed_Mirror",
-    "AS_Mocap_GuardChange_MixedToLow", "AS_Mocap_GuardChange_MixedToLow_Mirror"]
+DEFAULT_CLIPS = [f"AS_Mocap_{c}{m}" for c in (
+    "Guard_Mixed", "GuardChange_LowToMixed", "GuardChange_MixedToLow",
+    "Guard_Cross", "GuardChange_LowToCross", "GuardChange_CrossToLow", "GuardChange_HighToCross", "GuardChange_CrossToHigh")
+    for m in ("", "_Mirror")]
+CLIPS = [a for a in sys.argv[1:] if a not in ("dry", "quit")] or DEFAULT_CLIPS
+
+
+LOWERED = ("Mixed", "Cross")   # the guards whose cross-body forearm goes across the belly
+
+
+def lowered_end(name):
+    """Where name is in a lowered guard: "all" (the guard's own clip), "end" (a change into one), "start" (a change out
+    of one) or None."""
+    if "GuardChange_" not in name:
+        return "all" if any(f"Guard_{g}" in name for g in LOWERED) else None
+    pair = name.split("GuardChange_")[1].split("_")[0]
+    src, dst = pair.split("To")
+    return "end" if dst in LOWERED else "start" if src in LOWERED else None
 
 
 def weight(name, u):
     """How much of the change at u (0..1 through the clip): all of it in the guard; in a guard change, eased in towards
-    the Mixed end, so the change meets the edited guard."""
+    the lowered guard's end, so the change meets the edited guard."""
     s = lambda x: x * x * (3 - 2 * x)
-    if "LowToMixed" in name:
+    end = lowered_end(name)
+    if end == "end":
         return s(min(1.0, max(0.0, (u - 0.25) / 0.65)))
-    if "MixedToLow" in name:
+    if end == "start":
         return 1.0 - s(min(1.0, max(0.0, (u - 0.1) / 0.65)))
     return 1.0
 DRY = "dry" in sys.argv[1:]
@@ -128,8 +145,8 @@ def fix(name):
     nkeys = unreal.AnimationLibrary.get_num_keys(anim)
     length_s = anim.get_play_length()
     opts = unreal.AnimPoseEvaluationOptions()
-    # The offset is worked out where the clip is in the Mixed guard: its start, or the end of a change into it.
-    pose0 = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, length_s if "LowToMixed" in name else 0.0, opts)
+    # The offset is worked out where the clip is in the lowered guard: its start, or the end of a change into it.
+    pose0 = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, length_s if lowered_end(name) == "end" else 0.0, opts)
     g0 = lambda b: unreal.AnimPoseExtensions.get_bone_pose(pose0, b, WORLD)
     # The cross-body arm: its hand reaches furthest past the centre line, to the other side.
     o_, up_, lat_, fwd_ = frame(g0)
@@ -145,6 +162,11 @@ def fix(name):
     dl = HAND_ACROSS * (1.0 if side == "l" else -1.0) - hq[0]    # across the belly: the hand just past the centre line
     sh = sub(loc(g0(upper)), o)
     log(f"{name}: arm {side}, shoulder lat {dot(sh, lat):.1f} up {dot(sh, up):.1f} fwd {dot(sh, fwd):.1f}; hand lat {hq[0]:.1f} up {dot(h, up):.1f} fwd {hq[1]:.1f} -> down {-du:.1f}, out {df:.1f}, across {dl:.1f}")
+    # Already lowered (a second run, or a clip the import has just run this on): the hand is where it goes, and the
+    # shoulder's roll would be added again, so it is left alone.
+    if length((du, df, dl)) < 1.0:
+        log(f"{name}: already lowered, left as it is")
+        return True
     tracks = {b: ([], [], []) for b in (clav, upper, lower, hand)}
     worst = 0.0
     for i in range(nkeys):
@@ -197,12 +219,18 @@ def qrot(q, v):
     return p[1:]
 
 
-try:
-    ok = [fix(c) for c in CLIPS]
-    log("DONE" if all(ok) else "SOME FAILED")
-except Exception:
-    log("ERROR\n" + traceback.format_exc())
-finally:
-    LOG.close()
-    if "quit" in sys.argv[1:]:
-        unreal.SystemLibrary.quit_editor()
+def run(clips):
+    """Lowers the guard arm in each of clips that is not lowered yet (Tools/Unreal/import_mocap_takes.py calls this after
+    a re-import, which brings back the captured arm)."""
+    return all([fix(c) for c in clips])
+
+
+if __name__ == "__main__":
+    try:
+        log("DONE" if run(CLIPS) else "SOME FAILED")
+    except Exception:
+        log("ERROR\n" + traceback.format_exc())
+    finally:
+        LOG.close()
+        if "quit" in sys.argv[1:]:
+            unreal.SystemLibrary.quit_editor()

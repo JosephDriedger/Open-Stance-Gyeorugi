@@ -223,7 +223,8 @@ Code: `Combat/OpenStanceReferee` (`FOpenStanceReferee`) and the greybox's `Build
   Start, Separate, Stop, Point, Count, RaiseWinner, each with a left-arm mirror. The arm used is the one on the named
   fighter's side. A gesture shows at least 0.5 s; calls made together play in turn; the winner's hand stays up 2 s.
 - Position: 170 cm off the fighters' line on the side away from the combat camera, at least 120 cm from either fighter,
-  inside 360 cm of the mat centre; steps in between for a clinch; stands beside a knocked-down fighter for the count.
+  inside 360 cm of the mat centre; steps in between for a clinch; stands beside a knocked-down fighter for the count, at least 100 cm from the fighter
+  still standing (the count's arms reach about 80 cm to either side, and had gone into the standing fighter's head).
 - Knockdown count (`Sim.CountRules`): a landed hit that knocks a fighter down stops play (KAL-YEO), the clock holds, the
   referee counts HANA to YEODEOL a second apart (to eight even once the fighter is up), then KYE-SOK 0.5 s later.
   Nothing scores during the count. A fighter still down at eight (not possible yet: the get-up takes 3.6 s) is Future.

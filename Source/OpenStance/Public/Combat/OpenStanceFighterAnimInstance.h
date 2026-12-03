@@ -48,7 +48,16 @@ public:
 	 * GuardArmWeight. Call it every frame the kick shows, with the guard loop the fighter would otherwise show and its
 	 * time, so the arms run on unbroken from the guard into the kick and back. Null Kick clears it.
 	 */
-	void ShowGuardLayer(UAnimSequenceBase* Kick, UAnimSequenceBase* Guard, float GuardTime);
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Fighter")
+	void ShowGuardLayer(UAnimSequenceBase* Kick, UAnimSequenceBase* Guard, float GuardTime, bool bOnlyAtEnds = false);
+
+	/**
+	 * With bOnlyAtEnds (a kick), the guard's arms hold only while the trunk is upright: fully up to GuardLayerUprightDegrees
+	 * from vertical, fading to the kick's own captured arms by GuardLayerLeanDegrees. Laid over the whole kick, the guard's
+	 * arms turned with the leaning trunk and crossed the face.
+	 */
+	static constexpr float GuardLayerUprightDegrees = 12.0f;
+	static constexpr float GuardLayerLeanDegrees = 30.0f;
 
 	/**
 	 * Brings a kick's foot to the height the match gives it from the defender's body (FOpenStanceHitRegistry::
@@ -112,40 +121,12 @@ public:
 	 * left, 1 right, -1 neither); the lead hand reaches toward the opponent, out past the chest's side, and keeps its place.
 	 * Call it every frame.
 	 */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Fighter")
 	void SetGuardTuck(float Target, int32 RearArm = -1)
 	{
 		GuardTuckTarget = FMath::Clamp(Target, 0.0f, 1.0f);
 		GuardRearArm = RearArm;
 	}
-
-	/**
-	 * Hands placed for the guard: while the guard tucks (SetGuardTuck), the hands in Arms (bit 0 the left, bit 1 the right,
-	 * as the skeleton has them) are kept at Centre + ForwardCm toward the opponent - DownCm, SideCm to the side (two hands
-	 * either side), the forearm upright under the wrist. The face guard (the High guard's hands, the Mixed guard's high
-	 * lead hand and the high block): Centre the head's middle and GuardFace*Cm, so the gloves cover the cheeks. The closed
-	 * guard: Centre the protector's front and GuardClosed*Cm, the forearms down over the protector. The captured high
-	 * guard held the lead glove out toward the opponent, pumping it lower and further out every bounce, and the rear one
-	 * wide, so a roundhouse to the head came in between them to the face; the captured closed guard covered the head.
-	 * Component space; Arms 0 lets the hands ease back to the clip.
-	 */
-	void SetGuardHands(int32 Arms, const FVector& Centre, const FVector& Facing, float ForwardCm, float SideCm, float DownCm)
-	{
-		GuardHandArms = Arms;
-		if (Arms != 0)
-		{
-			// kept while the hands ease back
-			GuardHandCentre = Centre;
-			GuardHandFacing = Facing;
-			GuardHandOffset = FVector(ForwardCm, SideCm, DownCm);
-		}
-	}
-
-	static constexpr float GuardFaceForwardCm = 13.0f;
-	static constexpr float GuardFaceDownCm = 13.0f;
-	static constexpr float GuardFaceSideCm = 11.0f;
-	static constexpr float GuardClosedForwardCm = 9.0f;
-	static constexpr float GuardClosedSideCm = 8.0f;
-	static constexpr float GuardClosedDownCm = -6.0f;
 
 	static constexpr float GuardTuckSeconds = 0.15f;
 	/** Where a tucked elbow points, from the middle of the shoulder-to-hand line: down, a little forward and out (cm). */
@@ -184,8 +165,18 @@ public:
 
 	UAnimSequenceBase* GetShownClip() const { return Current; }
 
+	/** Where in GetShownClip it shows (seconds). */
+	float GetShownTime() const { return CurrentTime; }
+
 	/** 0 just after a change to 1 once the new clip has fully blended in. */
 	float GetBlendAlpha() const { return BlendDuration > 0.0f ? FMath::Clamp(BlendElapsed / BlendDuration, 0.0f, 1.0f) : 1.0f; }
+
+	/** The lowest an ankle (the foot bone) may go, above the mat (component space, cm): about where it stands flat. */
+	static constexpr float FootFloorCm = 6.0f;
+
+	/** How far (cm) a sleeve or glove may sit into the protector before the arm contact moves the arm
+	 * (os.ArmContactOverlap overrides it). */
+	static constexpr float ArmContactOverlapCm = 12.0f;
 
 	/** The most the arm contact moves an elbow or a hand (cm). */
 	static constexpr float ArmContactCapCm = 35.0f;
@@ -221,6 +212,7 @@ private:
 	TObjectPtr<UAnimSequenceBase> LayerGuard;
 
 	float LayerGuardTime = 0.0f;
+	bool bLayerOnlyAtEnds = false;
 
 	/** SetKickReach: the head kick whose foot is brought to the match's height, and how. */
 	UPROPERTY(Transient)
@@ -239,10 +231,6 @@ private:
 	FVector PunchTarget = FVector::ZeroVector;
 	float GuardTuckTarget = 0.0f;
 	int32 GuardRearArm = -1;
-	int32 GuardHandArms = 0;
-	FVector GuardHandCentre = FVector::ZeroVector;
-	FVector GuardHandFacing = FVector::ForwardVector;
-	FVector GuardHandOffset = FVector::ZeroVector;
 
 	/** SetPoseSnapshot: the held pose and how far its blend has run. */
 	TArray<FTransform> Snapshot;

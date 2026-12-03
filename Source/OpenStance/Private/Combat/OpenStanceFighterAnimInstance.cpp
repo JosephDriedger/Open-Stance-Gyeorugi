@@ -16,6 +16,17 @@ namespace
 	/** Debug: 0 turns off the arms' rest on the protector (RestArmsOnProtector), to compare the captured guard with it. */
 	TAutoConsoleVariable<int32> CVarArmProtectorContact(TEXT("os.ArmProtectorContact"), 1,
 		TEXT("1: the arms rest on the fighter's own protector (default); 0: the captured arms as they are, for comparison"));
+
+	/** Debug: 0 turns off the guard's elbow tuck and rear-hand placement (TuckElbows), to compare with the captured guards. */
+	/** Debug: 1 logs what the arms' rest on the protector does to each arm every evaluation (elbow and hand, in cm from spine_04). */
+	TAutoConsoleVariable<float> CVarArmContactOverlap(TEXT("os.ArmContactOverlap"), UOpenStanceFighterAnimInstance::ArmContactOverlapCm,
+		TEXT("How far (cm) a sleeve or glove may sit into the protector before the arm's rest on it moves the arm"));
+
+	TAutoConsoleVariable<int32> CVarArmContactDebug(TEXT("os.ArmContactDebug"), 0,
+		TEXT("1: log each arm's elbow and hand before and after the rest on the protector (spammy)"));
+
+	TAutoConsoleVariable<int32> CVarGuardTuck(TEXT("os.GuardTuck"), 1,
+		TEXT("1: the guard's elbows tuck and the rear hand comes off the hip (default); 0: the captured guard arms, for comparison"));
 }
 #include "Engine/SkeletalMesh.h"
 
@@ -160,6 +171,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		LayerKick = Fighter->LayerKick;
 		LayerGuard = Fighter->LayerGuard;
 		LayerGuardTime = Fighter->LayerGuardTime;
+		bLayerOnlyAtEnds = Fighter->bLayerOnlyAtEnds;
 		ReachKick = Fighter->ReachKick;
 		bReachLeftLeg = Fighter->bReachLeftLeg;
 		ReachImpactTime = Fighter->ReachImpactTime;
@@ -172,15 +184,6 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		GuardTuck = FMath::FInterpConstantTo(GuardTuck, Fighter->GuardTuckTarget, DeltaSeconds,
 			1.0f / UOpenStanceFighterAnimInstance::GuardTuckSeconds);
 		GuardRearArm = Fighter->GuardRearArm;
-		// Each hand eases onto and off the face guard as the guard changes.
-		for (int32 Arm = 0; Arm < 2; ++Arm)
-		{
-			GuardFace[Arm] = FMath::FInterpConstantTo(GuardFace[Arm], (Fighter->GuardHandArms & (1 << Arm)) ? 1.0f : 0.0f, DeltaSeconds,
-				1.0f / UOpenStanceFighterAnimInstance::GuardTuckSeconds);
-		}
-		GuardFaceHead = Fighter->GuardHandCentre;
-		GuardFaceFacing = Fighter->GuardHandFacing;
-		GuardHandOffset = Fighter->GuardHandOffset;
 		const bool bHold = Fighter->Snapshot.Num() > 0 && Fighter->SnapshotElapsed < Fighter->SnapshotBlend;
 		if (bHold)
 		{
@@ -207,10 +210,34 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		// A kick keeps the guard's arms (UOpenStanceFighterAnimInstance::ShowGuardLayer).
 		if (LayerGuard && Clip == LayerKick)
 		{
-			FPoseContext Guard(Output);
-			FAnimationPoseData GuardPose(Guard);
-			LayerGuard->GetAnimationPose(GuardPose, FAnimExtractContext(static_cast<double>(LayerGuardTime)));
-			BlendArms(Output.Pose, Guard.Pose, UOpenStanceFighterAnimInstance::GuardArmWeight);
+			float Weight = UOpenStanceFighterAnimInstance::GuardArmWeight;
+			if (bLayerOnlyAtEnds)
+			{
+				// A kick holds the guard only while the trunk is upright: the guard's arms ride the chest, and with the trunk
+				// leaning back into a kick they swung up across the face. Full guard up to GuardLayerUprightDegrees from
+				// vertical, the kick's own captured arms from GuardLayerLeanDegrees.
+				const FBoneContainer& LeanBones = Output.Pose.GetBoneContainer();
+				const int32 PelvisMesh = LeanBones.GetPoseBoneIndexForBoneName(TEXT("pelvis"));
+				const int32 ChestMesh = LeanBones.GetPoseBoneIndexForBoneName(TEXT("spine_05"));
+				if (PelvisMesh != INDEX_NONE && ChestMesh != INDEX_NONE)
+				{
+					FCSPose<FCompactPose> LeanPose;
+					LeanPose.InitPose(Output.Pose);
+					const FVector Trunk = (LeanPose.GetComponentSpaceTransform(LeanBones.MakeCompactPoseIndex(FMeshPoseBoneIndex(ChestMesh))).GetLocation()
+						- LeanPose.GetComponentSpaceTransform(LeanBones.MakeCompactPoseIndex(FMeshPoseBoneIndex(PelvisMesh))).GetLocation()).GetSafeNormal();
+					const float Lean = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(Trunk.Z), -1.0f, 1.0f)));
+					const float X = FMath::Clamp((Lean - UOpenStanceFighterAnimInstance::GuardLayerUprightDegrees)
+						/ (UOpenStanceFighterAnimInstance::GuardLayerLeanDegrees - UOpenStanceFighterAnimInstance::GuardLayerUprightDegrees), 0.0f, 1.0f);
+					Weight *= 1.0f - X * X * (3.0f - 2.0f * X);
+				}
+			}
+			if (Weight > 0.001f)
+			{
+				FPoseContext Guard(Output);
+				FAnimationPoseData GuardPose(Guard);
+				LayerGuard->GetAnimationPose(GuardPose, FAnimExtractContext(static_cast<double>(LayerGuardTime)));
+				BlendArms(Output.Pose, Guard.Pose, Weight);
+			}
 		}
 		// A change of clip blends from the pose that was on screen the frame before (LastShown), not from the old clip:
 		// a change that comes before the last blend has finished (guard -> flat-footed -> guard, a technique cut short)
@@ -299,7 +326,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			Output.Curve.Set(Half[Eye], HalfWeight);
 			Output.Curve.Set(Full[Eye], FullWeight);
 		}
-		if (GuardTuck > 0.001f)
+		if (GuardTuck > 0.001f && CVarGuardTuck.GetValueOnAnyThread() != 0)
 		{
 			TuckElbows(Output);
 		}
@@ -307,7 +334,60 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		{
 			RestArmsOnProtector(Output);
 		}
+		KeepFeetAboveFloor(Output);
 		return true;
+	}
+
+	/**
+	 * No foot goes into the mat: an ankle below UOpenStanceFighterAnimInstance::FootFloorCm (component space, the floor
+	 * at 0) is lifted to it by two-bone IK, the knee bending the way it bends and the foot turned as it was. The keyed
+	 * get-up from the back took the right ankle 12 cm under the mat as the body rocked back.
+	 */
+	void KeepFeetAboveFloor(FPoseContext& Output)
+	{
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		const auto Find = [&Bones](const TCHAR* Name)
+		{
+			const int32 Mesh = Bones.GetPoseBoneIndexForBoneName(FName(Name));
+			return Mesh == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Mesh));
+		};
+		static const TCHAR* LegNames[2][3] = { { TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l") }, { TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r") } };
+		FCSPose<FCompactPose> Component;
+		bool bInit = false;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FCompactPoseBoneIndex Thigh = Find(LegNames[Side][0]), Calf = Find(LegNames[Side][1]), Foot = Find(LegNames[Side][2]);
+			if (Thigh == INDEX_NONE || Calf == INDEX_NONE || Foot == INDEX_NONE)
+			{
+				continue;
+			}
+			if (!bInit)
+			{
+				Component.InitPose(Output.Pose);
+				bInit = true;
+			}
+			FTransform A = Component.GetComponentSpaceTransform(Thigh);
+			FTransform B = Component.GetComponentSpaceTransform(Calf);
+			FTransform C = Component.GetComponentSpaceTransform(Foot);
+			const double Under = UOpenStanceFighterAnimInstance::FootFloorCm - C.GetLocation().Z;
+			if (Under <= 0.0)
+			{
+				continue;
+			}
+			const FQuat FootRotation = C.GetRotation();
+			const FVector Line = (C.GetLocation() - A.GetLocation()).GetSafeNormal();
+			FVector Out = B.GetLocation() - A.GetLocation();
+			Out -= Line * (Out | Line);
+			const FVector Pole = B.GetLocation() + (Out.IsNearlyZero() ? FVector(1.0, 0.0, 0.0) : Out.GetSafeNormal()) * 50.0;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, C.GetLocation() + FVector(0.0, 0.0, Under), false, 1.0, 1.0);
+			C.SetRotation(FootRotation);
+			const FCompactPoseBoneIndex ThighParent = Bones.GetParentBoneIndex(Thigh);
+			const FTransform ParentCS = ThighParent == INDEX_NONE ? FTransform::Identity : Component.GetComponentSpaceTransform(ThighParent);
+			Output.Pose[Thigh] = A.GetRelativeTransform(ParentCS);
+			Output.Pose[Calf] = B.GetRelativeTransform(A);
+			Output.Pose[Foot] = C.GetRelativeTransform(B);
+			Component.InitPose(Output.Pose);
+		}
 	}
 
 	/**
@@ -710,8 +790,8 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 
 	/**
 	 * UOpenStanceFighterAnimInstance::SetGuardTuck: each arm turns about its shoulder-to-hand line so the elbow points
-	 * down (from the arm's middle, a little forward and out), the hand where the clip holds it and
-	 * turned as it was, by GuardTuck.
+	 * down (from the arm's middle, a little forward and out), the hand where the clip holds it (or, for the rear hand,
+	 * in front of the protector) with the clip's wrist, by GuardTuck.
 	 */
 	void TuckElbows(FPoseContext& Output)
 	{
@@ -734,21 +814,6 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		FVector Lateral = Component.GetComponentSpaceTransform(ClavR).GetLocation() - Component.GetComponentSpaceTransform(ClavL).GetLocation();
 		Lateral = (Lateral - Up * (Lateral | Up)).GetSafeNormal();
 		const FVector Forward = FVector::CrossProduct(Up, Lateral).GetSafeNormal() * ForwardSign;
-		// The placed hands' sides: of the two, the one further across the line to the opponent goes to that side and the
-		// other to the other.
-		const FVector Toward = FVector(GuardFaceFacing.X, GuardFaceFacing.Y, 0.0).GetSafeNormal();
-		const FVector Across(-Toward.Y, Toward.X, 0.0);
-		float CheekSign[2] = { -1.0f, 1.0f };
-		{
-			const FCompactPoseBoneIndex HandL = Find(TEXT("hand_l")), HandR = Find(TEXT("hand_r"));
-			if (HandL != INDEX_NONE && HandR != INDEX_NONE)
-			{
-				const bool bLeftFurther = (Component.GetComponentSpaceTransform(HandL).GetLocation() | Across)
-					> (Component.GetComponentSpaceTransform(HandR).GetLocation() | Across);
-				CheekSign[0] = bLeftFurther ? 1.0f : -1.0f;
-				CheekSign[1] = -CheekSign[0];
-			}
-		}
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const FCompactPoseBoneIndex Upper = Find(Side == 0 ? TEXT("upperarm_l") : TEXT("upperarm_r"));
@@ -785,27 +850,16 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 					Target -= Lateral * (FMath::Sign(X) * (FMath::Abs(X) - SideMax));
 				}
 			}
-			// The hands placed for the guard (SetGuardHands): by the face, or closed over the protector.
-			if (GuardFace[Side] > 0.0f)
-			{
-				const float W = GuardFace[Side] * GuardFace[Side] * (3.0f - 2.0f * GuardFace[Side]);
-				Target = FMath::Lerp(Target, GuardFaceHead + Toward * GuardHandOffset.X + Across * (CheekSign[Side] * GuardHandOffset.Y)
-					- FVector(0.0, 0.0, GuardHandOffset.Z), W);
-			}
 			FTransform A = UpperCS, B = LowerCS, C = HandCS;
 			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Target, false, 1.0, 1.0);
-			C.SetRotation(HandCS.GetRotation());
-			const FTransform HandLocal = C.GetRelativeTransform(B);
-			// Blend the solved arm in by the tuck's weight, in component space, then back to local; the hand rides the forearm.
+			// Blend the solved arm in by the tuck's weight, in component space, then back to local. The hand keeps the clip's
+			// wrist (its local transform is left as it is), so it turns with the forearm instead of bending at the wrist.
 			A.BlendWith(UpperCS, 1.0f - GuardTuck);
 			B.BlendWith(LowerCS, 1.0f - GuardTuck);
 			const FCompactPoseBoneIndex UpperParent = Bones.GetParentBoneIndex(Upper);
 			const FTransform ParentCS = UpperParent == INDEX_NONE ? FTransform::Identity : Component.GetComponentSpaceTransform(UpperParent);
 			Output.Pose[Upper] = A.GetRelativeTransform(ParentCS);
 			Output.Pose[Lower] = B.GetRelativeTransform(A);
-			FTransform HandBlended = HandLocal;
-			HandBlended.BlendWith(HandCS.GetRelativeTransform(B), 1.0f - GuardTuck);
-			Output.Pose[Hand] = HandBlended;
 			Component.InitPose(Output.Pose);
 		}
 	}
@@ -965,16 +1019,21 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 
 		// 2. Then the arm lifts off whatever the foam could not take: how far, and which way, a sleeve point of radius
 		// Radius at P has to move to sit on the dented surface.
+		// A sleeve or glove may sit this far into the protector before the arm moves (os.ArmContactOverlap): kept wholly
+		// clear of the thick shell, the High guard's fist at the chin could only be reached with the elbow out or up.
+		const float Overlap = FMath::Max(CVarArmContactOverlap.GetValueOnAnyThread(), 0.0f);
 		const auto Push = [&](const FVector& P, float Radius) -> FVector
 		{
+			Radius -= Overlap;
 			const FPlace At = Locate(P);
 			const float Shell = Protector->RadiusAt(At.U, At.Theta);
 			// Inside the shell (between the spine axis and its outer surface, where there is shell): straight out to
-			// its surface plus the sleeve's radius.
+			// its surface plus the sleeve's radius, less the overlap allowed.
 			if (Shell > 0.0f && At.Q > 0.001f && At.Q < Shell)
 			{
 				const float R = Shell - DentAt(At, Shell);
-				return (Lateral * (At.X / At.Q) + Forward * (At.Y / At.Q)) * (R + Radius - At.Q);
+				const float Need = R + Radius - At.Q;
+				return Need > 0.0f ? (Lateral * (At.X / At.Q) + Forward * (At.Y / At.Q)) * Need : FVector::ZeroVector;
 			}
 			// Outside it, or level with an edge or opening: away from the nearest point of the collision mesh (its edges,
 			// rims and hem included) until the sleeve clears it.
@@ -998,7 +1057,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				const float Need = FMath::Sqrt(FMath::Max(Radius * Radius - static_cast<float>(Away.Z * Away.Z), 0.0f)) - FlatSize;
 				return Need > 0.0f ? (Lateral * (Flat.X / FlatSize) + Forward * (Flat.Y / FlatSize)) * Need : FVector::ZeroVector;
 			}
-			if (Shell <= 0.0f || At.Q < 0.001f || At.Q >= Shell + Radius)
+			if (Shell <= 0.0f || At.Q < 0.001f || At.Q >= Shell + Radius || Radius <= 0.0f)
 			{
 				return FVector::ZeroVector;
 			}
@@ -1051,12 +1110,144 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			const float UpperLength = static_cast<float>((E - S).Size());
 			const float LowerLength = static_cast<float>((H - E).Size());
 			const auto Bigger = [](const FVector& A, const FVector& B) { return B.SizeSquared() > A.SizeSquared() ? B : A; };
+			// A forearm the clip holds across the front of the trunk, inside the protector, comes out level: the forearm and
+			// glove move straight forward together (at their height) as far as it takes to clear the shell, and the elbow
+			// follows by two-bone IK, bending toward where it would be moved forward as much. Pushed point by point and put
+			// back on the bones' lengths from the shoulder, a forearm deep inside swung the whole arm up past the face (the
+			// High guard's rear arm, the Roundhouse's guard arms). Whatever is left (the upper arm, the sides) the steps below
+			// take care of.
+			// How deep into the protector the arm goes with the elbow at EE and the hand at HH (the upper arm from its middle).
+			const auto Depth = [&](const FVector& EE, const FVector& HH)
+			{
+				float Sum = 0.0f;
+				for (const float T : { 0.5f, 0.75f, 1.0f })
+				{
+					Sum += static_cast<float>(Push(S + (EE - S) * T, UpperRadius).Size());
+				}
+				for (const float T : { 0.15f, 0.35f, 0.55f, 0.75f, 0.9f, 1.0f, 1.2f })
+				{
+					Sum += static_cast<float>(Push(EE + (HH - EE) * T, T >= 1.0f ? GloveRadiusCm : LowerRadius).Size());
+				}
+				return Sum;
+			};
+			// The elbow for the hand at HH, round the shoulder-to-hand line (the arm's bones keep their lengths): where the arm
+			// clears the protector, then as low as it goes, then nearest where the clip had it. A fighter's fist stays at the
+			// chin and the elbow comes down in front of the ribs; moved forward with the forearm, the fist at shoulder height
+			// could only be reached with the elbow up beside it.
+			const auto BestElbow = [&](const FVector& HH, FVector& OutElbow)
+			{
+				const FVector ToHand = HH - S;
+				const float Dist = FMath::Clamp(static_cast<float>(ToHand.Size()), 0.01f, (UpperLength + LowerLength) * 0.999f);
+				const FVector Along = ToHand.GetSafeNormal();
+				const float CosA = FMath::Clamp((UpperLength * UpperLength + Dist * Dist - LowerLength * LowerLength) / (2.0f * UpperLength * Dist), -1.0f, 1.0f);
+				const FVector Centre = S + Along * (UpperLength * CosA);
+				const float Radius = UpperLength * FMath::Sqrt(1.0f - CosA * CosA);
+				FVector U1 = (E0 - S) - Along * ((E0 - S) | Along);
+				U1 = U1.IsNearlyZero() ? (-Up - Along * (-Up | Along)).GetSafeNormal() : U1.GetSafeNormal();
+				const FVector U2 = FVector::CrossProduct(Along, U1);
+				float Best = TNumericLimits<float>::Max(), BestDepth = 0.0f;
+				for (int32 Step = 0; Step < 36; ++Step)
+				{
+					const float Angle = FMath::DegreesToRadians(10.0f * Step);
+					const FVector P = Centre + (U1 * FMath::Cos(Angle) + U2 * FMath::Sin(Angle)) * Radius;
+					const float D = Depth(P, S + Along * Dist);
+					const float Cost = D * 100.0f + static_cast<float>((P - Origin) | Up) * 0.5f + static_cast<float>((P - E0).Size()) * 0.2f;
+					if (Cost < Best)
+					{
+						Best = Cost;
+						BestDepth = D;
+						OutElbow = P;
+					}
+				}
+				return BestDepth;
+			};
+			// An arm in front of the trunk that goes into the protector: the hand comes forward (level, at the clip's height)
+			// only as far as lets the elbow hang low and the arm clear the shell, the elbow round the shoulder-to-hand line.
+			// Scored: clear first, then the elbow low, then the hand moved least. Kept where the clip holds it, a fist at the
+			// chin could only clear with the elbow up level with the shoulder.
+			bool bSolved = false;
+			if (((H - Origin) | Forward) > 0.0f && Depth(E, H) > 0.05f)
+			{
+				float Best = TNumericLimits<float>::Max();
+				FVector BestE = E, BestH = H;
+				for (int32 Cm = 0; Cm <= 30; Cm += 2)
+				{
+					const FVector TryHand = H + Forward * static_cast<float>(Cm);
+					FVector Elbow = E;
+					const float D = BestElbow(TryHand, Elbow);
+					const float Cost = D * 100.0f + static_cast<float>((Elbow - Origin) | Up) * 0.6f + static_cast<float>(Cm) * 0.5f;
+					if (Cost < Best)
+					{
+						Best = Cost;
+						BestE = Elbow;
+						BestH = TryHand;
+					}
+				}
+				if (Depth(BestE, BestH) < 0.05f)
+				{
+					E = BestE;
+					H = BestH;
+					bMoved = bSolved = true;
+				}
+			}
+			if (!bSolved && ((H - Origin) | Forward) > 0.0f)
+			{
+				const auto ForearmClear = [&](float Cm)
+				{
+					const FVector Shift = Forward * Cm;
+					for (const float T : { 0.15f, 0.35f, 0.55f, 0.75f, 0.9f, 1.0f, 1.2f })
+					{
+						if (!Push(E + (H - E) * T + Shift, T >= 1.0f ? GloveRadiusCm : LowerRadius).IsNearlyZero(0.05))
+						{
+							return false;
+						}
+					}
+					return true;
+				};
+				int32 Out = 0;
+				while (Out < 45 && !ForearmClear(static_cast<float>(Out)))
+				{
+					++Out;
+				}
+				if (CVarArmContactDebug.GetValueOnAnyThread() != 0)
+				{
+					const auto Torso = [&](const FVector& P) { const FVector D = P - Origin; return FString::Printf(TEXT("(lat %.0f fwd %.0f up %.0f)"), D | Lateral, D | Forward, D | Up); };
+					UE_LOG(LogTemp, Warning, TEXT("ArmContact %s: elbow %s hand %s level push %d cm"), Side, *Torso(E), *Torso(H), Out);
+				}
+				if (Out > 0)
+				{
+					FVector Target = H + Forward * static_cast<float>(Out);
+					const float Reach = (UpperLength + LowerLength) * 0.999f;
+					FVector ToTarget = Target - S;
+					if (ToTarget.Size() > Reach)
+					{
+						Target = S + ToTarget.GetSafeNormal() * Reach;
+						ToTarget = Target - S;
+					}
+					const float D = FMath::Max(static_cast<float>(ToTarget.Size()), 0.01f);
+					const FVector Along = ToTarget / D;
+					const float CosA = FMath::Clamp((UpperLength * UpperLength + D * D - LowerLength * LowerLength) / (2.0f * UpperLength * D), -1.0f, 1.0f);
+					FVector Bend = (E + Forward * static_cast<float>(Out)) - S;
+					Bend -= Along * (Bend | Along);
+					Bend = Bend.IsNearlyZero() ? -Up : Bend.GetSafeNormal();
+					E = S + Along * (UpperLength * CosA) + Bend * (UpperLength * FMath::Sqrt(1.0f - CosA * CosA));
+					H = Target;
+					FVector Elbow = E;
+					BestElbow(H, Elbow);
+					E = Elbow;
+					bMoved = true;
+				}
+			}
 			for (int32 Step = 0; Step < ContactSteps; ++Step)
 			{
 				FVector ToElbow = FVector::ZeroVector, ToHand = FVector::ZeroVector;
-				for (const float T : { 0.3f, 0.5f, 0.75f, 1.0f })
+				// The upper arm from its middle down: by the shoulder it lies in the protector's armhole and under the strap,
+				// where it always reads as touching, and its push, scaled up 3.3 times to move the elbow, lifted the elbow
+				// level with the shoulder (the High guard's rear fist stood up past the face). In front of the trunk it comes
+				// off forward, as the forearm does.
+				for (const float T : { 0.5f, 0.75f, 1.0f })
 				{
-					ToElbow = Bigger(ToElbow, Push(S + (E - S) * T, UpperRadius) / T);
+					ToElbow = Bigger(ToElbow, PushForward(S + (E - S) * T, UpperRadius) / T);
 				}
 				for (const float T : { 0.0f, 0.15f, 0.35f, 0.55f, 0.75f, 0.9f, 1.0f, 1.2f })
 				{
@@ -1073,6 +1264,11 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				E = NewE;
 				H = NewH;
 				bMoved = true;
+			}
+			if (CVarArmContactDebug.GetValueOnAnyThread() != 0)
+			{
+				const auto Torso = [&](const FVector& P) { const FVector D = P - Origin; return FString::Printf(TEXT("(lat %.0f fwd %.0f up %.0f)"), D | Lateral, D | Forward, D | Up); };
+				UE_LOG(LogTemp, Warning, TEXT("ArmContact %s: from elbow %s hand %s to elbow %s hand %s"), Side, *Torso(E0), *Torso(H0), *Torso(E), *Torso(H));
 			}
 			// The turns ease toward what this frame needs (ArmContactEaseSeconds) instead of jumping to it: the push changes
 			// all at once where an arm crosses the protector's hem or an edge (the bow's hands sliding down past the hem
@@ -1122,6 +1318,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	UAnimSequenceBase* LayerKick = nullptr;
 	UAnimSequenceBase* LayerGuard = nullptr;
 	float LayerGuardTime = 0.0f;
+	bool bLayerOnlyAtEnds = false;
 	TArray<FTransform> Snapshot;
 	float SnapshotWeight = 0.0f;
 	/** The pose shown last frame, the clip it was, and the pose the current blend started from (by mesh bone). */
@@ -1140,10 +1337,6 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	UOpenStanceFighterAnimInstance::FKickContact Contact;
 	float GuardTuck = 0.0f;
 	int32 GuardRearArm = -1;
-	float GuardFace[2] = { 0.0f, 0.0f };
-	FVector GuardFaceHead = FVector::ZeroVector;
-	FVector GuardFaceFacing = FVector::ForwardVector;
-	FVector GuardHandOffset = FVector::ZeroVector;
 	// The capture's own foot height at the impact, cached per kick
 	const UAnimSequenceBase* ReachPunchClip = nullptr;
 	float PunchImpactTime = 0.0f;
@@ -1175,8 +1368,9 @@ void UOpenStanceFighterAnimInstance::ShowClip(UAnimSequenceBase* Clip, float Tim
 	CurrentTime = Clip ? FMath::Clamp(Time, 0.0f, Clip->GetPlayLength()) : 0.0f;
 }
 
-void UOpenStanceFighterAnimInstance::ShowGuardLayer(UAnimSequenceBase* Kick, UAnimSequenceBase* Guard, float GuardTime)
+void UOpenStanceFighterAnimInstance::ShowGuardLayer(UAnimSequenceBase* Kick, UAnimSequenceBase* Guard, float GuardTime, bool bOnlyAtEnds)
 {
+	bLayerOnlyAtEnds = bOnlyAtEnds;
 	LayerKick = Kick;
 	LayerGuard = Kick ? Guard : nullptr;
 	LayerGuardTime = LayerGuard ? FMath::Clamp(GuardTime, 0.0f, LayerGuard->GetPlayLength()) : 0.0f;
