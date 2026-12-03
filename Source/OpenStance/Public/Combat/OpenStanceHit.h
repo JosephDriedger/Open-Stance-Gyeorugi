@@ -144,6 +144,9 @@ struct OPENSTANCE_API FOpenStanceFighterPose
 	FVector Shoulder[2] = { FVector::ZeroVector, FVector::ZeroVector };
 	FVector Elbow[2] = { FVector::ZeroVector, FVector::ZeroVector };
 	FVector Wrist[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	/** The legs as they are (hip, knee; left then right; the ankles are FootLeft and FootRight): a lifted leg checks a kick. */
+	FVector Hip[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector Knee[2] = { FVector::ZeroVector, FVector::ZeroVector };
 };
 
 /** The path a striking limb swept this frame, in world space. */

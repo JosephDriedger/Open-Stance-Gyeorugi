@@ -52,8 +52,11 @@ ball bones), the gloves (over the knuckles), the head, the spine and clavicles, 
 - the strike sweeps along the animated foot guard of the throwing leg, or the glove further out toward the opponent;
 - the defender's head zone is a ball on the real head (the head bone, a little up the neck line, radius 7% of the height),
   and the protector's shell sits on the real spine and clavicles, so a lean, sway or duck moves what can be hit;
-- in the plain guard posture the arms block where the animation holds them (upper arm and forearm capsules); the active
-  covers (closed guard, high block, leg check) keep their modelled limbs until they are animated;
+- the guard blocks with the arms where the animation holds them: the upper arm from 40% of the way down, the forearm and
+  the glove past the wrist to the knuckles. A defence held with LT adds its lifted leg for a leg check (thigh from
+  halfway, shin, foot guard) and keeps its modelled cover too (`FOpenStanceHitRegistry::BuildGuard`: the closed guard's
+  forearms from 52% to 80% of the height, where body kicks land, the high block's forearms by the face), which the view
+  shows by placing the arms there (Guard arms, below);
 - the row's reach no longer gates a posed strike: only touching decides.
 
 A fighter with no skeleton showing (unit tests, a headless match) falls back to `SyntheticTip` and the zones on the root.
@@ -166,6 +169,36 @@ captured low guard rested it on the hip) comes forward to 4 cm past the glove's 
 the middle, at the height the clip has it. The lead hand, reaching toward the opponent past the chest's side, and any
 rear hand already in front stay where the clip holds them. The captured high guard held the
 elbows 28 cm out to the sides with the ribs and the protector's flanks open; tucked they sit about 15 cm out, so the
-posed guard's forearms also cover the body when blocking. Punches,
-reactions, held defences and the ceremony keep their own arms. `os.ArmProtectorContact 0` turns off the arms' rest on the
+posed guard's forearms also cover the body when blocking.
+
+The hands are also placed for the guard (`SetGuardHands`), eased on and off over 0.15 s, the forearm upright under the
+wrist and two hands either side:
+
+| Guard | Hands | Where the wrist goes |
+| --- | --- | --- |
+| High | both | by the cheeks: 13 cm out from the head's middle toward the opponent, 13 cm down, 11 cm to the side |
+| Mixed | the high lead hand | by its cheek, as above; the low rear hand keeps the clip's place |
+| High block (LT + RS up) | both | by the cheeks, the captured one-arm block's body underneath |
+| Closed guard (LT) | both | over the protector: 9 cm out from its front (`KickTarget_Body`), 6 cm up, 8 cm to the side |
+
+The captured high guard held the lead glove out toward the opponent, pumping it lower and further out every bounce, and
+the rear one wide: a roundhouse to the head came in between them to the face and scored on the High guard. With the
+gloves at the cheeks it is blocked from either leg, unless it comes over the top of a much shorter defender's head. The
+captured closed guard (`Cover_Double`) covered the head while the match blocked over the protector.
+
+The held defences rise to their peak in 0.15 s (the high block in the fighter's raise time from its guard), as fast as
+the match puts their cover up; their captured clips took about 0.7 s. Punches, hit reactions and the ceremony keep their
+own arms.
+
+`os.PlayShowcase blocks` throws every roundhouse (both legs, body and head) and a punch into each guard, then each
+defence held with LT, both ways round; every contact is logged with the defender's state and held defence.
+
+## Punch reach
+
+A punch goes to the opponent's protector front (`UOpenStanceFighterAnimInstance::SetPunchReach`, aimed at the
+opponent's `KickTarget_Body`): around the impact (the middle of the active phase, eased in over 0.2 s and out over
+0.25 s) the upper body turns at the waist, at most 40 degrees, so the punch heads for it, and the punching arm (the glove
+furthest out at the impact in the capture) is bent by two-bone IK to carry the glove the rest of the way, at most 25 cm.
+The captured rear-hand punch ended 34 cm off the line to the opponent at belly height, so thrown from the showcase's
+84 cm it never reached the protector; only the defender's guard arms ever met it. `os.ArmProtectorContact 0` turns off the arms' rest on the
 protector, to compare the capture with it.

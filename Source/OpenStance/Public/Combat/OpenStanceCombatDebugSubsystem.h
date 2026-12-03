@@ -125,8 +125,9 @@ public:
 	 * from=chung|hong, to review a recording from either side. */
 	int32 ViewFromOverride = -1;
 
-	/** os.PlayShowcase guards: the guards review (each guard held, moved in and kicked from) in place of the match. */
-	bool bShowcaseGuards = false;
+	/** os.PlayShowcase guards|blocks: which script plays (FOpenStanceShowcaseMatch::EScript): the match, the guards review
+	 * (each guard held, moved in and kicked from) or the blocks review (every kick into every guard and defence). */
+	uint8 ShowcaseScript = 0;
 
 private:
 	void FinishProof();
