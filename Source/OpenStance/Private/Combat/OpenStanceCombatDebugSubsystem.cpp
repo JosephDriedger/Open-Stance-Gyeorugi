@@ -3,9 +3,11 @@
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Combat/OpenStanceFighterAnimInstance.h"
+#include "Combat/OpenStanceMatchGear.h"
 #include "Combat/OpenStanceProtectorProfiles.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Combat/OpenStanceCameraPresets.h"
 #include "Combat/OpenStanceCombatOverlay.h"
 #include "Combat/OpenStanceCombatSettings.h"
@@ -73,6 +75,9 @@ namespace
 	TAutoConsoleVariable<int32> CVarGreyboxAutoStart(TEXT("os.GreyboxAutoStart"), 1,
 		TEXT("1 starts the greybox when Play begins on any map except the main menu, so no console command is needed; 0 leaves it to os.Greybox."), ECVF_Default);
 
+	TAutoConsoleVariable<int32> CVarGuardArmLayer(TEXT("os.GuardArmLayer"), 1,
+		TEXT("1: kicks and footwork keep the guard's arms (default); 0: they show their own captured arms, for comparison"), ECVF_Default);
+
 	TAutoConsoleVariable<int32> CVarReferee(TEXT("os.Referee"), -1,
 		TEXT("-1 picks the match's referee at random (GDD 11.2); 0-5 puts that one on the mat (Bo, Jorge, Kelvin, Omari, Vivian, Walter). Takes effect when a match starts."), ECVF_Default);
 #endif
@@ -104,7 +109,7 @@ namespace
 	constexpr float BlendIntoTechnique = 0.10f;
 	constexpr float BlendOutOfTechnique = 0.20f;
 	// A defence held with LT (but the high block, which comes up in the fighter's own time) is fully up this long after LT.
-	constexpr float DefenseRaiseSeconds = 0.15f;
+	constexpr float DefenseRaiseSeconds = 0.25f;
 	constexpr float BlendGuardChange = 0.25f;      // a change with no captured clip: about the simulation's 0.15-0.25 s
 	constexpr float BlendStance = 0.20f;           // stance switch (the mirror clip) and flat-footed <-> guard
 
@@ -225,12 +230,10 @@ namespace
 		return FString::Printf(TEXT("/Game/Characters/Fighters/Match/%s/%s.%s"), *Name.RightChop(9), *Name, *Name);
 	}
 
-	/** The match build a roster fighter is made on (Resources/Models/FinalRefinement/Match/<Kind>_<Sex>). */
+	/** The match build a fighter is made on (OpenStanceMatchGear::BuildKey). */
 	FString MatchBuildKey(const FOpenStanceFighterProfile& Fighter)
 	{
-		static const TCHAR* Kinds[] = { TEXT("Compact"), TEXT("LeanTall"), TEXT("Stocky"), TEXT("Tall") };
-		const int32 Kind = FMath::Clamp(static_cast<int32>(Fighter.BodyType), 0, 3);
-		return FString::Printf(TEXT("%s_%s"), Kinds[Kind], Fighter.Sex == EOpenStanceSex::Female ? TEXT("Female") : TEXT("Male"));
+		return OpenStanceMatchGear::BuildKey(Fighter.BodyType, Fighter.Sex);
 	}
 
 	/**
@@ -822,21 +825,11 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 		};
 		if (SplitBody)
 		{
-			// The build's sparring gear, each piece its own asset following the body's pose. The protector and helmet are
-			// imported in Chung blue; for Hong each slot whose material has a same-named Hong one swaps to it.
-			const FString GearFolder = FString::Printf(TEXT("/Game/Characters/Fighters/Match/Gear/%s"), *Build);
-			for (const TCHAR* Part : { TEXT("Protector"), TEXT("Helmet"), TEXT("Gloves"), TEXT("FootGuards") })
+			// The build's sparring gear, each piece its own asset following the body's pose, by build and side alone
+			// (OpenStanceMatchGear): Hong wears the red protector and helmet.
+			for (const TCHAR* Part : OpenStanceMatchGear::Parts())
 			{
-				const FString Name = FString::Printf(TEXT("SK_MatchGear_%s_%s"), *Build, Part);
-				// Hong wears the red protector and helmet, imported as meshes of their own (Gear/<Build>/Hong/<Name>_Hong).
-				USkeletalMesh* Mesh = Fighter == 1
-					? LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/Hong/%s_Hong.%s_Hong"), *GearFolder, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet)
-					: nullptr;
-				if (!Mesh)
-				{
-					Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *GearFolder, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
-				}
-				Follower(Mesh, *FString::Printf(TEXT("Fighter%s"), Part));
+				Follower(OpenStanceMatchGear::Load(Build, Part, Fighter), *FString::Printf(TEXT("Fighter%s"), Part));
 			}
 		}
 		if (MatchMesh)
@@ -1772,13 +1765,27 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	if (UpdateFall(Index, Fighter))
 	{
 		ShownAnimation[Index] = nullptr;
+		// Down, the fall drives the body: nothing from before the fall carries on (the guard's tuck and placed hands had
+		// pulled a lying fighter's hands toward a face that was no longer there, switching cheeks every few frames, and the
+		// technique the fall cut short played on once the fighter was up).
+		PlayOut[Index] = FTechniquePlayOut();
+		if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
+		{
+			Anim->SetGuardTuck(0.0f);
+			Anim->ShowGuardLayer(nullptr, nullptr, 0.0f);
+			Anim->SetKickReach(nullptr, false, 0.0f, 0.0f);
+			Anim->SetKickContact(UOpenStanceFighterAnimInstance::FKickContact());
+			Anim->SetPunchReach(nullptr, 0.0f, FVector::ZeroVector);
+		}
 		return;
 	}
 	FighterPivots[Index]->SetWorldLocationAndRotation(Base, BodyRotation);
 	const bool bRightLead = Fighter.State.Stance == EOpenStanceStance::RightLead;
 	// A technique clip (not the placeholder stance) was showing: the guard comes back in a little slower.
-	const bool bWasTechnique = ShownAnimation[Index] && ShownAnimation[Index]->GetPathName().Contains(TEXT("/Moves/"))
-		&& !ShownAnimation[Index]->GetName().StartsWith(TEXT("AS_Placeholder_Stance"));
+	// (The captured techniques are under /Animation/Mocap, the placeholders under /Moves.)
+	const UAnimSequenceBase* Shown = ShownAnimation[Index];
+	const bool bWasTechnique = Shown && !Shown->GetName().StartsWith(TEXT("AS_Placeholder_Stance"))
+		&& (Shown->GetPathName().Contains(TEXT("/Moves/")) || (PlayOut[Index].Clip.Get() == Shown));
 
 	UAnimSequenceBase* Clip = nullptr;
 	float Time = 0.0f;
@@ -1813,6 +1820,12 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 		MotionView[Index].OneShot = nullptr;   // a technique cuts a step or switch short
 		ReactionView[Index].Clip = nullptr;    // and a reaction (a minor hit does not stop it, GDD 8.10)
 		ReactionView[Index].Defense = -1;
+		PlayOut[Index].Clip = Clip;
+		PlayOut[Index].Time = Time;
+		PlayOut[Index].bMirror = bMirror;
+		PlayOut[Index].bKick = bKick;
+		PlayOut[Index].bPlaying = false;
+		PlayOut[Index].Attack = *Attack;
 	}
 	// Footwork in play (the travel loops and the dash steps) keeps the guard's arms, as a kick does: the captured footwork
 	// was moved in one guard and some takes carry the arms away from it (Strafe_Left held the rear arm out at the shoulder).
@@ -1829,10 +1842,37 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 			MotionView[Index].OneShot = nullptr;
 		}
 	}
+	// A technique a stop in play cut short (the knockdown it scored, the end of the round) plays on to its end, the kick
+	// coming down and the fighter landing as captured, before the guard comes back. Anything else that shows ends it.
+	bool bPlayingOut = false;
+	if (Clip != PlayOut[Index].Clip.Get())
+	{
+		FTechniquePlayOut& Out = PlayOut[Index];
+		UAnimSequenceBase* Cut = Out.Clip.Get();
+		const bool bUnhurt = Fighter.State.CombatState == EOpenStanceCombatState::IdleMovement;
+		if (!Clip && Cut && bUnhurt && (Out.bPlaying || !Sim.Match.IsPlayLive()) && Out.Time < Cut->GetPlayLength() - 0.02f)
+		{
+			const UWorld* World = GetWorld();
+			Out.Time += bCameraHeld || !World ? 0.0f : FMath::Min(World->GetDeltaSeconds(), 0.1f);
+			Out.bPlaying = true;
+			Clip = Cut;
+			Time = FMath::Min(Out.Time, Cut->GetPlayLength());
+			bMirror = Out.bMirror;
+			bKick = Out.bKick;
+			Blend = 0.0f;
+			bPlayingOut = true;
+		}
+		else
+		{
+			Out.Clip = nullptr;
+			Out.bPlaying = false;
+		}
+	}
 	if (!Clip)
 	{
 		Clip = PickMotionClip(Index, Fighter, Time, Blend, bMirror);
-		bFootwork = Clip && Sim.Match.IsPlayLive() && !Clip->GetName().Contains(TEXT("StanceSwitch"));
+		// A guard change is captured with its own arm motion between the two guards: no guard's arms are laid over it.
+		bFootwork = Clip && Sim.Match.IsPlayLive() && !Clip->GetName().Contains(TEXT("StanceSwitch")) && !Clip->GetName().Contains(TEXT("GuardChange"));
 		if (Clip && bWasTechnique)
 		{
 			Blend = BlendOutOfTechnique;
@@ -1870,7 +1910,7 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 		Clip = Mirrored;
 	}
 	Body->SetRelativeScale3D(FVector(bMirror && !Mirrored ? -1.0 : 1.0, 1.0, 1.0));
-	UpdateTechniqueTravel(Index, Base, Fighter, Attack, bMirror && !Mirrored);
+	UpdateTechniqueTravel(Index, Base, Fighter, bPlayingOut ? &PlayOut[Index].Attack : Attack, bMirror && !Mirrored);
 	if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
 	{
 		Anim->ShowClip(Clip, Time, Blend);
@@ -1938,8 +1978,12 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 				ReachTarget = Contact.Head.Z + Overshoot / Scale;
 			}
 		}
-		Anim->SetKickReach(ReachClip, bReachLeft, ReachImpact, ReachTarget);
-		Anim->SetKickContact(Contact);
+		// A technique playing out after a stop keeps the reach and contact it had, which ease out after the impact.
+		if (!bPlayingOut)
+		{
+			Anim->SetKickReach(ReachClip, bReachLeft, ReachImpact, ReachTarget);
+			Anim->SetKickContact(Contact);
+		}
 		// A punch goes to the opponent's protector front (their KickTarget_Body), whatever the difference in height: the
 		// glove reaches it in the middle of the active phase. Not for a feint.
 		{
@@ -1955,12 +1999,15 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 				PunchImpact = Clip->GetPlayLength() * (Row.StartupSeconds + 0.5f * Row.ActiveSeconds) / FMath::Max(Row.GetTotalSeconds(), 0.01f);
 				PunchAim = Body->GetComponentTransform().InverseTransformPosition(BodyTarget);
 			}
-			Anim->SetPunchReach(PunchClip, PunchImpact, PunchAim);
+			if (!bPlayingOut)
+			{
+				Anim->SetPunchReach(PunchClip, PunchImpact, PunchAim);
+			}
 		}
 		// A kick is thrown from whatever guard the fighter holds, and holds it: the arms keep the guard loop (in the
 		// fighter's stance) that would show without the kick, on its own clock, so they run on unbroken in and out.
 		// Not with a -1 scale (no mirrored clip): the guard would be mirrored with the kick.
-		if ((bKick || bFootwork) && !(bMirror && !Mirrored))
+		if ((bKick || bFootwork) && !(bMirror && !Mirrored) && CVarGuardArmLayer.GetValueOnGameThread() != 0)
 		{
 			float GuardTime = 0.0f, GuardBlend = 0.0f;
 			UAnimSequenceBase* Guard = PickGuardClip(Index, Fighter, GuardTime, GuardBlend);
@@ -1985,41 +2032,16 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 				GuardTime = Left ? GuardTime / FMath::Max(Guard->GetPlayLength(), 0.01f) * Left->GetPlayLength() : GuardTime;
 				Guard = Left;
 			}
-			Anim->ShowGuardLayer(Guard ? Clip : nullptr, Guard, GuardTime);
+			Anim->ShowGuardLayer(Guard ? Clip : nullptr, Guard, GuardTime, bKick);
 			bGuardArms |= Guard != nullptr;
 			bArmsRightLead = bGuardRightLead;
 		}
-		// The guard's elbows come down and in, in front of the protector; a punch, a reaction, a held defence or the
+		// The Low guard's elbows come down and its rear hand off the hip (the capture rested it there). The other guards
+		// show their captured arms: compared front on with the reference footage, the tuck raised the Cross guard's rear
+		// elbow and stood the Mixed guard's high forearm up against the mouth. A punch, a reaction, a held defence or the
 		// ceremony keeps its own arms.
-		// The hands placed for the guard: the High guard's hands, the Mixed guard's high lead hand and the high block (LT +
-		// RS up) by the face; the closed guard (LT) over the protector. The held defences' captured clips show the body,
-		// the arms go where the match blocks with them (FOpenStanceHitRegistry::BuildGuard).
-		{
-			FVector HeadTarget, BodyTarget;
-			const bool bTargets = GetKickTargets(Index, HeadTarget, BodyTarget);
-			const bool bDefending = Fighter.State.CombatState == EOpenStanceCombatState::ActiveDefense && ReactionView[Index].Defense >= 0;
-			const bool bClosed = bDefending && Fighter.Guarding == EOpenStanceGuarding::ClosedGuard;
-			const bool bHighBlock = bDefending && Fighter.Guarding == EOpenStanceGuarding::HighBlock;
-			const int32 Rear = bArmsRightLead ? 0 : 1;
-			const int32 FaceArms = bHighBlock ? 3 : !bGuardArms ? 0
-				: Fighter.State.Guard == EOpenStanceGuard::High ? 3 : Fighter.State.Guard == EOpenStanceGuard::Mixed ? 1 << (1 - Rear) : 0;
-			const int32 Arms = !bTargets ? 0 : bClosed ? 3 : FaceArms;
-			Anim->SetGuardTuck(bGuardArms || (Arms != 0) ? 1.0f : 0.0f, bArmsRightLead ? 0 : 1);
-			const FTransform Me = Body->GetComponentTransform();
-			const FVector2D Facing = Fighter.Motion.Facing;
-			const FVector Toward = Me.InverseTransformVector(FVector(Facing.X, Facing.Y, 0.0)).GetSafeNormal();
-			if (bClosed)
-			{
-				Anim->SetGuardHands(Arms, Me.InverseTransformPosition(BodyTarget), Toward, UOpenStanceFighterAnimInstance::GuardClosedForwardCm,
-					UOpenStanceFighterAnimInstance::GuardClosedSideCm, UOpenStanceFighterAnimInstance::GuardClosedDownCm);
-			}
-			else
-			{
-				Anim->SetGuardHands(Arms, Arms ? Me.InverseTransformPosition(HeadTarget) : FVector::ZeroVector, Toward,
-					UOpenStanceFighterAnimInstance::GuardFaceForwardCm, UOpenStanceFighterAnimInstance::GuardFaceSideCm,
-					UOpenStanceFighterAnimInstance::GuardFaceDownCm);
-			}
-		}
+		const bool bTuck = bGuardArms && Fighter.State.Guard == EOpenStanceGuard::Low;
+		Anim->SetGuardTuck(bTuck ? 1.0f : 0.0f, bArmsRightLead ? 0 : 1);
 	}
 	ShownAnimation[Index] = Clip;
 }
@@ -2672,6 +2694,18 @@ void UOpenStanceCombatDebugSubsystem::DriveCamera(AActor* CameraActor, FOpenStan
 		if (Lens)
 		{
 			Lens->SetFieldOfView(Frame.FieldOfViewDeg);
+		}
+		// Tell the renderer it is a cut: otherwise motion blur and temporal AA smear the whole frame across the jump.
+		if (const UWorld* World = GetWorld())
+		{
+			for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+			{
+				const APlayerController* Controller = It->Get();
+				if (Controller && Controller->PlayerCameraManager && Controller->GetViewTarget() == CameraActor)
+				{
+					Controller->PlayerCameraManager->SetGameCameraCutThisFrame();
+				}
+			}
 		}
 		return;
 	}
@@ -3658,6 +3692,8 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 				// The match position, and how far a technique's travel holds the mesh back from it (UpdateTechniqueTravel).
 				const FVector2D Held = Travel[Index].Held + Travel[Index].CurrentResidual();
 				Line += FString::Printf(TEXT(" %.1f %.1f %.1f %.1f"), F.Motion.Position.X, F.Motion.Position.Y, Held.X, Held.Y);
+				// The shown clip's time, to find a moment of a clip in a recording.
+				Line += FString::Printf(TEXT(" %.3f"), Fighter ? Fighter->GetShownTime() : 0.0f);
 			}
 			UE_LOG(LogOpenStanceCombat, Display, TEXT("%s"), *Line);
 		}

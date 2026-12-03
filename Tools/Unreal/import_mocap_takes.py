@@ -16,7 +16,8 @@ Checks per clip: 60 fps and the prepared length, all body tracks, no NaNs, a foo
 rest height at some point, and, for clips that never leave the floor, within 6 cm all through), the head above the
 pelvis, loops closing (first and last pose within 1 cm at hands, feet and pelvis), the lead foot (right, or left for
 _Mirror) ahead along the fighter's forward (+Y) at the start and, for clips that change stance, the other foot at the
-end, and the pelvis kept near the origin. Log: Saved/Logs/import_mocap_takes.txt. The sampled bone positions go to
+end, and the pelvis kept near the origin. Re-imported Mixed guard clips get their guard arm lowered again
+(lower_guard_arm.py). Log: Saved/Logs/import_mocap_takes.txt. The sampled bone positions go to
 Saved/Logs/mocap_takes_poses/<asset>.json for the visual pass (Tools/Mocap/draw_clip_strips.py).
 """
 import json
@@ -239,6 +240,15 @@ try:
             if not VERIFY_ONLY and (info.get("montages") or clip in KICKS):
                 kick_montage(clip, name, suffix == "_Mirror", (info.get("montages") or {}).get(suffix))
     log("ALL PASS" if all(results.values()) else f"CHECK {[k for k, v in results.items() if not v]}")
+    # A re-import brings back the captured guard arm in the Mixed guard and the changes into and out of it: lower it again
+    # (Tools/Unreal/lower_guard_arm.py; it leaves a clip already lowered alone). Lost on a re-import before this ran
+    # here, the forearm went back through the chest protector.
+    if not VERIFY_ONLY:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import lower_guard_arm  # noqa: E402
+        lowered = [n for n in lower_guard_arm.DEFAULT_CLIPS if n in results]
+        if lowered:
+            log("guard arm lowered again" if lower_guard_arm.run(lowered) else "GUARD ARM LOWERING FAILED", lowered)
     log("DONE")
 except Exception:
     log("ERROR\n" + traceback.format_exc())

@@ -62,6 +62,9 @@ struct OPENSTANCE_API FOpenStanceRefereeTuning
 	/** Counting, beside the fighter on the floor, this far out. */
 	float CountOffCm = 95.0f;
 
+	/** Counting, at least this far from the fighter still standing: the count's arms reach about 80 cm to either side. */
+	float CountClearOfStandingCm = 100.0f;
+
 	float WalkCmPerSecond = 220.0f;
 
 	/** A gesture holds this long before the referee goes back to Idle (a count holds until the next). */

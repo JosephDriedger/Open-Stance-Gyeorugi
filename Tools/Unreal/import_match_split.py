@@ -14,7 +14,8 @@ Reads Resources/Models/FinalRefinement/Match/Split (Tools/Blender/build_match_fi
     /Game/Characters/Fighters/Match/Gear/<Build>/Hong; the mesh is deleted. The game swaps each gear slot whose material
     has a same-named one there (the team-coloured foam and shell) for the Hong side.
 With keys only those fighters' bodies are imported, with gear=... only those builds' gear (default: every fighter and
-build there is a file for). Existing assets are replaced. Log: Saved/Logs/import_match_split.txt.
+build there is a file for). Existing assets are replaced; gear meshes are deleted first, so their material slots come
+from the FBX alone. Log: Saved/Logs/import_match_split.txt.
 """
 import json
 import os
@@ -44,8 +45,13 @@ def log(*parts):
     LOG.flush()
 
 
-def import_mesh(fbx, folder, name, skeleton, tools):
+def import_mesh(fbx, folder, name, skeleton, tools, fresh=False):
     path = f"{folder}/{name}"
+    # fresh: the old asset goes first, so the material slots come from the FBX alone. Replacing a mesh keeps its old slot
+    # list and matches the faces to it by position: the Tall_Female protector kept a white yoke slot the rebuilt
+    # protector no longer has, and its blue shell showed white. (The game loads gear by path, so nothing refers to it.)
+    if fresh and EAL.does_asset_exist(path):
+        EAL.delete_asset(path)
     # Replacing an asset re-imports it with the settings stored on it: switch its morph target import on, or the
     # protector's and jacket's arm-press dents never arrive.
     if EAL.does_asset_exist(path):
@@ -175,19 +181,20 @@ try:
             fbx = f"{SOURCE}/Gear/{build}/Chung/SK_MatchGear_{build}_{part}.fbx"
             if not os.path.exists(fbx):
                 continue
-            mesh = import_mesh(fbx, folder, f"SK_MatchGear_{build}_{part}", skeleton, tools)
+            mesh = import_mesh(fbx, folder, f"SK_MatchGear_{build}_{part}", skeleton, tools, fresh=True)
             if not mesh:
                 log("import failed", build, part)
                 continue
             dents = sum(1 for n in mesh.get_all_morph_target_names() if str(n).startswith("ArmPress_"))
-            log("imported gear", build, part, "materials", len(mesh.get_editor_property("materials")), "arm-press morphs", dents)
+            log("imported gear", build, part, "materials", len(mesh.get_editor_property("materials")), "arm-press morphs", dents,
+                "slots", " ".join(str(m.get_editor_property("material_slot_name")) for m in mesh.get_editor_property("materials")))
         # Hong: the protector and helmet again in red, as meshes of their own (SK_MatchGear_<Build>_<Part>_Hong), which the
         # game shows for the Hong side. (Swapping materials by name failed: the FBX import renames them at will.)
         for part in ("Protector", "Helmet"):
             fbx = f"{SOURCE}/Gear/{build}/Hong/SK_MatchGear_{build}_{part}.fbx"
             if not os.path.exists(fbx):
                 continue
-            mesh = import_mesh(fbx, f"{folder}/Hong", f"SK_MatchGear_{build}_{part}_Hong", skeleton, tools)
+            mesh = import_mesh(fbx, f"{folder}/Hong", f"SK_MatchGear_{build}_{part}_Hong", skeleton, tools, fresh=True)
             log("imported gear", build, part, "Hong" if mesh else "Hong FAILED")
         save_folder(folder)
     log("DONE")

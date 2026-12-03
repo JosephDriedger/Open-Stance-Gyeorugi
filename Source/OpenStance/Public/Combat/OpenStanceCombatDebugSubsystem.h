@@ -328,6 +328,21 @@ private:
 	};
 	FReactionView ReactionView[2];
 
+	/**
+	 * The technique fighter Index last showed, to play on from where it was when a stop in play cuts it short (a knockdown
+	 * count, the end of a round): cut, the guard blended the kicking leg down from head height in a fifth of a second.
+	 */
+	struct FTechniquePlayOut
+	{
+		TWeakObjectPtr<UAnimSequenceBase> Clip;
+		float Time = 0.0f;
+		bool bMirror = false;
+		bool bKick = false;
+		bool bPlaying = false;
+		FOpenStanceAttackRequest Attack;   // its travel carries on with it (UpdateTechniqueTravel)
+	};
+	FTechniquePlayOut PlayOut[2];
+
 	/** Whether each fighter was chambering a kick, or in a spinning one, the frame before: how a hit then catches them. */
 	bool bWasChambered[2] = { false, false };
 	bool bWasSpinning[2] = { false, false };
