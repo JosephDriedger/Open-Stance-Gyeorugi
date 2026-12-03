@@ -159,9 +159,13 @@ The scores are independent of the menu's sample score events.
 ## Guard arms
 
 While the arms show the guard (its clip, or its layer over footwork or a kick), each elbow is tucked
-(`UOpenStanceFighterAnimInstance::SetGuardTuck`): the arm turns about its shoulder-to-hand line toward a point in front of
-the protector (32 cm forward of the spine, 13 cm out, 12 cm down), the hand kept where the clip holds it, eased in and out
-over 0.15 s. The captured high guard held the elbows 28 cm out to the sides with the ribs and the protector's flanks open;
-tucked they sit 15 cm out, in front of it, so the posed guard's forearms also cover the body when blocking. Punches,
+(`UOpenStanceFighterAnimInstance::SetGuardTuck`), eased in and out over 0.15 s: the elbow points down from the middle of
+the arm (40 cm down, 10 cm forward, 6 cm out), whatever the hand does, so a high hand's elbow comes down in front of the
+ribs and a low hand's hangs by the side. A rear hand the clip holds at the side or behind the protector's front (the
+captured low guard rested it on the hip) comes forward to 4 cm past the glove's touch on the shell and within 18 cm of
+the middle, at the height the clip has it. The lead hand, reaching toward the opponent past the chest's side, and any
+rear hand already in front stay where the clip holds them. The captured high guard held the
+elbows 28 cm out to the sides with the ribs and the protector's flanks open; tucked they sit about 15 cm out, so the
+posed guard's forearms also cover the body when blocking. Punches,
 reactions, held defences and the ceremony keep their own arms. `os.ArmProtectorContact 0` turns off the arms' rest on the
 protector, to compare the capture with it.

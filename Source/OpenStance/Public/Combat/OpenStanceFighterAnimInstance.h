@@ -90,17 +90,27 @@ public:
 
 	/**
 	 * Tucks the elbows while the arms show the guard (1) or leaves the clip's arms (0); eased over GuardTuckSeconds. Each
-	 * arm turns about its shoulder-to-hand line, the hand where the clip holds it, so the elbow comes down and in, in
-	 * front of the protector: the captured high guard held the elbows out to the sides, the ribs and the protector's
-	 * flanks open. Call it every frame.
+	 * elbow points down from the middle of its arm (the captured high guard held them out to the sides, the ribs and the
+	 * protector's flanks open), and a hand the clip holds beside or behind the protector's front (the captured low guard's
+	 * rear hand on the hip) comes forward to just ahead of it. RearArm is the rear hand's side as the skeleton has it (0
+	 * left, 1 right, -1 neither); the lead hand reaches toward the opponent, out past the chest's side, and keeps its place.
+	 * Call it every frame.
 	 */
-	void SetGuardTuck(float Target) { GuardTuckTarget = FMath::Clamp(Target, 0.0f, 1.0f); }
+	void SetGuardTuck(float Target, int32 RearArm = -1)
+	{
+		GuardTuckTarget = FMath::Clamp(Target, 0.0f, 1.0f);
+		GuardRearArm = RearArm;
+	}
 
 	static constexpr float GuardTuckSeconds = 0.15f;
-	/** Where a tucked elbow points, from the spine: forward of it, out to the side, and down (cm). */
-	static constexpr float GuardTuckForwardCm = 32.0f;
-	static constexpr float GuardTuckSideCm = 13.0f;
-	static constexpr float GuardTuckDownCm = 12.0f;
+	/** Where a tucked elbow points, from the middle of the shoulder-to-hand line: down, a little forward and out (cm). */
+	static constexpr float GuardTuckDownCm = 40.0f;
+	static constexpr float GuardTuckForwardCm = 10.0f;
+	static constexpr float GuardTuckSideCm = 6.0f;
+	/** A guard hand is kept at least this far (cm) past the glove's touch on the protector's front, and at most
+	 * GuardHandSideMaxCm to the side of the spine when it has to come forward. */
+	static constexpr float GuardHandClearCm = 4.0f;
+	static constexpr float GuardHandSideMaxCm = 18.0f;
 
 	/**
 	 * Blends from a held pose into whatever shows: LocalPose (local bone transforms, by the mesh's bone index) at first,
@@ -176,6 +186,7 @@ private:
 	float ReachTargetCm = 0.0f;
 	FKickContact KickContact;
 	float GuardTuckTarget = 0.0f;
+	int32 GuardRearArm = -1;
 
 	/** SetPoseSnapshot: the held pose and how far its blend has run. */
 	TArray<FTransform> Snapshot;

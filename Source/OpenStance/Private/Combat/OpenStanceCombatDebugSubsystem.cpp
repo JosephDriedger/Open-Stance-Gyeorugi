@@ -1802,6 +1802,7 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 	// The side switch and the opening ceremony keep their captured arms.
 	bool bFootwork = false;
 	bool bGuardArms = false;   // the arms show the guard (its clip, or its layer over footwork or a kick): the elbows tuck
+	bool bArmsRightLead = bRightLead;   // which lead the guard's arms show: the rear hand is the left one in right lead
 	// A hit reaction, a block or evade, or a defence held with LT, before footwork and the guard.
 	if (!Clip)
 	{
@@ -1952,10 +1953,11 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 			}
 			Anim->ShowGuardLayer(Guard ? Clip : nullptr, Guard, GuardTime);
 			bGuardArms |= Guard != nullptr;
+			bArmsRightLead = bGuardRightLead;
 		}
 		// The guard's elbows come down and in, in front of the protector; a punch, a reaction, a held defence or the
 		// ceremony keeps its own arms.
-		Anim->SetGuardTuck(bGuardArms ? 1.0f : 0.0f);
+		Anim->SetGuardTuck(bGuardArms ? 1.0f : 0.0f, bArmsRightLead ? 0 : 1);
 	}
 	ShownAnimation[Index] = Clip;
 }
@@ -2982,7 +2984,7 @@ bool UOpenStanceCombatDebugSubsystem::PlayShowcase(bool bQuitAfter, bool bFalls,
 	{
 		// A real two-fighter match: the director drives both pads (FOpenStanceShowcaseMatch); no fixed track
 		ProofTrack = FOpenStanceGreyboxProof::FTrack();
-		ShowcaseMatch = MakeShared<FOpenStanceShowcaseMatch>();
+		ShowcaseMatch = MakeShared<FOpenStanceShowcaseMatch>(bShowcaseGuards);
 		ShowcaseMatch->LogSink = [](const FString& Line) { UE_LOG(LogOpenStanceCombat, Display, TEXT("%s"), *Line); };
 	}
 	else if (bFalls)
@@ -4140,7 +4142,7 @@ namespace
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs PlayShowcaseCommand(TEXT("os.PlayShowcase"),
-		TEXT("os.PlayShowcase [match|falls] [chung=<n>] [hong=<n>] [from=chung|hong] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; chung/hong pick roster fighters (to try heights and builds); quit exits when it ends"),
+		TEXT("os.PlayShowcase [match|guards|falls] [chung=<n>] [hong=<n>] [from=chung|hong] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; chung/hong pick roster fighters (to try heights and builds); quit exits when it ends"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
@@ -4154,7 +4156,8 @@ namespace
 						Subsystem->RosterOverride[Arg.StartsWith(TEXT("chung=")) ? 0 : 1] = FCString::Atoi(*Arg.RightChop(Arg.Find(TEXT("=")) + 1));
 					}
 				}
-				Subsystem->PlayShowcase(Args.Contains(TEXT("quit")), Args.Contains(TEXT("falls")), Args.Contains(TEXT("match")));
+				Subsystem->bShowcaseGuards = Args.Contains(TEXT("guards"));
+				Subsystem->PlayShowcase(Args.Contains(TEXT("quit")), Args.Contains(TEXT("falls")), Args.Contains(TEXT("match")) || Subsystem->bShowcaseGuards);
 			}
 		}));
 

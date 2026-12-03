@@ -168,6 +168,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 		// The elbows' tuck eases toward the guard's (UOpenStanceFighterAnimInstance::SetGuardTuck).
 		GuardTuck = FMath::FInterpConstantTo(GuardTuck, Fighter->GuardTuckTarget, DeltaSeconds,
 			1.0f / UOpenStanceFighterAnimInstance::GuardTuckSeconds);
+		GuardRearArm = Fighter->GuardRearArm;
 		const bool bHold = Fighter->Snapshot.Num() > 0 && Fighter->SnapshotElapsed < Fighter->SnapshotBlend;
 		if (bHold)
 		{
@@ -576,8 +577,8 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	}
 
 	/**
-	 * UOpenStanceFighterAnimInstance::SetGuardTuck: each arm turns about its shoulder-to-hand line toward an elbow point
-	 * in front of the protector (forward, a little out and down from the spine), the hand where the clip holds it and
+	 * UOpenStanceFighterAnimInstance::SetGuardTuck: each arm turns about its shoulder-to-hand line so the elbow points
+	 * down (from the arm's middle, a little forward and out), the hand where the clip holds it and
 	 * turned as it was, by GuardTuck.
 	 */
 	void TuckElbows(FPoseContext& Output)
@@ -613,20 +614,44 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			const FTransform UpperCS = Component.GetComponentSpaceTransform(Upper);
 			const FTransform LowerCS = Component.GetComponentSpaceTransform(Lower);
 			const FTransform HandCS = Component.GetComponentSpaceTransform(Hand);
+			// The elbow points down from the middle of the arm (and a little forward and out), whatever the hand does: a high
+			// hand's elbow comes down in front of the ribs, a low hand's hangs by the side. (Aimed at a point in front of the
+			// chest, the low and cross guards' elbows were drawn up and out like hands on the hips.)
 			const float Out = Side == 0 ? -1.0f : 1.0f;
-			const FVector Pole = Origin + Forward * UOpenStanceFighterAnimInstance::GuardTuckForwardCm
-				+ Lateral * (Out * UOpenStanceFighterAnimInstance::GuardTuckSideCm) - Up * UOpenStanceFighterAnimInstance::GuardTuckDownCm;
+			const FVector Middle = (UpperCS.GetLocation() + HandCS.GetLocation()) * 0.5;
+			const FVector Pole = Middle - Up * UOpenStanceFighterAnimInstance::GuardTuckDownCm + Forward * UOpenStanceFighterAnimInstance::GuardTuckForwardCm
+				+ Lateral * (Out * UOpenStanceFighterAnimInstance::GuardTuckSideCm);
+			// The rear guard hand stays in front of the body: held at the side or behind the protector's front (the captured
+			// low guard rested it on the hip), it comes forward to just ahead of the shell, and in toward the
+			// middle, at the height the clip has it.
+			FVector Target = HandCS.GetLocation();
+			const FVector D = Target - Origin;
+			const float Front = (Protector ? FMath::Max(Protector->RadiusAt(D | Up, HALF_PI), 12.0f) : 16.0f)
+				+ GloveRadiusCm + UOpenStanceFighterAnimInstance::GuardHandClearCm;
+			if (Side == GuardRearArm && (D | Forward) < Front)
+			{
+				Target += Forward * (Front - (D | Forward));
+				const float X = D | Lateral;
+				const float SideMax = UOpenStanceFighterAnimInstance::GuardHandSideMaxCm;
+				if (FMath::Abs(X) > SideMax)
+				{
+					Target -= Lateral * (FMath::Sign(X) * (FMath::Abs(X) - SideMax));
+				}
+			}
 			FTransform A = UpperCS, B = LowerCS, C = HandCS;
-			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, HandCS.GetLocation(), false, 1.0, 1.0);
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Target, false, 1.0, 1.0);
 			C.SetRotation(HandCS.GetRotation());
-			// Blend the solved arm in by the tuck's weight, in component space, then back to local.
+			const FTransform HandLocal = C.GetRelativeTransform(B);
+			// Blend the solved arm in by the tuck's weight, in component space, then back to local; the hand rides the forearm.
 			A.BlendWith(UpperCS, 1.0f - GuardTuck);
 			B.BlendWith(LowerCS, 1.0f - GuardTuck);
 			const FCompactPoseBoneIndex UpperParent = Bones.GetParentBoneIndex(Upper);
 			const FTransform ParentCS = UpperParent == INDEX_NONE ? FTransform::Identity : Component.GetComponentSpaceTransform(UpperParent);
 			Output.Pose[Upper] = A.GetRelativeTransform(ParentCS);
 			Output.Pose[Lower] = B.GetRelativeTransform(A);
-			Output.Pose[Hand] = HandCS.GetRelativeTransform(B);
+			FTransform HandBlended = HandLocal;
+			HandBlended.BlendWith(HandCS.GetRelativeTransform(B), 1.0f - GuardTuck);
+			Output.Pose[Hand] = HandBlended;
 			Component.InitPose(Output.Pose);
 		}
 	}
@@ -960,6 +985,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	float ReachTargetCm = 0.0f;
 	UOpenStanceFighterAnimInstance::FKickContact Contact;
 	float GuardTuck = 0.0f;
+	int32 GuardRearArm = -1;
 	// The capture's own foot height at the impact, cached per kick
 	const UAnimSequenceBase* PeakClip = nullptr;
 	float PeakTime = -1.0f;
