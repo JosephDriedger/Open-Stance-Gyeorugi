@@ -79,6 +79,7 @@ class Capture:
         self.state, self.until = "load", 0.0
         self.jobs = []
         self.clips, self.builds, self.gear, self.layers = {}, {}, {}, {}
+        self.measured = set()
         self.handle = unreal.register_slate_post_tick_callback(self.tick)
 
     def log(self, msg):
@@ -250,6 +251,28 @@ class Capture:
         self.cam.set_actor_location_and_rotation(loc, unreal.MathLibrary.find_look_at_rotation(loc, look), False, False)
         self.cam.capture_component2d.set_editor_property("fov_angle", fov)
 
+    def log_arm_in_shell(self, name, label):
+        """How deep each arm's sleeve or glove is inside the protector in this shot (UOpenStanceArmShellCheck), measured on
+        the meshes as drawn: "armshell <shot> L <cm> <part> R <cm> <part>"."""
+        if label not in self.by_label or label in self.measured:
+            return
+        self.measured.add(label)   # one pose per label: every view of it shows the same
+        parts = {}
+        for other, actor in self.by_label.items():
+            if other.startswith(label + "__"):
+                mesh = actor.skeletal_mesh_component.get_skinned_asset()
+                for part in ("Protector", "Gloves"):
+                    if mesh and part in mesh.get_name():
+                        parts[part] = actor.skeletal_mesh_component
+        if "Protector" not in parts:
+            return
+        r = unreal.OpenStanceArmShellCheck.measure_arms_in_shell(self.by_label[label].skeletal_mesh_component,
+                                                                 parts["Protector"], parts.get("Gloves"))
+        if r.measured:
+            at = lambda v: f"(lat {v.x:.0f} fwd {v.y:.0f} up {v.z:.0f})"
+            self.log(f"armshell {name} L {r.depth_left:.1f} {r.part_left or '-'} {at(r.where_left)}"
+                     f" R {r.depth_right:.1f} {r.part_right or '-'} {at(r.where_right)}")
+
     def step(self):
         now = time.time()
         if self.state == "shoot":
@@ -274,9 +297,11 @@ class Capture:
             self.setup_job()
             self.state, self.until = "shoot", now + SHOT_S
         elif self.state == "shoot":
-            name = self.jobs.pop(0)[0]
+            job = self.jobs.pop(0)
+            name = job[0]
             unreal.RenderingLibrary.export_render_target(self.world, self.rt, OUT, f"{name}.png")
             self.log(f"shot {name}")
+            self.log_arm_in_shell(name, job[4])
             if not self.jobs:
                 return self.finish()
             self.setup_job()

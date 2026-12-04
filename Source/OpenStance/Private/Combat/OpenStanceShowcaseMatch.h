@@ -21,7 +21,7 @@
 class FOpenStanceShowcaseMatch
 {
 public:
-	/** Which script plays (os.PlayShowcase match|guards|blocks). */
+	/** Which script plays (os.PlayShowcase match|guards|blocks|regress). */
 	enum class EScript : uint8
 	{
 		/** The whole match: footwork, every guard change, every technique, the defences and the knockdowns. */
@@ -29,7 +29,10 @@ public:
 		/** Each guard held, moved in and kicked from, for checking the arms. */
 		Guards,
 		/** Every kick into every guard, then every defence held with LT, for checking what blocks. */
-		Blocks
+		Blocks,
+		/** The visual regression pass: Low to Mixed, into, holding and out of High, High to Cross and back, and body
+		 *  roundhouses from High, on both fighters at once, then the same after both switch stance (the mirrored clips). */
+		Regression
 	};
 
 	explicit FOpenStanceShowcaseMatch(EScript Script = EScript::Match);
@@ -95,6 +98,7 @@ private:
 	void Build();
 	void BuildGuards();
 	void BuildBlocks();
+	void BuildRegression();
 	TArray<FOpenStanceFighterControls> GestureFrames(const FItem& Item, const FOpenStanceFighterState& State) const;
 	static float WantDistanceCm(const FItem& Item);
 	void Log(const FString& Line) const;

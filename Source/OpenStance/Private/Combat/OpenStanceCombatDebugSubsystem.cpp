@@ -829,7 +829,11 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 			// (OpenStanceMatchGear): Hong wears the red protector and helmet.
 			for (const TCHAR* Part : OpenStanceMatchGear::Parts())
 			{
-				Follower(OpenStanceMatchGear::Load(Build, Part, Fighter), *FString::Printf(TEXT("Fighter%s"), Part));
+				USkeletalMesh* Gear = OpenStanceMatchGear::Load(Build, Part, Fighter);
+				Follower(Gear, *FString::Printf(TEXT("Fighter%s"), Part));
+				// Which asset each side wears, for checking gear by build and side apart from the clips' mirroring.
+				UE_LOG(LogOpenStanceCombat, Display, TEXT("MatchGear %s %s %s %s %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), *Key, *Build, Part,
+					Gear ? *Gear->GetPathName() : TEXT("missing"));
 			}
 		}
 		if (MatchMesh)
@@ -885,6 +889,18 @@ UAnimSequenceBase* UOpenStanceCombatDebugSubsystem::PickGuardClip(int32 Index, c
 	else if (Guard != View.Shown)
 	{
 		const EOpenStanceGuard From = View.Shown;
+		// A captured change starts from its first guard's pose: only from that guard as shown, settled. Taken while the
+		// arms were still blending into it (just after the ceremony) or partway through another change, the 0.08 s blend
+		// into the change's start rushed the hands up 40 cm and back down; from there it crossfades to the new loop.
+		const UOpenStanceFighterAnimInstance* Shown = FighterBodies.IsValidIndex(Index) && FighterBodies[Index]
+			? Cast<UOpenStanceFighterAnimInstance>(FighterBodies[Index]->GetAnimInstance()) : nullptr;
+		bool bSettled = !Shown || Shown->GetBlendAlpha() >= 0.999f;
+		if (View.Change)
+		{
+			const float ChangeLength = View.Change->GetPlayLength();
+			const float ChangeFirst = FMath::Min(GuardChangeLeadIn, ChangeLength);
+			bSettled = bSettled && Now - View.ChangeStart >= FMath::Max(ChangeFirst, ChangeLength - GuardChangeSettle) - ChangeFirst;
+		}
 		View.Shown = Guard;
 		View.Change = nullptr;
 		const auto Pair = [From, Guard](EOpenStanceGuard A, EOpenStanceGuard B) { return From == A && Guard == B; };
@@ -908,6 +924,10 @@ UAnimSequenceBase* UOpenStanceCombatDebugSubsystem::PickGuardClip(int32 Index, c
 		else if (Pair(G::Low, G::Cross))
 		{
 			View.Change = GuardChangeLowToCross;
+		}
+		if (!bSettled)
+		{
+			View.Change = nullptr;
 		}
 		View.ChangeStart = Now;
 		OutBlend = BlendGuardChange;
@@ -2685,7 +2705,8 @@ void UOpenStanceCombatDebugSubsystem::UpdateCamera(float DeltaTime)
 	}
 	if (&GetCameraPreset() == &OpenStanceCameraPresets::Match())
 	{
-		DriveCamera(Camera, Director, PlayerIndex, DeltaTime);
+		// The showcase's from=hong records Hong's player's match camera.
+		DriveCamera(Camera, Director, ViewFromOverride >= 0 ? ViewFromOverride : PlayerIndex, DeltaTime);
 		return;
 	}
 
@@ -2693,6 +2714,25 @@ void UOpenStanceCombatDebugSubsystem::UpdateCamera(float DeltaTime)
 	FVector Position;
 	FRotator Rotation;
 	GetFollowCameraPose(Position, Rotation);
+	if (GetCameraPreset().Anchor == EOpenStanceCameraAnchor::OnFighter)
+	{
+		// An inspection close-up: locked to the viewed fighter (no lag, so frames line up with the other recordings),
+		// with the opponent hidden so it never stands in the way.
+		const int32 Viewed = ViewFromOverride >= 0 ? ViewFromOverride : PlayerIndex;
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			if (BodyActors.IsValidIndex(Index) && BodyActors[Index])
+			{
+				BodyActors[Index]->SetActorHiddenInGame(Index != Viewed);
+			}
+		}
+		Camera->SetActorLocationAndRotation(Position, Rotation);
+		if (UCameraComponent* Lens = Camera->FindComponentByClass<UCameraComponent>())
+		{
+			Lens->SetFieldOfView(GetCameraPreset().FieldOfViewDeg);
+		}
+		return;
+	}
 	Camera->SetActorLocationAndRotation(FMath::VInterpTo(Camera->GetActorLocation(), Position, DeltaTime, FollowCameraSpeed),
 		FMath::RInterpTo(Camera->GetActorRotation(), Rotation, DeltaTime, FollowCameraSpeed));
 	if (UCameraComponent* Lens = Camera->FindComponentByClass<UCameraComponent>())
@@ -3716,6 +3756,13 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 				Line += FString::Printf(TEXT(" %.1f %.1f %.1f %.1f"), F.Motion.Position.X, F.Motion.Position.Y, Held.X, Held.Y);
 				// The shown clip's time, to find a moment of a clip in a recording.
 				Line += FString::Printf(TEXT(" %.3f"), Fighter ? Fighter->GetShownTime() : 0.0f);
+				// The shoulders and the middle knuckles, for the elbow's and the wrist's bend.
+				static const FName ArmBones[] = {TEXT("upperarm_l"), TEXT("upperarm_r"), TEXT("middle_01_l"), TEXT("middle_01_r")};
+				for (const FName& Bone : ArmBones)
+				{
+					const FVector P = Body->GetSocketLocation(Bone);
+					Line += FString::Printf(TEXT(" %.2f %.2f %.2f"), P.X, P.Y, P.Z);
+				}
 			}
 			UE_LOG(LogOpenStanceCombat, Display, TEXT("%s"), *Line);
 		}
@@ -4262,7 +4309,7 @@ namespace
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs PlayShowcaseCommand(TEXT("os.PlayShowcase"),
-		TEXT("os.PlayShowcase [match|guards|blocks|falls] [chung=<n>] [hong=<n>] [from=chung|hong] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; chung/hong pick roster fighters (to try heights and builds); quit exits when it ends"),
+		TEXT("os.PlayShowcase [match|guards|blocks|regress|falls] [chung=<n>] [hong=<n>] [from=chung|hong] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; chung/hong pick roster fighters (to try heights and builds); quit exits when it ends"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
@@ -4277,7 +4324,8 @@ namespace
 					}
 				}
 				const FOpenStanceShowcaseMatch::EScript Script = Args.Contains(TEXT("guards")) ? FOpenStanceShowcaseMatch::EScript::Guards
-					: Args.Contains(TEXT("blocks")) ? FOpenStanceShowcaseMatch::EScript::Blocks : FOpenStanceShowcaseMatch::EScript::Match;
+					: Args.Contains(TEXT("blocks")) ? FOpenStanceShowcaseMatch::EScript::Blocks
+					: Args.Contains(TEXT("regress")) ? FOpenStanceShowcaseMatch::EScript::Regression : FOpenStanceShowcaseMatch::EScript::Match;
 				Subsystem->ShowcaseScript = static_cast<uint8>(Script);
 				Subsystem->PlayShowcase(Args.Contains(TEXT("quit")), Args.Contains(TEXT("falls")),
 					Args.Contains(TEXT("match")) || Script != FOpenStanceShowcaseMatch::EScript::Match);

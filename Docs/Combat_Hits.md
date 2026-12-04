@@ -189,15 +189,43 @@ inside the protector, so `Tools/Unreal/lower_guard_arm.py` brings it down to the
 guards' clips and eased in or out of the guard changes into and out of them (the mocap import runs it on them). Left to
 the arms' rest on the protector, the cross guard's forearm had been pushed up across the collarbones.
 
-The arms rest on the protector (`os.ArmProtectorContact`): a forearm or upper arm that the clip puts inside the shell is
-moved out to it, the hand first (forward, at most 30 cm, keeping the elbow low), then the elbow round the arm's axis.
-The arms may sink 12 cm into the shell's collision shape (`os.ArmContactOverlap`): the shape is the padded shell's
-outside, and the captured high guard's rear forearm lies on the protector, pressing the padding. With no overlap the
-solver lifted that forearm across the face. `os.GuardTuck 0` turns off the tuck and `os.ArmContactDebug 1` logs each
-arm's depth and the solver's choice, to compare a runtime adjustment with the capture.
+The arms rest on the protector (`os.ArmProtectorContact`) and never go into it: a sleeve or glove that the clip puts
+inside the shell is moved out each frame, keeping 1.5 cm from the collision shape (a little inside the drawn shell at
+its sides and lower front). An arm in front of the trunk moves its fist first: forward (up to 30 cm), out to its own
+side (up to 28 cm) or up (up to 14 cm), a coarse 6 cm grid then a 2 cm one round its best, each fist with the elbow
+swung round the shoulder-to-fist line. Scored: clear first, then the elbow low, then the fist moved least (out costs
+about twice as much as forward, up three times: on a compact build the elbow only gets down beside the shell
+with the fist well out). The glove is checked from the hand to the knuckles (`middle_01`), and also against the neck
+with the protector's shoulder straps and the jacket collar (a capsule from `neck_01` to the head, and above the
+shell's top edge its front taken as solid out to the edge's radius): the collision shape is the padded shell only, and
+the captured high guard's rear fist sat on the collarbone, in the strap. The elbow may not go into the trunk, more than
+5 cm behind the shoulder or 12 cm in toward the other side (an elbow found behind the back read as clear of the
+shell). The upper sleeve is kept 2 cm further out at the elbow, where the loose dobok sleeve hangs, and its fold 6 cm
+below the elbow is kept clear too (it lay against the shell's side, where the shell is wider). With the thick
+shell and sleeve there is no room for a low elbow in front of the ribs, so the high guard's rear fist ends by the
+cheek, about 14 cm off the middle and 22 cm forward of the spine, the elbow down the shell's side: the fist at the chin
+could only clear with the elbow up level with the shoulder. Any overlap (`os.ArmContactOverlap`, default 0) reads as
+a defect. `os.GuardTuck 0` turns off the tuck and `os.ArmContactDebug 1` logs each arm's depth, the solver's choice
+and its search grid.
+
+`UOpenStanceArmShellCheck::MeasureArmsInShell` checks the result on the meshes as drawn (editor only): it skins the
+body, protector and gloves on the CPU and reports how deep the deepest sleeve or glove vertex of each arm is behind
+the protector's outer surface, which part, and where. `Tools/Unreal/capture_guard_fighters.py` logs it for every shot
+(`armshell <shot> L <cm> <part> (lat fwd up) R ...`).
 
 Over a kick, the guard's layer is full while the trunk is within 12 degrees of upright and gone by 30 degrees: a
-roundhouse's lean otherwise swung the guard's arm across the face.
+roundhouse's lean otherwise swung the guard's arm across the face. The layer's weight eases toward that at most its
+full range in 0.2 s (`GuardLayerEaseSeconds`): the roundhouse's lean crosses 12 to 30 degrees in about 0.06 s, and the
+lead hand travelled 50 cm in four frames.
+
+A captured guard change only starts from a settled guard: while the arms are still blending (the last change or the
+clip's blend not done), a new guard crossfades to its loop instead. Started mid-blend, the reversed low-to-high change
+right after the ceremony lifted the hands 40 cm in five frames and dropped them again.
+
+`os.PlayShowcase regress chung=<i> hong=<i> from=<side>` plays the visual regression script: both fighters, twice
+(switching stance between), go to the low guard, low to mixed and back, low to high (Chung circling), high to cross
+and back, a lead- and a back-leg body roundhouse each, then high to low. The camera presets `InspectFront` and
+`InspectSide` (`os.CameraPreset`) follow the fighter being viewed from close in front or beside, hiding the other one.
 
 The held defences rise to their peak in 0.25 s (the high block in the fighter's raise time from its guard, if longer);
 the match's cover is up at once, and their captured clips took about 0.7 s. (At 0.15 s the leg check's foot moved 33 cm
