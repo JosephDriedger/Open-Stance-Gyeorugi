@@ -200,8 +200,13 @@ with the protector's shoulder straps and the jacket collar (a capsule from `neck
 shell's top edge its front taken as solid out to the edge's radius): the collision shape is the padded shell only, and
 the captured high guard's rear fist sat on the collarbone, in the strap. The elbow may not go into the trunk, more than
 5 cm behind the shoulder or 12 cm in toward the other side (an elbow found behind the back read as clear of the
-shell). The upper sleeve is kept 2 cm further out at the elbow, where the loose dobok sleeve hangs, and its fold 6 cm
-below the elbow is kept clear too (it lay against the shell's side, where the shell is wider). With the thick
+shell). The upper sleeve is kept 2 cm further out at the elbow, where the loose dobok sleeve hangs, and its underside
+is kept clear too: a 3 cm fold hanging 16 cm off the upper arm three quarters of the way to the elbow, down, in toward
+the body and a little back. It lies at the armhole's lower rim, so it is pushed straight out from the spine past the
+rim (away from the nearest surface would be further in). The glove is kept 1.3 cm more clear than its radius while the
+fist is searched for. The search starts from last frame's fist (a 4 cm step round it) and runs the whole coarse grid
+only when nothing there clears; the protector's collision queries only look within the sample's reach, through a
+spatial index of its triangles, so the solve costs about what the plain push did. With the thick
 shell and sleeve there is no room for a low elbow in front of the ribs, so the high guard's rear fist ends by the
 cheek, about 14 cm off the middle and 22 cm forward of the spine, the elbow down the shell's side: the fist at the chin
 could only clear with the elbow up level with the shoulder. Any overlap (`os.ArmContactOverlap`, default 0) reads as
@@ -224,7 +229,9 @@ right after the ceremony lifted the hands 40 cm in five frames and dropped them 
 
 `os.PlayShowcase regress chung=<i> hong=<i> from=<side>` plays the visual regression script: both fighters, twice
 (switching stance between), go to the low guard, low to mixed and back, low to high (Chung circling), high to cross
-and back, a lead- and a back-leg body roundhouse each, then high to low. The camera presets `InspectFront` and
+and back, a lead- and a back-leg body roundhouse each, then high to low. The back-leg landing leaves each fighter in the
+opposite stance for the second pass. Add `mirror` to play the left-lead pass alone. Use `-benchmark -fps=60 -FixedSeed`
+for camera and contact comparisons so clip timing and breathing repeat. The camera presets `InspectFront` and
 `InspectSide` (`os.CameraPreset`) follow the fighter being viewed from close in front or beside, hiding the other one.
 
 The held defences rise to their peak in 0.25 s (the high block in the fighter's raise time from its guard, if longer);

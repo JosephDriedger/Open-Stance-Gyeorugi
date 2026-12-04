@@ -4325,6 +4325,7 @@ namespace
 				}
 				const FOpenStanceShowcaseMatch::EScript Script = Args.Contains(TEXT("guards")) ? FOpenStanceShowcaseMatch::EScript::Guards
 					: Args.Contains(TEXT("blocks")) ? FOpenStanceShowcaseMatch::EScript::Blocks
+					: Args.Contains(TEXT("regress")) && Args.Contains(TEXT("mirror")) ? FOpenStanceShowcaseMatch::EScript::MirroredRegression
 					: Args.Contains(TEXT("regress")) ? FOpenStanceShowcaseMatch::EScript::Regression : FOpenStanceShowcaseMatch::EScript::Match;
 				Subsystem->ShowcaseScript = static_cast<uint8>(Script);
 				Subsystem->PlayShowcase(Args.Contains(TEXT("quit")), Args.Contains(TEXT("falls")),

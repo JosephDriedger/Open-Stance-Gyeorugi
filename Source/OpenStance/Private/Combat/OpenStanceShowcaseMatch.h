@@ -32,7 +32,8 @@ public:
 		Blocks,
 		/** The visual regression pass: Low to Mixed, into, holding and out of High, High to Cross and back, and body
 		 *  roundhouses from High, on both fighters at once, then the same after both switch stance (the mirrored clips). */
-		Regression
+		Regression,
+		MirroredRegression
 	};
 
 	explicit FOpenStanceShowcaseMatch(EScript Script = EScript::Match);
@@ -98,7 +99,7 @@ private:
 	void Build();
 	void BuildGuards();
 	void BuildBlocks();
-	void BuildRegression();
+	void BuildRegression(bool bMirroredOnly);
 	TArray<FOpenStanceFighterControls> GestureFrames(const FItem& Item, const FOpenStanceFighterState& State) const;
 	static float WantDistanceCm(const FItem& Item);
 	void Log(const FString& Line) const;

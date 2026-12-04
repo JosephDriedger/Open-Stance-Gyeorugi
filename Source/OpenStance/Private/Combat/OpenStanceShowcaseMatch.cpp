@@ -44,7 +44,8 @@ FOpenStanceShowcaseMatch::FOpenStanceShowcaseMatch(EScript Script)
 	{
 	case EScript::Guards: BuildGuards(); break;
 	case EScript::Blocks: BuildBlocks(); break;
-	case EScript::Regression: BuildRegression(); break;
+	case EScript::Regression:
+	case EScript::MirroredRegression: BuildRegression(Script == EScript::MirroredRegression); break;
 	default: Build(); break;
 	}
 }
@@ -110,7 +111,7 @@ void FOpenStanceShowcaseMatch::BuildGuards()
 	}
 }
 
-void FOpenStanceShowcaseMatch::BuildRegression()
+void FOpenStanceShowcaseMatch::BuildRegression(bool bMirroredOnly)
 {
 	// Both fighters together, so each side's gear and build is seen in the same moment: the guard changes the regression
 	// pass watches (Low to Mixed, into High, holding it, out of it to Cross and back), then a lead-leg and a back-leg body
@@ -132,7 +133,12 @@ void FOpenStanceShowcaseMatch::BuildRegression()
 		Add(EKind::Wait, 0, FString::Printf(TEXT("Regression: both hold after %s"), Change)).Seconds = HoldSeconds;
 	};
 	Add(EKind::Wait, 0, TEXT("Opening ceremony: charyeot, kyeongrye, joon-bi, shi-jak"));
-	for (int32 Pass = 0; Pass < 2; ++Pass)
+	if (bMirroredOnly)
+	{
+		Add(EKind::Switch, 0, TEXT("Regression: Chung takes the left lead"));
+		Add(EKind::Switch, 1, TEXT("Regression: Hong takes the left lead"));
+	}
+	for (int32 Pass = bMirroredOnly ? 1 : 0; Pass < 2; ++Pass)
 	{
 		Both(EOpenStanceDPad::Down, TEXT("to Low"), 1.0f);
 		Both(EOpenStanceDPad::Right, TEXT("Low to Mixed"), 1.2f);
@@ -156,9 +162,9 @@ void FOpenStanceShowcaseMatch::BuildRegression()
 		Both(EOpenStanceDPad::Down, TEXT("High to Low"), 1.0f);
 		if (Pass == 0)
 		{
-			Add(EKind::Switch, 0, TEXT("Regression: Chung switches stance (mirrored clips from here)"));
-			Add(EKind::Switch, 1, TEXT("Regression: Hong switches stance"));
-			Add(EKind::Wait, 0, TEXT("Regression: both in the switched stance")).Seconds = 1.0f;
+			// Both back-leg roundhouses landed in the opposite stance. A switch here would
+			// restore the opening stance and replay the original takes a second time.
+			Add(EKind::Wait, 0, TEXT("Regression: hold the landing stance for the mirrored pass")).Seconds = 1.0f;
 		}
 	}
 }

@@ -10,6 +10,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "TwoBoneIK.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
+#include "Misc/Crc.h"
 
 namespace
 {
@@ -40,7 +42,7 @@ namespace
 	constexpr float KnuckleRadiusCm = 4.5f;
 	/** The glove as the fist search keeps it clear: the thumb side reaches past GloveRadiusCm (a High guard's glove at the
 	 *  protector's top edge, "clear" of it, was 0.4 cm into the mesh). */
-	constexpr float GloveSearchCm = GloveRadiusCm + 1.0f;
+	constexpr float GloveSearchCm = GloveRadiusCm + 1.3f;
 	/** The neck's radius with the protector's straps and the jacket collar over it, kept clear of the glove (cm). */
 	constexpr float NeckClearCm = 9.0f;
 	/** The loose dobok sleeve hangs this much further from the bone at the elbow (cm; none at the shoulder, eased in along
@@ -49,9 +51,11 @@ namespace
 	/** Kept between a sleeve or glove and the protector's collision shape (cm): the shape is a little inside the drawn shell
 	 *  at its sides and lower front, where a fist or a sleeve fold "just clear" of it showed up to 1.2 cm into the mesh. */
 	constexpr float ContactMarginCm = 1.5f;
-	/** How far below the elbow the sleeve's fold hangs (cm): with the elbow down the protector's side, it lay against the
-	 *  shell below the elbow's height, where the shell is wider. */
-	constexpr float SleeveHangCm = 6.0f;
+	/** How far off the upper arm (three quarters of the way to the elbow; down, in toward the body and a little back) the
+	 *  loose sleeve's underside hangs, and how thick it is there (cm): with the elbow down the protector's side it lay
+	 *  against the shell, where the bone samples did not reach. */
+	constexpr float SleeveHangCm = 16.0f;
+	constexpr float SleeveFoldCm = 3.0f;
 	// The protector is a rigid shell (Tools/Blender/rigid_protector.py): its foam does not dent, the arms rest on it.
 	constexpr bool bFoamGives = false;
 	// The contact is solved in small turns so the arm slides along the protector instead of jumping off it.
@@ -1063,9 +1067,13 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			}
 			// Outside it, or level with an edge or opening: away from the nearest point of the collision mesh (its edges,
 			// rims and hem included) until the sleeve clears it.
-			FVector Nearest;
-			if (Protector->HasCollision() && Protector->NearestOnSurface(FVector(At.X, At.Y, At.U), Nearest))
+			if (Protector->HasCollision())
 			{
+				FVector Nearest;
+				if (!Protector->NearestOnSurface(FVector(At.X, At.Y, At.U), Nearest, Radius))
+				{
+					return FVector::ZeroVector;
+				}
 				const FVector Away = FVector(At.X, At.Y, At.U) - Nearest;
 				const float Distance = static_cast<float>(Away.Size());
 				if (Distance >= Radius || Distance < 0.001f)
@@ -1177,9 +1185,10 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			// lifting, so the forearm rode up to the collarbones. Behind the chest's middle, the plain push.
 			const auto PushForward = [&](const FVector& P, float Radius) -> FVector
 			{
-				if (((P - Origin) | Forward) <= 0.0f || Push(P, Radius).IsNearlyZero())
+				const FVector InitialPush = Push(P, Radius);
+				if (((P - Origin) | Forward) <= 0.0f || InitialPush.IsNearlyZero())
 				{
-					return Push(P, Radius);
+					return InitialPush;
 				}
 				for (int32 Cm = 1; Cm <= 45; ++Cm)
 				{
@@ -1199,6 +1208,37 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			// back on the bones' lengths from the shoulder, a forearm deep inside swung the whole arm up past the face (the
 			// High guard's rear arm, the Roundhouse's guard arms). Whatever is left (the upper arm, the sides) the steps below
 			// take care of.
+			// Where the loose upper sleeve hangs: its underside droops well off the bone, down and in toward the body and a
+			// little back (the deepest jacket vertex of a High guard's rear arm lay there, 16 cm off the bone three quarters of
+			// the way to the elbow, against the shell's side opening).
+			const FVector Inward = Lateral * (ArmSide == 0 ? 1.0f : -1.0f);
+			const auto FoldAt = [&](const FVector& EE, const FVector&)
+			{
+				const FVector Bone = (EE - S).GetSafeNormal();
+				FVector Hang = -Up + Inward * 0.6f - Forward * 0.5f;
+				Hang = (Hang - Bone * (Hang | Bone)).GetSafeNormal();
+				return S + (EE - S) * 0.75f + Hang * SleeveHangCm;
+			};
+			// The fold lies at the armhole's lower rim, beside the body: inside the rim it is under the shell, however near the
+			// rim's inner face, and has to come out past it (Push moves a point away from the nearest surface, which there
+			// is further in). Out from the spine, as far past the rim's nearest point (at about its height) as its thickness.
+			const auto FoldPush = [&](const FVector& P) -> FVector
+			{
+				const FVector Plain = Push(P, SleeveFoldCm);
+				const FPlace At = Locate(P);
+				FVector Nearest;
+				const float Reach = SleeveFoldCm + ContactMarginCm + 6.0f;
+				if (!Protector->HasCollision() || At.Q < 0.001f
+					|| !Protector->NearestOnSurface(FVector(At.X, At.Y, At.U), Nearest, Reach)
+					|| FMath::Abs(Nearest.Z - At.U) > SleeveFoldCm + ContactMarginCm)
+				{
+					return Plain;
+				}
+				const float Rim = static_cast<float>(FVector2D(Nearest.X, Nearest.Y).Size());
+				const float Need = Rim + SleeveFoldCm + ContactMarginCm - At.Q;
+				const FVector Out = (Lateral * (At.X / At.Q) + Forward * (At.Y / At.Q)) * FMath::Max(Need, 0.0f);
+				return Need > 0.0f ? Out : Plain;
+			};
 			// How deep into the protector the arm goes with the elbow at EE and the hand at HH (the upper arm from its middle).
 			const auto Depth = [&](const FVector& EE, const FVector& HH)
 			{
@@ -1207,7 +1247,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				{
 					Sum += static_cast<float>(Push(S + (EE - S) * T, UpperRadius + ElbowDroopCm * T).Size());
 				}
-				Sum += static_cast<float>(Push(EE - Up * SleeveHangCm, UpperRadius + 0.5f).Size());
+				Sum += static_cast<float>(FoldPush(FoldAt(EE, HH)).Size());
 				for (const float T : { 0.15f, 0.35f, 0.55f, 0.75f, 0.9f })
 				{
 					Sum += static_cast<float>(Push(EE + (HH - EE) * T, LowerRadius).Size());
@@ -1254,13 +1294,28 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				FVector U1 = (E0 - S) - Along * ((E0 - S) | Along);
 				U1 = U1.IsNearlyZero() ? (-Up - Along * (-Up | Along)).GetSafeNormal() : U1.GetSafeNormal();
 				const FVector U2 = FVector::CrossProduct(Along, U1);
+				const FVector ReachableHand = S + Along * Dist;
 				float Best = TNumericLimits<float>::Max(), BestDepth = 0.0f;
 				for (int32 Step = 0; Step < Steps; ++Step)
 				{
 					const float Angle = 2.0f * UE_PI * Step / Steps;
 					const FVector P = Centre + (U1 * FMath::Cos(Angle) + U2 * FMath::Sin(Angle)) * Radius;
-					const float D = Depth(P, S + Along * Dist) + InTrunk(P) + InTrunk(S + (P - S) * 0.75f) + OutOfReach(P);
-					const float Cost = D * 100.0f + static_cast<float>((P - Origin) | Up) * 0.5f + static_cast<float>((P - E0).Size()) * 0.2f;
+					// Depth and trunk penalties only add cost. Skip the mesh samples when the
+					// elbow's height, displacement and shoulder reach already rule it out.
+					const float ReachPenalty = OutOfReach(P);
+					const float HeightCost = static_cast<float>((P - Origin) | Up) * 0.5f;
+					const float DisplacementCost = static_cast<float>((P - E0).Size()) * 0.2f;
+					if (ReachPenalty * 100.0f + HeightCost + DisplacementCost >= Best)
+					{
+						continue;
+					}
+					const float Trunk = InTrunk(P), UpperTrunk = InTrunk(S + (P - S) * 0.75f);
+					if ((Trunk + UpperTrunk + ReachPenalty) * 100.0f + HeightCost + DisplacementCost >= Best)
+					{
+						continue;
+					}
+					const float D = Depth(P, ReachableHand) + Trunk + UpperTrunk + ReachPenalty;
+					const float Cost = D * 100.0f + HeightCost + DisplacementCost;
 					if (Cost < Best)
 					{
 						Best = Cost;
@@ -1290,7 +1345,8 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 					}
 					const FVector TryHand = H + Forward * Offset.X + Outward * Offset.Y + Up * Offset.Z;
 					const float MoveCost = Offset.X * 0.3f + Offset.Y * 0.5f + Offset.Z * 0.9f;
-					if (GloveDepth(E, TryHand) > 0.05f && MoveCost + 100.0f * GloveDepth(E, TryHand) > Best)
+					const float InitialGloveDepth = GloveDepth(E, TryHand);
+					if (InitialGloveDepth > 0.05f && MoveCost + 100.0f * InitialGloveDepth > Best)
 					{
 						return;
 					}
@@ -1305,13 +1361,32 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 						BestOffset = Offset;
 					}
 				};
-				for (float X = 0.0f; X <= 30.0f; X += 6.0f)
+				// Last frame's fist first (the guard holds still, the search need not start over): a 4 cm step round it, and the
+				// whole coarse grid only when nothing there clears the shell.
+				if (bFistKept[ArmSide])
 				{
-					for (float Y = 0.0f; Y <= 24.0f; Y += 6.0f)
+					for (float X = -4.0f; X <= 4.0f; X += 4.0f)
 					{
-						for (float Z = 0.0f; Z <= 12.0f; Z += 6.0f)
+						for (float Y = -4.0f; Y <= 4.0f; Y += 4.0f)
 						{
-							Try(FVector(X, Y, Z), 12);
+							for (float Z = -4.0f; Z <= 4.0f; Z += 4.0f)
+							{
+								Try(FistOffset[ArmSide] + FVector(X, Y, Z), 12);
+							}
+						}
+					}
+				}
+				if (!bFistKept[ArmSide] || Best == TNumericLimits<float>::Max() || Depth(BestE, BestH) >= 0.05f)
+				{
+					Best = TNumericLimits<float>::Max();
+					for (float X = 0.0f; X <= 30.0f; X += 6.0f)
+					{
+						for (float Y = 0.0f; Y <= 24.0f; Y += 6.0f)
+						{
+							for (float Z = 0.0f; Z <= 12.0f; Z += 6.0f)
+							{
+								Try(FVector(X, Y, Z), 12);
+							}
 						}
 					}
 				}
@@ -1335,13 +1410,13 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				}
 				const FVector Coarse = BestOffset;
 				Best = TNumericLimits<float>::Max();
-				for (float X = -4.0f; X <= 4.0f; X += 2.0f)
+				for (float X = -2.0f; X <= 2.0f; X += 2.0f)
 				{
-					for (float Y = -4.0f; Y <= 4.0f; Y += 2.0f)
+					for (float Y = -2.0f; Y <= 2.0f; Y += 2.0f)
 					{
-						for (float Z = -4.0f; Z <= 4.0f; Z += 2.0f)
+						for (float Z = -2.0f; Z <= 2.0f; Z += 2.0f)
 						{
-							Try(Coarse + FVector(X, Y, Z), 36);
+							Try(Coarse + FVector(X, Y, Z), 24);
 						}
 					}
 				}
@@ -1357,6 +1432,11 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 					{
 						Parts += FString::Printf(TEXT(" f%.2f=%.1f"), T, Push(BestE + (BestH - BestE) * T, LowerRadius).Size());
 					}
+					{
+						const FVector Fold = FoldAt(BestE, BestH) - Origin;
+						Parts += FString::Printf(TEXT(" fold (lat %.0f fwd %.0f up %.0f)=%.1f"), Fold | Lateral, Fold | Forward, Fold | Up,
+							FoldPush(FoldAt(BestE, BestH)).Size());
+					}
 					Parts += FString::Printf(TEXT(" trunk e=%.1f u=%.1f reach %.1f"), InTrunk(BestE), InTrunk(S + (BestE - S) * 0.75f), OutOfReach(BestE));
 					Parts += FString::Printf(TEXT(" glove=%.1f offset fwd %.0f out %.0f up %.0f"), GloveDepth(BestE, BestH), BestOffset.X, BestOffset.Y, BestOffset.Z);
 					const auto Torso = [&](const FVector& P) { const FVector D = P - Origin; return FString::Printf(TEXT("(lat %.0f fwd %.0f up %.0f)"), D | Lateral, D | Forward, D | Up); };
@@ -1368,7 +1448,9 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 					H = BestH;
 					bMoved = bSolved = true;
 				}
+				FistOffset[ArmSide] = BestOffset;
 			}
+			bFistKept[ArmSide] = bSolved;
 			if (!bSolved && ((H - Origin) | Forward) > 0.0f)
 			{
 				const auto ForearmClear = [&](float Cm)
@@ -1428,7 +1510,7 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				{
 					ToElbow = Bigger(ToElbow, PushForward(S + (E - S) * T, UpperRadius + ElbowDroopCm * T) / T);
 				}
-				ToElbow = Bigger(ToElbow, PushForward(E - Up * SleeveHangCm, UpperRadius + 0.5f));
+				ToElbow = Bigger(ToElbow, FoldPush(FoldAt(E, H)) / 0.75f);
 				for (const float T : { 0.0f, 0.15f, 0.35f, 0.55f, 0.75f, 0.9f, 1.0f })
 				{
 					const FVector D = PushForward(E + (H - E) * T, T >= 1.0f ? GloveRadiusCm : LowerRadius);
@@ -1453,7 +1535,8 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 			if (CVarArmContactDebug.GetValueOnAnyThread() != 0)
 			{
 				const auto Torso = [&](const FVector& P) { const FVector D = P - Origin; return FString::Printf(TEXT("(lat %.0f fwd %.0f up %.0f)"), D | Lateral, D | Forward, D | Up); };
-				UE_LOG(LogTemp, Warning, TEXT("ArmContact %s: from elbow %s hand %s to elbow %s hand %s"), Side, *Torso(E0), *Torso(H0), *Torso(E), *Torso(H));
+				UE_LOG(LogTemp, Warning, TEXT("ArmContact %s: from elbow %s hand %s to elbow %s hand %s fold %s=%.1f"), Side, *Torso(E0), *Torso(H0), *Torso(E), *Torso(H),
+					*Torso(FoldAt(E, H)), FoldPush(FoldAt(E, H)).Size());
 			}
 			// The turns ease toward what this frame needs (ArmContactEaseSeconds) instead of jumping to it: the push changes
 			// all at once where an arm crosses the protector's hem or an edge (the bow's hands sliding down past the hem
@@ -1517,6 +1600,9 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 	FQuat ArmUpperTurn[2] = { FQuat::Identity, FQuat::Identity };
 	FQuat ArmLowerTurn[2] = { FQuat::Identity, FQuat::Identity };
 	bool bArmTurnsStarted = false;
+	/** Where each arm's fist search settled last frame (forward, out, up of the clip's fist), when it did. */
+	FVector FistOffset[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	bool bFistKept[2] = { false, false };
 	float DeltaTime = 1.0f / 60.0f;
 	UAnimSequenceBase* ReachKick = nullptr;
 	bool bReachLeftLeg = false;
@@ -1687,7 +1773,9 @@ void UOpenStanceFighterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	// Life: each fighter breathes and blinks on its own clock (seeded from this instance, so two fighters never match).
 	if (!bLifeSeeded)
 	{
-		LifeRandom.Initialize(static_cast<int32>(GetUniqueID() * 7919u + 17u));
+		// Fixed-seed recordings need the same breathing pose when only the camera changes.
+		const uint32 Seed = FApp::bUseFixedSeed ? FCrc::StrCrc32(*GetPathName()) : GetUniqueID() * 7919u + 17u;
+		LifeRandom.Initialize(static_cast<int32>(Seed));
 		BreathPhase = LifeRandom.FRand();
 		NextBlink = LifeRandom.FRandRange(0.3f, BlinkGapMax);
 		bLifeSeeded = true;
