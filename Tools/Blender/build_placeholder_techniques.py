@@ -241,10 +241,13 @@ KEYED = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'spine_04', 'spine_05', '
 # pose, so it works on any body built on this rig), the thumb wraps across. Left unkeyed, the fingers stay in the rest
 # pose's open hand, which reads as a claw. The thumb's base also turns across the palm (THUMB_ACROSS, about its own
 # third axis) so the thumb lies over the index and middle fingers: bent about its hinge alone it hung under the fist
-# like a hook, and fingertips curled 72 degrees at the last joint poked out past the palm.
+# like a hook, and fingertips curled 72 degrees at the last joint poked out past the palm. THUMB_TWIST rolls the thumb's
+# base about its own length so its bend folds into the fingers: without it the tip curled down and hung 2-3 cm under a
+# palm-down fist (a punch, the High guard); straightening the thumb instead only made it stick out sideways.
 FINGER_CURL = {'01': 80, '02': 95, '03': 55}
 THUMB_CURL = {'01': 25, '02': 35, '03': 45}
 THUMB_ACROSS = 42
+THUMB_TWIST = 45
 
 
 def _fist_rotations():
@@ -281,8 +284,8 @@ def _fist_rotations():
                 sign = 1.0 if (turned - direction).dot(toward) >= 0 else -1.0
                 # The right side's bone axes mirror the left's (UE convention), so it takes the left joint's rotation as is.
                 left = f'{finger}_{joint}_l'
-                across_turn = Quaternion((0.0, 1.0, 0.0), math.radians(THUMB_ACROSS)) if name.startswith('thumb_01') \
-                    else Quaternion()
+                across_turn = Quaternion((0.0, 1.0, 0.0), math.radians(THUMB_ACROSS)) \
+                    @ Quaternion((1.0, 0.0, 0.0), math.radians(THUMB_TWIST)) if name.startswith('thumb_01') else Quaternion()
                 rotations[name] = rotations[left] if side == 'r' and left in rotations else \
                     Quaternion((0.0, 0.0, 1.0), sign * math.radians(degrees)) @ across_turn
     return rotations

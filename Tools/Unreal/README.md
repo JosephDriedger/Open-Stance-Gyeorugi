@@ -15,6 +15,11 @@ Or in the editor's Output Log command box (Cmd mode): `py "D:/Open-Stance-Gyeoru
 
 Scripts that write logs put them in `Saved/Logs/<script>.txt`.
 
+Headless (`UnrealEditor-Cmd.exe`, the project path first): a script given `quit` as its last argument closes the editor
+when it is done (`unreal.SystemLibrary.quit_editor()`). A bare `quit` console command does not: the editor receives it
+and idles until killed. To run several scripts in one editor, end the list with `quit_editor.py`:
+`-ExecCmds="py <first>.py, py <second>.py, py D:/Open-Stance-Gyeorugi/Tools/Unreal/quit_editor.py"`.
+
 ## Scripts
 
 | Script | What it does |

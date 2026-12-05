@@ -2,7 +2,7 @@
 for the visual pass.
 
     UnrealEditor-Cmd.exe D:/Open-Stance-Gyeorugi/OpenStance.uproject -RenderOffscreen -unattended -SCCProvider=None
-        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/capture_mocap_clips.py [Clip ...] [tag=<subfolder>] quit"
+        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/capture_mocap_clips.py [Clip ...] [tag=<subfolder>] [at=0.1/0.2] quit"
 
 Runs a Simulate-in-Editor session in the training dojang (offscreen editors never tick actors otherwise). One fighter
 (MarcusBell_Chung) plays each clip through the game's fighter animation (arms resting on the build's protector), held
@@ -29,11 +29,14 @@ MOCAP = "/Game/Animation/Mocap"
 ROSTER = {f["key"]: f"{f['kind']}_{f['sex']}" for f in json.load(open(f"{REPO}/Tools/Blender/portrait_roster.json"))["fighters"]}
 PREP = json.load(open(f"{REPO}/Resources/Mocap/Session_2026-11-23/Prepared/prepared_takes.json", encoding="utf-8"))["clips"]
 # clip names on the command line (any AS_Mocap_<Clip>, guards too), else every prepared clip; tag=<name> picks a subfolder
-CLIPS = [a for a in sys.argv[1:] if a not in ("quit", "hands", "handclose", "noarms") and not a.startswith("tag=")] or list(PREP)
+CLIPS = [a for a in sys.argv[1:] if a not in ("quit", "hands", "handclose", "noarms") and not a.startswith(("tag=", "at="))] or list(PREP)
 TAG = next((a[4:] for a in sys.argv[1:] if a.startswith("tag=")), "")
 if TAG:
     OUT = f"{OUT}/{TAG}"
-FRACTIONS = (0.05, 0.35, 0.65, 0.95)
+# at=0.1/0.2 photographs those fractions of the clip instead (to look at one stretch, a repaired frame say);
+# "/" not "," because -ExecCmds splits on commas
+AT = next((a[3:] for a in sys.argv[1:] if a.startswith("at=")), "")
+FRACTIONS = tuple(float(x) for x in AT.split("/")) if AT else (0.05, 0.35, 0.65, 0.95)
 # camera offsets from the fighter (who faces +Y in mesh space; the actor is turned 180 so it faces world -Y)
 VIEWS = {"front34": (-150.0, -170.0, 125.0), "side": (-260.0, 0.0, 115.0)}
 # handclose: a camera that follows each hand bone from ~35 cm, to judge the wrist and the fist

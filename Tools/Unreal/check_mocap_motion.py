@@ -1,6 +1,6 @@
 """Run in the editor: find twitches and held (repeated) frames in the imported mocap clips.
 
-    UnrealEditor-Cmd OpenStance.uproject -ExecCmds="py Tools/Unreal/check_mocap_motion.py [clip ...]; quit"
+    UnrealEditor-Cmd OpenStance.uproject -ExecCmds="py Tools/Unreal/check_mocap_motion.py [clip ...] [quit]"
 
 Samples every frame (60 fps) of each /Game/Animation/Mocap/AS_Mocap_* sequence (or the named clips and their mirrors)
 at the hands, forearms, feet, shins, head and pelvis in component space, and reports to
@@ -94,7 +94,7 @@ def scan(name):
 
 
 try:
-    wanted = [a for a in sys.argv[1:] if not a.startswith("-")]
+    wanted = [a for a in sys.argv[1:] if not a.startswith("-") and a != "quit"]
     names = sorted(a.split(".")[0].split("/")[-1] for a in unreal.EditorAssetLibrary.list_assets(DEST, recursive=False)
                    if "/AS_Mocap_" in a)
     if wanted:
@@ -107,3 +107,5 @@ except Exception:
     import traceback
     log("ERROR", traceback.format_exc())
 out.close()
+if "quit" in sys.argv[1:]:
+    unreal.SystemLibrary.quit_editor()
