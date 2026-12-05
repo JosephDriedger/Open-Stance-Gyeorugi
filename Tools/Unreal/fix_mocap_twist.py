@@ -20,7 +20,10 @@ Every joint stays where it was (bone lengths are untouched). The fingers, which 
 joon-bi, which are fists; guard changes open or close the hands over the change (hand_schedule). The
 wrists are straight, each hand turned about its forearm by the clip's pronation (PRONATION) along the twist bones. A bone's "front" in its own frame is where the fighter's
 forward (+Y) lies in the reference pose. Writes the tracks back and saves (Perforce: check the assets out first).
-With `dry` it only reports how much it would change. Log: Saved/Logs/fix_mocap_twist.txt.
+With `dry` it only reports how much it would change; with `fists` it rewrites only the finger tracks (open hand to fist
+by hand_schedule, from AS_Placeholder_Stance), leaving every other bone as it is (after a fist change in the Blender
+build: the clips have since had their arms grafted and lowered, Tools/Unreal/graft_guard_arm.py, lower_guard_arm.py).
+Log: Saved/Logs/fix_mocap_twist.txt.
 """
 import json
 import math
@@ -32,7 +35,8 @@ import unreal
 REPO = "D:/Open-Stance-Gyeorugi"
 FOLDER = "/Game/Animation/Mocap"
 LOG = open(f"{REPO}/Saved/Logs/fix_mocap_twist.txt", "w", encoding="utf-8")
-ARGS = [a for a in sys.argv[1:] if a not in ("quit", "dry") and not a.startswith("sign=")]
+ARGS = [a for a in sys.argv[1:] if a not in ("quit", "dry", "fists") and not a.startswith("sign=")]
+FISTS_ONLY = "fists" in sys.argv[1:]
 DRY = "dry" in sys.argv[1:]
 EAL = unreal.EditorAssetLibrary
 LOCAL, WORLD = unreal.AnimPoseSpaces.LOCAL, unreal.AnimPoseSpaces.WORLD
@@ -671,6 +675,41 @@ def smooth_rebuilt(ws, frames):
     return len(changed)
 
 
+def finger_tracks(name, anim, frames):
+    """The finger bones' tracks: open (OPEN of the fist) or closed by hand_schedule, positions as in the clip."""
+    fist = frames["_fist"]
+    nkeys = unreal.AnimationLibrary.get_num_keys(anim)
+    length = anim.get_play_length()
+    closed = hand_schedule(name, length)
+    pose0 = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, 0.0, unreal.AnimPoseEvaluationOptions())
+    shares = [OPEN + (1.0 - OPEN) * closed(length * i / max(nkeys - 1, 1)) for i in range(nkeys)]
+    tracks = {}
+    for b in fist:
+        p0 = unreal.AnimPoseExtensions.get_bone_pose(pose0, b, LOCAL).translation
+        rots = []
+        for sh in shares:
+            q = slerp_q(frames["_ref_local"].get(b, fist[b]), fist[b], sh)
+            rots.append(unreal.Quat(q[1], q[2], q[3], q[0]))
+        tracks[b] = ([unreal.Vector(p0.x, p0.y, p0.z)] * nkeys, rots, [unreal.Vector(1, 1, 1)] * nkeys)
+    return tracks, shares
+
+
+def refist_clip(name, anim, frames):
+    tracks, shares = finger_tracks(name, anim, frames)
+    log(f"{name:42s} fingers only | {len(tracks)} bones, hands {'fist' if shares[0] > 0.9 else 'open'}->{'fist' if shares[-1] > 0.9 else 'open'}")
+    if DRY:
+        return True
+    ctrl = anim.controller
+    ctrl.open_bracket(unreal.Text("Refist mocap clip"), False)
+    for b, (p, r, s) in tracks.items():
+        ctrl.set_bone_track_keys(b, p, r, s, False)
+    ctrl.close_bracket(False)
+    if not EAL.save_asset(f"{FOLDER}/{name}", only_if_is_dirty=False):
+        log(name, "SAVE FAILED (read-only? check it out in Perforce)")
+        return False
+    return True
+
+
 def fix_clip(name, frames_cache):
     anim = EAL.load_asset(f"{FOLDER}/{name}")
     skel = anim.get_skeleton()
@@ -694,6 +733,8 @@ def fix_clip(name, frames_cache):
             log(f"fist from {FIST_SOURCE}: {len(fist_bones)} finger bones")
         frames_cache[key]["_pron_sign"] = pronation_signs(ref, frames_cache[key])
     frames = frames_cache[key]
+    if FISTS_ONLY:
+        return refist_clip(name, anim, frames)
     base = name[len("AS_Mocap_"):].replace("_Mirror", "")
     frames["_hand_target"] = HAND_TARGETS.get(base)
     if base == "Joonbi_ToGuard":
@@ -778,18 +819,8 @@ def fix_clip(name, frames_cache):
             tracks[b][0].append(unreal.Vector(old.translation.x, old.translation.y, old.translation.z))
             tracks[b][1].append(unreal.Quat(q[1], q[2], q[3], q[0]))
             tracks[b][2].append(unreal.Vector(1, 1, 1))
-    fist = frames["_fist"]
-    closed = hand_schedule(name, length)
-    pose0 = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, 0.0, opts)
-    times = [length * i / max(nkeys - 1, 1) for i in range(nkeys)]
-    shares = [OPEN + (1.0 - OPEN) * closed(t) for t in times]
-    for b in fist:
-        p0 = unreal.AnimPoseExtensions.get_bone_pose(pose0, b, LOCAL).translation
-        rots = []
-        for sh in shares:
-            q = slerp_q(frames["_ref_local"].get(b, fist[b]), fist[b], sh)
-            rots.append(unreal.Quat(q[1], q[2], q[3], q[0]))
-        tracks[b] = ([unreal.Vector(p0.x, p0.y, p0.z)] * nkeys, rots, [unreal.Vector(1, 1, 1)] * nkeys)
+    fingers, shares = finger_tracks(name, anim, frames)
+    tracks.update(fingers)
     if not raised:
         pel = ([], [], [])
         for i in range(nkeys):
