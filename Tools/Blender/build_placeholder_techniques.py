@@ -239,9 +239,12 @@ KEYED = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'spine_04', 'spine_05', '
 
 # Closed fists on every key: each finger joint curls toward the palm about the axis across the finger (from the rest
 # pose, so it works on any body built on this rig), the thumb wraps across. Left unkeyed, the fingers stay in the rest
-# pose's open hand, which reads as a claw.
-FINGER_CURL = {'01': 82, '02': 98, '03': 72}
-THUMB_CURL = {'01': 22, '02': 38, '03': 42}
+# pose's open hand, which reads as a claw. The thumb's base also turns across the palm (THUMB_ACROSS, about its own
+# third axis) so the thumb lies over the index and middle fingers: bent about its hinge alone it hung under the fist
+# like a hook, and fingertips curled 72 degrees at the last joint poked out past the palm.
+FINGER_CURL = {'01': 80, '02': 95, '03': 55}
+THUMB_CURL = {'01': 25, '02': 35, '03': 45}
+THUMB_ACROSS = 42
 
 
 def _fist_rotations():
@@ -273,12 +276,15 @@ def _fist_rotations():
                 direction = frame.col[0].normalized()
                 hinge = frame.col[2].normalized()
                 toward = ((across.normalized() + palm) if finger == 'thumb' else palm).normalized()
-                turned = Quaternion(hinge, math.radians(degrees)) @ direction
+                # (tested 30 degrees in: a full 95-degree turn can pass the palm and read as the wrong way)
+                turned = Quaternion(hinge, math.radians(30)) @ direction
                 sign = 1.0 if (turned - direction).dot(toward) >= 0 else -1.0
                 # The right side's bone axes mirror the left's (UE convention), so it takes the left joint's rotation as is.
                 left = f'{finger}_{joint}_l'
+                across_turn = Quaternion((0.0, 1.0, 0.0), math.radians(THUMB_ACROSS)) if name.startswith('thumb_01') \
+                    else Quaternion()
                 rotations[name] = rotations[left] if side == 'r' and left in rotations else \
-                    Quaternion((0.0, 0.0, 1.0), sign * math.radians(degrees))
+                    Quaternion((0.0, 0.0, 1.0), sign * math.radians(degrees)) @ across_turn
     return rotations
 
 
