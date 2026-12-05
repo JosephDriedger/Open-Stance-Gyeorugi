@@ -61,13 +61,6 @@ Resources/Models/Animation/*/
 !Resources/Models/Animation/PlaceholderTechniques/
 !Resources/Models/Animation/GetUps/
 !Resources/Models/Animation/MotionBuilder/
-# and the motion studies kept for reference: dummy motion tests, the belt-chain MotionBuilder study, physics tests,
-# range-of-motion tests and the authored sample animations
-!Resources/Models/Animation/DummyMotionTests/
-!Resources/Models/Animation/MotionBuilder_BeltChain/
-!Resources/Models/Animation/Physics/
-!Resources/Models/Animation/RangeOfMotion/
-!Resources/Models/Animation/Samples/
 
 # FinalRefinement: the current fighter chain only (traditional dobok start files, portrait and match fighters)
 Resources/Models/FinalRefinement/*
