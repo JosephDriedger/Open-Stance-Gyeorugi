@@ -455,7 +455,8 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		Sim.bEqualTerms = true;
 	}
 	// 1P vs 2P: player 2's pad drives the other side; otherwise the AI stand-in does.
-	bTwoPlayers = !bPlayingProof && IsTwoPlayerMatch() && GetPlayerTwo(true) != nullptr;
+	// os.PlayShowcase split plays the showcase the same way, so the split screen can be recorded.
+	bTwoPlayers = ((!bPlayingProof && IsTwoPlayerMatch()) || (bShowcase && bShowcaseSplit)) && GetPlayerTwo(true) != nullptr;
 	if (!bTwoPlayers)
 	{
 		RemovePlayerTwo();
@@ -570,6 +571,8 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		GetFollowCameraPose(Position, Rotation);
 		Camera = World->SpawnActor<ACameraActor>(Position, Rotation);
 		Camera->FindComponentByClass<UCameraComponent>()->SetFieldOfView(GetCameraPreset().FieldOfViewDeg);
+		// A camera actor holds 16:9 by default, which letterboxes each 8:9 half of the split screen: fill the view instead.
+		Camera->FindComponentByClass<UCameraComponent>()->SetConstraintAspectRatio(false);
 		FreeCameraPosition = Position;
 		FreeCameraRotation = Rotation;
 		Controller->SetViewTargetWithBlend(Camera);
@@ -587,6 +590,7 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		{
 			DirectorTwo.Reset(Sim);
 			CameraTwo = World->SpawnActor<ACameraActor>(Position, Rotation);
+			CameraTwo->FindComponentByClass<UCameraComponent>()->SetConstraintAspectRatio(false);
 			if (APlayerController* Two = GetPlayerTwo(false))
 			{
 				Two->SetViewTarget(CameraTwo);
@@ -4309,7 +4313,7 @@ namespace
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs PlayShowcaseCommand(TEXT("os.PlayShowcase"),
-		TEXT("os.PlayShowcase [match|guards|blocks|regress|falls] [chung=<n>] [hong=<n>] [from=chung|hong] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; chung/hong pick roster fighters (to try heights and builds); quit exits when it ends"),
+		TEXT("os.PlayShowcase [match|guards|blocks|regress|falls] [split] [chung=<n>] [hong=<n>] [from=chung|hong] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; split plays it as 1P vs 2P on a split screen; chung/hong pick roster fighters (to try heights and builds); quit exits when it ends"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
@@ -4328,6 +4332,7 @@ namespace
 					: Args.Contains(TEXT("regress")) && Args.Contains(TEXT("mirror")) ? FOpenStanceShowcaseMatch::EScript::MirroredRegression
 					: Args.Contains(TEXT("regress")) ? FOpenStanceShowcaseMatch::EScript::Regression : FOpenStanceShowcaseMatch::EScript::Match;
 				Subsystem->ShowcaseScript = static_cast<uint8>(Script);
+				Subsystem->bShowcaseSplit = Args.Contains(TEXT("split"));
 				Subsystem->PlayShowcase(Args.Contains(TEXT("quit")), Args.Contains(TEXT("falls")),
 					Args.Contains(TEXT("match")) || Script != FOpenStanceShowcaseMatch::EScript::Match);
 			}
