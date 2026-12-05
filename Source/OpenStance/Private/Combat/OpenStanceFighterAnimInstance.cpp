@@ -1548,8 +1548,23 @@ struct FOpenStanceFighterAnimProxy : public FAnimInstanceProxy
 				TargetLower = FQuat::FindBetweenVectors(TargetUpper.RotateVector(H0 - E0), H - E);
 			}
 			const float Ease = bArmTurnsStarted ? 1.0f - FMath::Exp(-FMath::Max(DeltaTime, 0.0f) / UOpenStanceFighterAnimInstance::ArmContactEaseSeconds) : 1.0f;
-			ArmUpperTurn[ArmSide] = FQuat::Slerp(ArmUpperTurn[ArmSide], TargetUpper, Ease).GetNormalized();
-			ArmLowerTurn[ArmSide] = FQuat::Slerp(ArmLowerTurn[ArmSide], TargetLower, Ease).GetNormalized();
+			// And no faster than ArmContactMaxDegreesPerSecond: a target that is somewhere else for one frame (the fist search
+			// settling on another pose, then back) still swung a heavy build's elbow 8 cm sideways in a frame, eased.
+			const float MaxStep = bArmTurnsStarted
+				? FMath::DegreesToRadians(UOpenStanceFighterAnimInstance::ArmContactMaxDegreesPerSecond) * FMath::Max(DeltaTime, 0.0f)
+				: UE_PI;
+			const auto EaseTurn = [&](const FQuat& Current, const FQuat& Target)
+			{
+				FQuat Next = FQuat::Slerp(Current, Target, Ease).GetNormalized();
+				const float Step = static_cast<float>(Current.AngularDistance(Next));
+				if (Step > MaxStep && Step > UE_SMALL_NUMBER)
+				{
+					Next = FQuat::Slerp(Current, Next, MaxStep / Step).GetNormalized();
+				}
+				return Next;
+			};
+			ArmUpperTurn[ArmSide] = EaseTurn(ArmUpperTurn[ArmSide], TargetUpper);
+			ArmLowerTurn[ArmSide] = EaseTurn(ArmLowerTurn[ArmSide], TargetLower);
 			const FQuat UpperTurn = ArmUpperTurn[ArmSide], LowerTurn = ArmLowerTurn[ArmSide];
 			bMoved = !UpperTurn.Equals(FQuat::Identity, 1e-5f) || !LowerTurn.Equals(FQuat::Identity, 1e-5f);
 			if (bMoved)

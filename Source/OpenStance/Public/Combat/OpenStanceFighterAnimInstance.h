@@ -185,6 +185,8 @@ public:
 
 	/** The arms' push off the protector eases to each frame's need over about this (seconds), so it cannot step. */
 	static constexpr float ArmContactEaseSeconds = 0.05f;
+	/** And turns no faster than this (degrees a second; 2.5 a frame at 60 fps, about 1.3 cm at the elbow). */
+	static constexpr float ArmContactMaxDegreesPerSecond = 150.0f;
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;

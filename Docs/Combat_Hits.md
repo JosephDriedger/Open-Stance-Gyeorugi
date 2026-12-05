@@ -206,7 +206,10 @@ the body and a little back. It lies at the armhole's lower rim, so it is pushed 
 rim (away from the nearest surface would be further in). The glove is kept 1.3 cm more clear than its radius while the
 fist is searched for. The search starts from last frame's fist (a 4 cm step round it) and runs the whole coarse grid
 only when nothing there clears; the protector's collision queries only look within the sample's reach, through a
-spatial index of its triangles, so the solve costs about what the plain push did. With the thick
+spatial index of its triangles, so the solve costs about what the plain push did. The arm's turns ease toward each
+frame's solve over 0.05 s (`ArmContactEaseSeconds`) and turn no faster than 150 degrees a second
+(`ArmContactMaxDegreesPerSecond`): a solve that settled somewhere else for a single frame swung a heavy build's Low guard
+elbow 8 cm sideways in one frame. With the thick
 shell and sleeve there is no room for a low elbow in front of the ribs, so the high guard's rear fist ends by the
 cheek, about 14 cm off the middle and 22 cm forward of the spine, the elbow down the shell's side: the fist at the chin
 could only clear with the elbow up level with the shoulder. Any overlap (`os.ArmContactOverlap`, default 0) reads as
