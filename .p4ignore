@@ -55,9 +55,11 @@ Resources/Models/CharacterSuite/*/*
 !Resources/Models/CharacterSuite/*/Gameplay_High.blend
 !Resources/Models/CharacterSuite/Textures/*
 
-# Animation: the placeholder technique clips and the MotionBuilder characters for capture
+# Animation: the placeholder technique clips, the hand-keyed get-ups (build_getups.py; nothing else rebuilds their poses)
+# and the MotionBuilder characters for capture
 Resources/Models/Animation/*/
 !Resources/Models/Animation/PlaceholderTechniques/
+!Resources/Models/Animation/GetUps/
 !Resources/Models/Animation/MotionBuilder/
 
 # FinalRefinement: the current fighter chain only (traditional dobok start files, portrait and match fighters)
