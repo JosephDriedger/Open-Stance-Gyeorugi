@@ -1,7 +1,7 @@
 """Check every technique montage plays the captured clip its name stands for, and re-point the ones that do not.
 
     UnrealEditor-Cmd.exe D:/Open-Stance-Gyeorugi/OpenStance.uproject -unattended -nullrhi -SCCProvider=None
-        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/fix_kick_montages.py [check],quit"
+        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/fix_kick_montages.py [check] quit"
 
 The names come from Resources/Mocap/Session_2026-11-23/Prepared/prepared_takes.json (`montages`: AM_<Move>[_Lead]_<Leg>,
 named for the throwing leg, '' for the clip and '_Mirror' for its mirror). A montage that plays another clip has its
@@ -89,3 +89,5 @@ try:
 finally:
     with open(f"{REPO}/Saved/Logs/fix_kick_montages.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+    if "quit" in [a.lower() for a in sys.argv[1:]]:
+        unreal.SystemLibrary.quit_editor()

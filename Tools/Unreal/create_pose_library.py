@@ -1,7 +1,7 @@
 """Hand poses and facial expressions for the fighters, keyed by hand (not mocap).
 
     UnrealEditor-Cmd.exe D:/Open-Stance-Gyeorugi/OpenStance.uproject -RenderOffscreen -unattended -SCCProvider=None
-        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/create_pose_library.py,quit"
+        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/create_pose_library.py quit"
 
 Hands (/Game/Characters/Fighters/Animation/Hands, skeleton metahuman_base_skel):
     AS_Hand_<Guard|Punch|Relaxed|Open>_<Both|L|R>
@@ -328,3 +328,5 @@ try:
 except Exception:
     log("ERROR " + traceback.format_exc())
 out.close()
+if "quit" in __import__("sys").argv[1:]:
+    unreal.SystemLibrary.quit_editor()

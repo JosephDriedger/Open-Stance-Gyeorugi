@@ -1,6 +1,6 @@
 """Set the MorphTargets usage flag on every material that a fighter mesh with morph targets uses.
 
-    UnrealEditor-Cmd OpenStance.uproject -ExecCmds="py Tools/Unreal/fix_morph_material_usage.py [dry]"
+    UnrealEditor-Cmd OpenStance.uproject -ExecCmds="py Tools/Unreal/fix_morph_material_usage.py [dry] [quit]"
 
 Without the flag the game draws such a material with the engine's grey default checker ("missing usage flag
 MorphTargets! Default Material will be used in game"): the match fighters' Dobok_White_Cotton did, so the doboks showed
@@ -66,3 +66,5 @@ try:
 except Exception:
     log("ERROR", traceback.format_exc())
 LOG.close()
+if "quit" in sys.argv[1:]:
+    unreal.SystemLibrary.quit_editor()

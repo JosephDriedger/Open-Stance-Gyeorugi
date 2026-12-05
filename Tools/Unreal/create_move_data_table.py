@@ -78,3 +78,5 @@ finally:
     os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
     with open(LOG_PATH, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+    if "quit" in [a.lower() for a in sys.argv[1:]]:
+        unreal.SystemLibrary.quit_editor()
