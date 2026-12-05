@@ -129,6 +129,9 @@ public:
 	 * (each guard held, moved in and kicked from) or the blocks review (every kick into every guard and defence). */
 	uint8 ShowcaseScript = 0;
 
+	/** os.PlayShowcase split: the showcase plays as a 1P vs 2P match, on a side-by-side split screen. */
+	bool bShowcaseSplit = false;
+
 private:
 	void FinishProof();
 	void DrawProofCaption(UCanvas* Canvas) const;
