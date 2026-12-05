@@ -8,7 +8,9 @@ enum class EOpenStanceCameraAnchor : uint8
 	/** Behind the controlling fighter, on the line to the opponent: the stick directions match the screen (up = toward the opponent). */
 	BehindPlayer,
 	/** From the point between the fighters, out to the side of their line (broadcast-style views). */
-	Midpoint
+	Midpoint,
+	/** On the viewed fighter alone, looking at it (inspection close-ups: AlongCm toward the opponent, SideCm to its right). */
+	OnFighter
 };
 
 /**

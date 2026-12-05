@@ -54,10 +54,12 @@ public:
 	/**
 	 * With bOnlyAtEnds (a kick), the guard's arms hold only while the trunk is upright: fully up to GuardLayerUprightDegrees
 	 * from vertical, fading to the kick's own captured arms by GuardLayerLeanDegrees. Laid over the whole kick, the guard's
-	 * arms turned with the leaning trunk and crossed the face.
+	 * arms turned with the leaning trunk and crossed the face. The weight eases toward the lean's over GuardLayerEaseSeconds:
+	 * a roundhouse leans through the whole fade in about 0.06 s, and the lead hand swung 50 cm in three frames.
 	 */
 	static constexpr float GuardLayerUprightDegrees = 12.0f;
 	static constexpr float GuardLayerLeanDegrees = 30.0f;
+	static constexpr float GuardLayerEaseSeconds = 0.2f;
 
 	/**
 	 * Brings a kick's foot to the height the match gives it from the defender's body (FOpenStanceHitRegistry::
@@ -175,14 +177,16 @@ public:
 	static constexpr float FootFloorCm = 6.0f;
 
 	/** How far (cm) a sleeve or glove may sit into the protector before the arm contact moves the arm
-	 * (os.ArmContactOverlap overrides it). */
-	static constexpr float ArmContactOverlapCm = 12.0f;
+	 * (os.ArmContactOverlap overrides it, to compare). None: an arm or glove sunk into the shell reads as a defect. */
+	static constexpr float ArmContactOverlapCm = 0.0f;
 
 	/** The most the arm contact moves an elbow or a hand (cm). */
 	static constexpr float ArmContactCapCm = 35.0f;
 
 	/** The arms' push off the protector eases to each frame's need over about this (seconds), so it cannot step. */
 	static constexpr float ArmContactEaseSeconds = 0.05f;
+	/** And turns no faster than this (degrees a second; 2.5 a frame at 60 fps, about 1.3 cm at the elbow). */
+	static constexpr float ArmContactMaxDegreesPerSecond = 150.0f;
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;

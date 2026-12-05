@@ -10,6 +10,7 @@ the build's protector; `noarms` plays the clips as captured), shot front three-q
 Images: Saved/Screenshots/GuardFighters/<fighter>_<guard>_<view>.png. Log: Saved/Logs/capture_guard_fighters.txt.
 """
 import json
+import math
 import os
 import sys
 import time
@@ -18,7 +19,7 @@ import traceback
 import unreal
 
 OUT = "D:/Open-Stance-Gyeorugi/Saved/Screenshots/GuardFighters" + (("/" + os.environ["OS_CAPTURE_DIR"]) if os.environ.get("OS_CAPTURE_DIR") else "")
-LOG = "D:/Open-Stance-Gyeorugi/Saved/Logs/capture_guard_fighters.txt"
+LOG = os.environ.get("OS_CAPTURE_LOG", "D:/Open-Stance-Gyeorugi/Saved/Logs/capture_guard_fighters.txt")
 LEVEL = "/Game/Maps/L_TrainingDojang"
 MATCH = "/Game/Characters/Fighters/Match"
 MOCAP = "/Game/Animation/Mocap"
@@ -48,6 +49,8 @@ ONLY_GEAR = [p for p in os.environ.get("OS_ONLY_GEAR", "").split(",") if p]
 HIDE_BODY = bool(os.environ.get("OS_HIDE_BODY"))
 # OS_FRAMES=N: an animation preview, N shots through each clip per view (OS_SHOT_S seconds apart, default 4).
 FRAMES = int(os.environ.get("OS_FRAMES", "0"))
+# OS_CLIP_FPS samples the imported timeline at a fixed rate for game-speed playback.
+CLIP_FPS = float(os.environ.get("OS_CLIP_FPS", "0"))
 VIEWS = {"front34": (-110.0, -170.0, 125.0), "side": (-200.0, 0.0, 120.0), "back": (60.0, 190.0, 125.0)}
 if os.environ.get("OS_VIEWS") == "all":
     VIEWS.update({"front": (0.0, -230.0, 120.0), "side_far": (200.0, 0.0, 120.0), "back34": (120.0, 170.0, 130.0),
@@ -79,6 +82,8 @@ class Capture:
         self.state, self.until = "load", 0.0
         self.jobs = []
         self.clips, self.builds, self.gear, self.layers = {}, {}, {}, {}
+        self.measured = set()
+        self.busy = False
         self.handle = unreal.register_slate_post_tick_callback(self.tick)
 
     def log(self, msg):
@@ -86,11 +91,17 @@ class Capture:
         self.f.flush()
 
     def tick(self, dt):
+        # Mesh compilation can pump Slate while load_level or spawn is still on the stack.
+        if self.busy:
+            return
+        self.busy = True
         try:
             self.step()
         except Exception:
             self.log("ERROR\n" + traceback.format_exc())
             self.finish()
+        finally:
+            self.busy = False
 
     def finish(self):
         unreal.unregister_slate_post_tick_callback(self.handle)
@@ -190,17 +201,18 @@ class Capture:
                     body.skeletal_mesh_component.set_editor_property("render_in_main_pass", False)
                     body.skeletal_mesh_component.set_editor_property("cast_shadow", False)
                 self.attach_gear(label, body, self.gear[f])
-                if FRAMES and anim:
-                    # An animation preview: the clip from start to end in FRAMES evenly spaced shots per view.
+                if (FRAMES or CLIP_FPS > 0) and anim:
                     length = anim.get_play_length()
+                    count = math.ceil(length * CLIP_FPS) + 1 if CLIP_FPS > 0 else FRAMES
                     for v, (dx, dy, z) in VIEWS.items():
-                        for k in range(FRAMES):
+                        for k in range(count):
+                            sample_time = min(k / CLIP_FPS, length) if CLIP_FPS > 0 else length * k / FRAMES
                             # OS_HOLD=1 holds the clip still (the game's own blinking and breathing still run in real time,
                             # one shot every OS_SHOT_S seconds); OS_LOOK_Z and OS_FOV aim and narrow the lens (a face close-up).
                             self.jobs.append((f"{label}_{v}_f{k:03d}", unreal.Vector(x + dx, ROW_Y + dy, z),
                                               unreal.Vector(x, ROW_Y, float(os.environ.get("OS_LOOK_Z", "105"))),
                                               float(os.environ.get("OS_FOV", "55")), label,
-                                              1.2 if os.environ.get("OS_HOLD") else length * k / FRAMES))
+                                              1.2 if os.environ.get("OS_HOLD") else sample_time))
                     continue
                 for v, (dx, dy, z) in VIEWS.items():
                     self.jobs.append((f"{label}_{v}", unreal.Vector(x + dx, ROW_Y + dy, z), unreal.Vector(x, ROW_Y, 112), 50.0, label, t))
@@ -227,7 +239,10 @@ class Capture:
     def setup_job(self):
         name, loc, look, fov, label, t = self.jobs[0]
         for other, actor in self.by_label.items():
-            actor.set_actor_hidden_in_game(other.split("__")[0] != label)
+            owner = other.split("__")[0]
+            actor.set_actor_hidden_in_game(owner != label)
+            if owner in self.builds:
+                actor.skeletal_mesh_component.set_component_tick_enabled(owner == label)
         c = self.by_label[label].skeletal_mesh_component
         for other, actor in self.by_label.items():
             if other.startswith(label + "__"):
@@ -249,6 +264,30 @@ class Capture:
             c.set_position(t, False)
         self.cam.set_actor_location_and_rotation(loc, unreal.MathLibrary.find_look_at_rotation(loc, look), False, False)
         self.cam.capture_component2d.set_editor_property("fov_angle", fov)
+
+    def log_arm_in_shell(self, name, label, clip_time):
+        """How deep each arm's sleeve or glove is inside the protector in this shot (UOpenStanceArmShellCheck), measured on
+        the meshes as drawn: "armshell <shot> L <cm> <part> R <cm> <part>"."""
+        pose = (label, clip_time)
+        if label not in self.by_label or pose in self.measured:
+            return
+        parts = {}
+        for other, actor in self.by_label.items():
+            if other.startswith(label + "__"):
+                mesh = actor.skeletal_mesh_component.get_skinned_asset()
+                for part in ("Protector", "Gloves"):
+                    if mesh and part in mesh.get_name():
+                        parts[part] = actor.skeletal_mesh_component
+        if "Protector" not in parts:
+            return
+        r = unreal.OpenStanceArmShellCheck.measure_arms_in_shell(self.by_label[label].skeletal_mesh_component,
+                                                                 parts["Protector"], parts.get("Gloves"))
+        if r.measured:
+            self.measured.add(pose)
+            at = lambda v: f"(lat {v.x:.0f} fwd {v.y:.0f} up {v.z:.0f})"
+            self.log(f"armshell {name} L {r.depth_left:.1f} {r.part_left or '-'} {at(r.where_left)}"
+                     f" R {r.depth_right:.1f} {r.part_right or '-'} {at(r.where_right)}"
+                     f" t={clip_time:.3f} build={self.builds[label]} protector={parts['Protector'].get_skinned_asset().get_path_name()}")
 
     def step(self):
         now = time.time()
@@ -274,9 +313,11 @@ class Capture:
             self.setup_job()
             self.state, self.until = "shoot", now + SHOT_S
         elif self.state == "shoot":
-            name = self.jobs.pop(0)[0]
+            job = self.jobs.pop(0)
+            name = job[0]
             unreal.RenderingLibrary.export_render_target(self.world, self.rt, OUT, f"{name}.png")
             self.log(f"shot {name}")
+            self.log_arm_in_shell(name, job[4], job[5])
             if not self.jobs:
                 return self.finish()
             self.setup_job()

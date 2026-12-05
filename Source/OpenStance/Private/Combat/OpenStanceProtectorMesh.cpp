@@ -1,6 +1,7 @@
 #include "Combat/OpenStanceProtectorProfiles.h"
 
 #include "Misc/ScopeLock.h"
+#include "Math/StaticSpatialIndex.h"
 
 // The protector's collision mesh queries (FOpenStanceProtectorProfile::RadiusAt, DistanceTo). The animation asks them on
 // worker threads, many times a frame: each mesh gets a lookup of its triangles by height, built once and then only read.
@@ -10,9 +11,15 @@ namespace
 	struct FProtectorSlabs
 	{
 		static constexpr int32 Count = 32;
+		static constexpr int32 Sectors = 16;
 		float Bottom = 0.0f;
 		float Step = 1.0f;
 		TArray<int32> Tris[Count];
+		TArray<int32> RayTris[Count][Sectors];
+		/** Each collision triangle's bounds, to pass over the ones out of reach before the exact test. */
+		TArray<FBox> Bounds;
+		using FSpatialProfile = FStaticSpatialIndex::FSpatialIndexProfile3D;
+		TStaticSpatialIndexRTree<int32, FStaticSpatialIndex::TNodeSorterMorton<FSpatialProfile, 2>, FSpatialProfile> Surface;
 
 		int32 SlabOf(float U) const
 		{
@@ -30,10 +37,20 @@ namespace
 	{
 		static FCriticalSection Lock;
 		static TMap<const FOpenStanceProtectorProfile*, TUniquePtr<FProtectorSlabs>> Built;
+		// Profiles and their published lookups live for the lifetime of the module. One
+		// arm solve asks about the same profile thousands of times on the same worker.
+		static thread_local const FOpenStanceProtectorProfile* LastProfile = nullptr;
+		static thread_local const FProtectorSlabs* LastSlabs = nullptr;
+		if (LastProfile == &Profile)
+		{
+			return *LastSlabs;
+		}
 		FScopeLock Guard(&Lock);
 		if (const TUniquePtr<FProtectorSlabs>* Found = Built.Find(&Profile))
 		{
-			return **Found;
+			LastProfile = &Profile;
+			LastSlabs = Found->Get();
+			return *LastSlabs;
 		}
 		TUniquePtr<FProtectorSlabs> Slabs = MakeUnique<FProtectorSlabs>();
 		float Low = TNumericLimits<float>::Max(), High = TNumericLimits<float>::Lowest();
@@ -46,21 +63,49 @@ namespace
 		Slabs->Step = FMath::Max((High - Low) / FProtectorSlabs::Count, 0.01f);
 		for (int32 Tri = 0; Tri < Profile.NumCollisionTris; ++Tri)
 		{
-			float TriLow = TNumericLimits<float>::Max(), TriHigh = TNumericLimits<float>::Lowest();
+			FBox& Box = Slabs->Bounds.Add_GetRef(FBox(ForceInit));
 			for (int32 Corner = 0; Corner < 3; ++Corner)
 			{
-				const float U = Profile.CollisionVerts[Profile.CollisionTris[Tri][Corner]][2];
-				TriLow = FMath::Min(TriLow, U);
-				TriHigh = FMath::Max(TriHigh, U);
+				Box += Vertex(Profile, Profile.CollisionTris[Tri][Corner]);
 			}
-			for (int32 Slab = Slabs->SlabOf(TriLow); Slab <= Slabs->SlabOf(TriHigh); ++Slab)
+			const int32 First = Slabs->SlabOf(Box.Min.Z), Last = Slabs->SlabOf(Box.Max.Z);
+			for (int32 Slab = First; Slab <= Last; ++Slab)
 			{
 				Slabs->Tris[Slab].Add(Tri);
 			}
+			for (int32 Sector = 0; Sector < FProtectorSlabs::Sectors; ++Sector)
+			{
+				const double Width = 2.0 * UE_DOUBLE_PI / FProtectorSlabs::Sectors;
+				const FVector2D Start(FMath::Cos(Sector * Width), FMath::Sin(Sector * Width));
+				const FVector2D End(FMath::Cos((Sector + 1) * Width), FMath::Sin((Sector + 1) * Width));
+				bool bAfterStart = false, bBeforeEnd = false;
+				for (int32 Corner = 0; Corner < 3; ++Corner)
+				{
+					const FVector2D XY(Vertex(Profile, Profile.CollisionTris[Tri][Corner]));
+					bAfterStart |= FVector2D::CrossProduct(Start, XY) >= -UE_KINDA_SMALL_NUMBER;
+					bBeforeEnd |= FVector2D::CrossProduct(XY, End) >= -UE_KINDA_SMALL_NUMBER;
+				}
+				// Exclude only triangles wholly outside either half-plane of the wedge.
+				if (bAfterStart && bBeforeEnd)
+				{
+					for (int32 Slab = First; Slab <= Last; ++Slab)
+					{
+						Slabs->RayTris[Slab][Sector].Add(Tri);
+					}
+				}
+			}
 		}
-		const FProtectorSlabs& Result = *Slabs;
+		TArray<TPair<FBox, int32>> Elements;
+		Elements.Reserve(Slabs->Bounds.Num());
+		for (int32 Tri = 0; Tri < Slabs->Bounds.Num(); ++Tri)
+		{
+			Elements.Emplace(Slabs->Bounds[Tri], Tri);
+		}
+		Slabs->Surface.Init(MoveTemp(Elements));
+		LastProfile = &Profile;
+		LastSlabs = Slabs.Get();
 		Built.Add(&Profile, MoveTemp(Slabs));
-		return Result;
+		return *LastSlabs;
 	}
 }
 
@@ -101,7 +146,10 @@ float FOpenStanceProtectorProfile::RadiusAt(float U, float Angle) const
 	const FVector Origin(0.0, 0.0, U);
 	const FVector Direction(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
 	float Farthest = 0.0f;
-	for (const int32 Tri : Slabs.Tris[Slabs.SlabOf(U)])
+	const double RayAngle = FMath::Atan2(Direction.Y, Direction.X);
+	const double PositiveAngle = RayAngle < 0.0 ? RayAngle + 2.0 * UE_DOUBLE_PI : RayAngle;
+	const int32 Sector = FMath::Clamp(static_cast<int32>(PositiveAngle * FProtectorSlabs::Sectors / (2.0 * UE_DOUBLE_PI)), 0, FProtectorSlabs::Sectors - 1);
+	for (const int32 Tri : Slabs.RayTris[Slabs.SlabOf(U)][Sector])
 	{
 		const FVector A = Vertex(*this, CollisionTris[Tri][0]);
 		const FVector B = Vertex(*this, CollisionTris[Tri][1]);
@@ -155,6 +203,10 @@ float FOpenStanceProtectorProfile::DistanceTo(const FVector& Local) const
 	{
 		for (const int32 Tri : Slabs.Tris[Slab])
 		{
+			if (Slabs.Bounds[Tri].ComputeSquaredDistanceToPoint(Local) > Best)
+			{
+				continue;
+			}
 			const FVector Closest = FMath::ClosestPointOnTriangleToPoint(Local, Vertex(*this, CollisionTris[Tri][0]),
 				Vertex(*this, CollisionTris[Tri][1]), Vertex(*this, CollisionTris[Tri][2]));
 			Best = FMath::Min(Best, FVector::DistSquared(Closest, Local));
@@ -163,34 +215,35 @@ float FOpenStanceProtectorProfile::DistanceTo(const FVector& Local) const
 	return Best == TNumericLimits<double>::Max() ? 1.0e6f : static_cast<float>(FMath::Sqrt(Best));
 }
 
-bool FOpenStanceProtectorProfile::NearestOnSurface(const FVector& Local, FVector& OutPoint) const
+bool FOpenStanceProtectorProfile::NearestOnSurface(const FVector& Local, FVector& OutPoint, float MaxDistance) const
 {
 	if (!HasCollision())
 	{
 		return false;
 	}
 	const FProtectorSlabs& Slabs = SlabsFor(*this);
-	constexpr float Reach = 60.0f;
+	const float Reach = FMath::Max(MaxDistance, 0.0f);
 	if (Local.Z + Reach < Slabs.Bottom || Local.Z - Reach > Slabs.Bottom + Slabs.Step * FProtectorSlabs::Count)
 	{
 		return false;
 	}
-	const int32 First = Slabs.SlabOf(static_cast<float>(Local.Z) - Reach);
-	const int32 Last = Slabs.SlabOf(static_cast<float>(Local.Z) + Reach);
-	double Best = TNumericLimits<double>::Max();
-	for (int32 Slab = First; Slab <= Last; ++Slab)
+	double Best = static_cast<double>(Reach) * Reach;
+	bool bFound = false;
+	Slabs.Surface.ForEachIntersectingElement(FStaticSpatialIndex::FSphere(Local, Reach), [&](int32 Tri)
 	{
-		for (const int32 Tri : Slabs.Tris[Slab])
+		if (Slabs.Bounds[Tri].ComputeSquaredDistanceToPoint(Local) > Best)
 		{
-			const FVector Closest = FMath::ClosestPointOnTriangleToPoint(Local, Vertex(*this, CollisionTris[Tri][0]),
-				Vertex(*this, CollisionTris[Tri][1]), Vertex(*this, CollisionTris[Tri][2]));
-			const double D = FVector::DistSquared(Closest, Local);
-			if (D < Best)
-			{
-				Best = D;
-				OutPoint = Closest;
-			}
+			return;
 		}
-	}
-	return Best < TNumericLimits<double>::Max();
+		const FVector Closest = FMath::ClosestPointOnTriangleToPoint(Local, Vertex(*this, CollisionTris[Tri][0]),
+			Vertex(*this, CollisionTris[Tri][1]), Vertex(*this, CollisionTris[Tri][2]));
+		const double D = FVector::DistSquared(Closest, Local);
+		if (D < Best || (!bFound && D == Best))
+		{
+			Best = D;
+			OutPoint = Closest;
+			bFound = true;
+		}
+	});
+	return bFound;
 }

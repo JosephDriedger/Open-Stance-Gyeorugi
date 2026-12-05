@@ -27,6 +27,10 @@ namespace
 				TEXT("replays: high behind, the whole exchange and the boundary in view") },
 			{ TEXT("HighJudge"), A::Midpoint, 0.0f, 420.0f, 380.0f, 60.0f, 50.0f,
 				TEXT("replays and the referee's review: high side view of both fighters' feet and the mat") },
+			{ TEXT("InspectFront"), A::OnFighter, 230.0f, 0.0f, 125.0f, 105.0f, 42.0f,
+				TEXT("inspection: the viewed fighter (os.PlayShowcase from=) from the front, close, the opponent hidden") },
+			{ TEXT("InspectSide"), A::OnFighter, 0.0f, 240.0f, 125.0f, 105.0f, 42.0f,
+				TEXT("inspection: the viewed fighter from its right side, close, the opponent hidden") },
 		};
 	}
 }
@@ -56,6 +60,12 @@ void OpenStanceCameraPresets::Pose(const FOpenStanceCameraPreset& Preset, const 
 	// Right of the line, as the fighter sees it: Unreal is left-handed, so with X forward Y is to the right.
 	const FVector Right(-Line.Y, Line.X, 0.0);
 	const FVector Mid = (Player + Opponent) * 0.5;
+	if (Preset.Anchor == EOpenStanceCameraAnchor::OnFighter)
+	{
+		OutPosition = Player + Line * Preset.AlongCm + Right * Preset.SideCm + FVector(0.0, 0.0, Preset.HeightCm);
+		OutRotation = (Player + FVector(0.0, 0.0, Preset.LookHeightCm) - OutPosition).Rotation();
+		return;
+	}
 	const FVector Floor = Preset.Anchor == EOpenStanceCameraAnchor::BehindPlayer ? Player - Line * Preset.AlongCm : Mid + Line * Preset.AlongCm;
 	OutPosition = Floor + Right * Preset.SideCm + FVector(0.0, 0.0, Preset.HeightCm);
 	OutRotation = (Mid + FVector(0.0, 0.0, Preset.LookHeightCm) - OutPosition).Rotation();

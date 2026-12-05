@@ -1,13 +1,13 @@
-"""Make other male referees' voice lines from one recorded referee by changing pitch, pace and tone.
+"""Make a referee's voice lines from another recorded referee by changing pitch, pace and tone.
 
-    py Tools/Audio/make_referee_voice_variants.py            (Kelvin -> Jorge, Omari, Walter)
-    py Tools/Audio/make_referee_voice_variants.py Kelvin Jorge
+    py Tools/Audio/make_referee_voice_variants.py            (Kelvin -> Jorge, Walter; Vivian -> Bo)
+    py Tools/Audio/make_referee_voice_variants.py Jorge Bo   (just those)
 
-Reads Resources/Audio/Referee/<Source>/*.wav and writes the same cue names to Resources/Audio/Referee/<Target>/, ready
-for Tools/Unreal/import_referee_voice.py. The audio list (Docs/Open_Stance_Audio_Recording_List.docx, Referee voice)
-allows one performer to cover several referees by changing delivery and, lightly, pitch in editing; heavier shifts
-start to sound processed, so keep each referee within about three semitones. Female referees (Bo, Vivian) are
-recorded by a volunteer, not made here.
+Reads Resources/Audio/Referee/<Source>/*.wav (every take) and writes the same file names to
+Resources/Audio/Referee/<Target>/, ready for Tools/Unreal/import_referee_voice.py. The audio list
+(Docs/Open_Stance_Audio_Recording_List.docx, Referee voice) allows one performer to cover several referees by changing
+delivery and, lightly, pitch in editing; heavier shifts start to sound processed, so keep each referee within about
+three semitones. Kelvin, Omari and Vivian are recorded voices (Tools/Audio/split_referee_takes.py), not made here.
 
 Pitch is shifted with a phase vocoder (stretch, then resample back to length), pace is a plain stretch, and tone is a
 gentle low shelf and high shelf. Output is 48 kHz 16-bit mono, loudness-matched to the source line and peak-limited to -1 dBFS.
@@ -23,11 +23,11 @@ from scipy import signal
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.join(REPO, "Resources", "Audio", "Referee")
 
-# semitones, pace (>1 slower), low shelf dB at 200 Hz, high shelf dB at 4 kHz, gain dB
+# target: (source, (semitones, pace (>1 slower), low shelf dB at 200 Hz, high shelf dB at 4 kHz, gain dB))
 VOICES = {
-    "Jorge": (+2.0, 0.96, -1.5, +2.0, 0.0),   # higher, quicker, brighter
-    "Omari": (-3.0, 1.04, +3.0, -1.5, 0.0),   # deeper, a little slower, fuller
-    "Walter": (-1.5, 1.08, +1.0, -2.5, 0.0),  # slightly lower, unhurried, darker
+    "Jorge": ("Kelvin", (+2.0, 0.96, -1.5, +2.0, 0.0)),   # higher, quicker, brighter
+    "Walter": ("Kelvin", (-1.5, 1.08, +1.0, -2.5, 0.0)),  # slightly lower, unhurried, darker
+    "Bo": ("Vivian", (-2.0, 0.97, +1.5, -1.0, 0.0)),      # lower, a touch quicker, fuller
 }
 
 
@@ -124,22 +124,23 @@ def make(x, sr, semitones, pace, low_db, high_db, gain_db):
 
 
 def main():
-    args = sys.argv[1:]
-    source = args[0] if args else "Kelvin"
-    targets = args[1:] or list(VOICES)
-    wavs = sorted(glob.glob(os.path.join(ROOT, source, "*.wav")))
-    if not wavs:
-        sys.exit(f"no WAVs in {os.path.join(ROOT, source)}")
+    targets = sys.argv[1:] or list(VOICES)
     for target in targets:
         if target not in VOICES:
             sys.exit(f"no voice settings for {target}; add it to VOICES")
+        source, settings = VOICES[target]
+        wavs = sorted(glob.glob(os.path.join(ROOT, source, "*.wav")))
+        if not wavs:
+            sys.exit(f"no WAVs in {os.path.join(ROOT, source)}")
         out_dir = os.path.join(ROOT, target)
         os.makedirs(out_dir, exist_ok=True)
+        for old in glob.glob(os.path.join(out_dir, "*.wav")):
+            os.remove(old)  # a source that lost a take must not leave a stale one behind
         for wav in wavs:
             sr, x = read(wav)
-            y = make(x, sr, *VOICES[target])
+            y = make(x, sr, *settings)
             write(os.path.join(out_dir, os.path.basename(wav)), sr, y)
-        print(f"{target}: {len(wavs)} lines from {source} {VOICES[target]}")
+        print(f"{target}: {len(wavs)} lines from {source} {settings}")
 
 
 if __name__ == "__main__":

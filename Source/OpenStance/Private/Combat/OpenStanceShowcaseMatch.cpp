@@ -44,6 +44,8 @@ FOpenStanceShowcaseMatch::FOpenStanceShowcaseMatch(EScript Script)
 	{
 	case EScript::Guards: BuildGuards(); break;
 	case EScript::Blocks: BuildBlocks(); break;
+	case EScript::Regression:
+	case EScript::MirroredRegression: BuildRegression(Script == EScript::MirroredRegression); break;
 	default: Build(); break;
 	}
 }
@@ -105,6 +107,64 @@ void FOpenStanceShowcaseMatch::BuildGuards()
 			FItem& Kick = Add(EKind::Technique, Fighter, *FString::Printf(TEXT("%s: body roundhouse from the %s guard"),
 				Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), G.Name));
 			Kick.Technique = T::Roundhouse;
+		}
+	}
+}
+
+void FOpenStanceShowcaseMatch::BuildRegression(bool bMirroredOnly)
+{
+	// Both fighters together, so each side's gear and build is seen in the same moment: the guard changes the regression
+	// pass watches (Low to Mixed, into High, holding it, out of it to Cross and back), then a lead-leg and a back-leg body
+	// roundhouse from High each; then both switch stance and it all plays again, now from the mirrored clips.
+	const auto Add = [this](EKind Kind, int32 Fighter, const FString& Caption) -> FItem&
+	{
+		FItem& Item = Items.AddDefaulted_GetRef();
+		Item.Kind = Kind;
+		Item.Fighter = Fighter;
+		Item.Caption = Caption;
+		return Item;
+	};
+	const auto Both = [&](EOpenStanceDPad Pad, const TCHAR* Change, float HoldSeconds)
+	{
+		for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+		{
+			Add(EKind::Guard, Fighter, FString::Printf(TEXT("Regression: %s %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), Change)).Pad = Pad;
+		}
+		Add(EKind::Wait, 0, FString::Printf(TEXT("Regression: both hold after %s"), Change)).Seconds = HoldSeconds;
+	};
+	Add(EKind::Wait, 0, TEXT("Opening ceremony: charyeot, kyeongrye, joon-bi, shi-jak"));
+	if (bMirroredOnly)
+	{
+		Add(EKind::Switch, 0, TEXT("Regression: Chung takes the left lead"));
+		Add(EKind::Switch, 1, TEXT("Regression: Hong takes the left lead"));
+	}
+	for (int32 Pass = bMirroredOnly ? 1 : 0; Pass < 2; ++Pass)
+	{
+		Both(EOpenStanceDPad::Down, TEXT("to Low"), 1.0f);
+		Both(EOpenStanceDPad::Right, TEXT("Low to Mixed"), 1.2f);
+		Both(EOpenStanceDPad::Down, TEXT("Mixed to Low"), 1.0f);
+		Both(EOpenStanceDPad::Up, TEXT("Low to High"), 2.0f);
+		FItem& Circle = Add(EKind::Walk, 0, TEXT("Regression: Chung circles in the High guard"));
+		Circle.Stick = FVector2D(1.0f, 0.0f);
+		Circle.Seconds = 1.2f;
+		Both(EOpenStanceDPad::Left, TEXT("High to Cross"), 1.5f);
+		Both(EOpenStanceDPad::Up, TEXT("Cross to High"), 1.0f);
+		for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+		{
+			for (int32 Leg = 0; Leg < 2; ++Leg)
+			{
+				FItem& Kick = Add(EKind::Technique, Fighter, FString::Printf(TEXT("Regression: %s %s body roundhouse from High"),
+					Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), Leg ? TEXT("back-leg") : TEXT("lead-leg")));
+				Kick.Technique = T::Roundhouse;
+				Kick.bBackLeg = Leg == 1;
+			}
+		}
+		Both(EOpenStanceDPad::Down, TEXT("High to Low"), 1.0f);
+		if (Pass == 0)
+		{
+			// Both back-leg roundhouses landed in the opposite stance. A switch here would
+			// restore the opening stance and replay the original takes a second time.
+			Add(EKind::Wait, 0, TEXT("Regression: hold the landing stance for the mirrored pass")).Seconds = 1.0f;
 		}
 	}
 }

@@ -19,7 +19,7 @@ struct FOpenStanceProtectorProfile
 	static constexpr int32 Bins = 24;
 
 	const TCHAR* Build;          // <Kind>_<Sex>, e.g. Tall_Male
-	float UpperSleeveCm;         // the jacket sleeve's mean radius around the upper arm
+	float UpperSleeveCm;         // the jacket sleeve's mean radius plus clearance for its folds
 	float LowerSleeveCm;         // and around the forearm
 	float Rows[Slices][1 + Bins];
 	/**
@@ -66,8 +66,10 @@ struct FOpenStanceProtectorProfile
 	/** The shortest distance (cm) from a point in the torso frame to the collision mesh's surface; a large value without one. */
 	float DistanceTo(const FVector& Local) const;
 
-	/** The nearest point on the collision mesh's surface to a point in the torso frame; false without one (or out of reach). */
-	bool NearestOnSurface(const FVector& Local, FVector& OutPoint) const;
+	/** The nearest point on the collision mesh's surface to a point in the torso frame; false without one, or with none
+	 *  within MaxDistance cm (the arm contact asks only for what a sleeve's radius could touch: searching the whole shell
+	 *  for every sample made the per-frame arm search cost seconds a frame). */
+	bool NearestOnSurface(const FVector& Local, FVector& OutPoint, float MaxDistance = 60.0f) const;
 
 	/** Whether the collision mesh is there (a profile measured before it existed has only the Rows table). */
 	bool HasCollision() const { return CollisionVerts && CollisionTris && NumCollisionTris > 0; }

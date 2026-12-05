@@ -262,6 +262,9 @@ private:
 	/** Voice lines that are not recorded yet, so each missing one is reported once. */
 	TSet<FName> MissingRefereeVoice;
 
+	/** The take last played for each voice line, so a repeated call never plays the same take twice running. */
+	TMap<FName, int32> LastRefereeTake;
+
 	/** The placeholder idle fighting stance, looped while a fighter is not attacking if the captured guards are missing. */
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequenceBase> StanceAnimation;
