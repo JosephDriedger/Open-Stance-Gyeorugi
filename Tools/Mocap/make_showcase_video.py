@@ -1,6 +1,6 @@
 """Record the captured-footwork showcase in the game and encode it as an MP4 with its captions.
 
-    py -I Tools/Mocap/make_showcase_video.py [--record] [--falls] [--out Saved/Videos/Mocap_Showcase.mp4]
+    py -I Tools/Mocap/make_showcase_video.py [--record] [--falls] [--match [--split]] [--no-captions] [--out Saved/Videos/Mocap_Showcase.mp4]
 
 --match records os.PlayShowcase match: a real two-fighter match driven by both pads that throws every technique in the
 move table at least once, with the footwork, guards, defences and each kind of knockdown, to Saved/Videos/Match_Showcase.mp4
@@ -33,10 +33,22 @@ FPS = 60
 
 def record(track=''):
     shutil.rmtree(FRAMES, ignore_errors=True)
+    # -ResX/-ResY alone are not enough: the saved GameUserSettings (a 1280x720 desired size and sg.ResolutionQuality=0
+    # from the options menu) shrank the offscreen viewport to 888x500 and rendered it at the lowest screen percentage,
+    # so the recording came out blurred and jagged. The console commands force a full 1920x1080 at 100%.
     cmd = [EDITOR, str(ROOT / 'OpenStance.uproject'), '/Game/Maps/L_TrainingDojang', '-game', '-RenderOffscreen',
            '-ResX=1920', '-ResY=1080', '-windowed', f'-benchmark', f'-fps={FPS}', '-dumpmovie', '-nosound', '-unattended',
-           f'-log={LOG.name}', f'-ExecCmds=os.PlayShowcase {track} quit'.replace('  ', ' ')]
-    subprocess.run(cmd, timeout=1800, check=False)
+           f'-log={LOG.name}',
+           ('-ExecCmds=r.setres 1920x1080w,sg.ResolutionQuality 100,r.ScreenPercentage 100,'
+            f'os.PlayShowcase {track} quit').replace('  ', ' ')]
+    subprocess.run(cmd, timeout=3 * 3600, check=False)   # 1080p frame dumps run ~4 fps: a full match takes ~40 min
+
+
+def frame_size(png):
+    """(width, height) from a PNG's IHDR chunk."""
+    with open(png, 'rb') as f:
+        head = f.read(24)
+    return int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big')
 
 
 def captions():
@@ -68,15 +80,21 @@ def main():
     ap.add_argument('--record', action='store_true')
     ap.add_argument('--falls', action='store_true', help='the head kicks and knockdowns track (os.PlayShowcase falls)')
     ap.add_argument('--match', action='store_true', help='a real two-fighter match covering every technique (os.PlayShowcase match)')
+    ap.add_argument('--split', action='store_true', help='with --match: played as 1P vs 2P on the split screen')
     ap.add_argument('--out', default=None)
+    ap.add_argument('--no-captions', action='store_true',
+                    help='encode the clean picture; the .ass is still written, for cutting the footage by caption')
     a = ap.parse_args()
     a.out = a.out or str(ROOT / ('Saved/Videos/Match_Showcase.mp4' if a.match else 'Saved/Videos/Falls_Showcase.mp4' if a.falls
                                  else 'Saved/Videos/Mocap_Showcase.mp4'))
     if a.record:
-        record('match' if a.match else 'falls' if a.falls else '')
+        record(('match split' if a.split else 'match') if a.match else 'falls' if a.falls else '')
     frames = sorted(FRAMES.glob('MovieFrame*.png'))
     if not frames:
         raise SystemExit('no frames: run with --record')
+    size = frame_size(frames[-1])
+    if size != (1920, 1080):
+        raise SystemExit(f'frames are {size[0]}x{size[1]}, not 1920x1080: the viewport did not take the resolution')
     first = int(frames[0].stem[len('MovieFrame'):])
     caps = captions()
     # the showcase holds its first step until shaders and textures are ready (grey default materials until then): the
@@ -99,8 +117,8 @@ def main():
     # ffmpeg's subtitles filter wants the path with the drive colon escaped
     sub_arg = str(sub).replace('\\', '/').replace(':', r'\:')
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), '-y', '-framerate', str(FPS), '-start_number', str(first),
-           '-i', str(FRAMES / 'MovieFrame%05d.png'), '-vf', f"subtitles='{sub_arg}'", '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-           '-crf', '20', str(out)]
+           '-i', str(FRAMES / 'MovieFrame%05d.png')] + ([] if a.no_captions else ['-vf', f"subtitles='{sub_arg}'"]) + [
+           '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', str(out)]
     subprocess.run(cmd, check=True)
     print(out, len(frames), 'frames', f'{len(frames) / FPS:.1f}s', len([c for c in caps if c[1]]), 'captions')
 
