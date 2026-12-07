@@ -26,6 +26,7 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import setup_match_cloth  # noqa: E402
+from matte_materials import matte_folder  # noqa: E402
 
 REPO = "D:/Open-Stance-Gyeorugi"
 SOURCE = f"{REPO}/Resources/Models/FinalRefinement/Match/Split"
@@ -102,26 +103,6 @@ def reimport_textures(source, folder, tools):
     log("textures", folder.rsplit("/", 1)[-1], [t.destination_name for t in tasks])
 
 
-def matte_lashes(folder):
-    """The lash materials matte. FBX import drops roughness and specular, and the lower lash cards face up into the light:
-    with the default shine they read as a pale grey band under the eye."""
-    MEL = unreal.MaterialEditingLibrary
-    for path in EAL.list_assets(folder, recursive=False):
-        name = path.rsplit("/", 1)[-1].split(".")[0]
-        if "Eyelashes" not in name:
-            continue
-        mat = EAL.load_asset(path)
-        if not isinstance(mat, unreal.Material):
-            continue
-        for prop, value, y in ((unreal.MaterialProperty.MP_SPECULAR, 0.0, 300), (unreal.MaterialProperty.MP_ROUGHNESS, 1.0, 400)):
-            node = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, y)
-            node.set_editor_property("r", value)
-            MEL.connect_material_property(node, "", prop)
-        MEL.recompile_material(mat)
-        EAL.save_loaded_asset(mat)
-        log("matte lashes", name)
-
-
 def save_folder(folder):
     for path in EAL.list_assets(folder, recursive=True):
         EAL.save_asset(path, only_if_is_dirty=True)
@@ -137,7 +118,7 @@ try:
         for f in ROSTER:
             if not ONLY_KEYS or f["key"] in ONLY_KEYS:
                 reimport_textures(f"{SOURCE}/{f['key']}/ExportTextures/Textures", f"{DEST}/{f['key']}", tools)
-                matte_lashes(f"{DEST}/{f['key']}")
+                matte_folder(f"{DEST}/{f['key']}", log)
         ROSTER_TO_IMPORT = []
     elif "gearonly" in ARGS:
         ROSTER_TO_IMPORT = []
@@ -160,7 +141,7 @@ try:
         # The FBX import keeps a texture asset that already exists under the same name, so a fighter's own skin and eye
         # textures (tinted per fighter by export_portrait_fighter.py) are imported over the old ones explicitly.
         reimport_textures(f"{SOURCE}/{key}/ExportTextures/Textures", f"{DEST}/{key}", tools)
-        matte_lashes(f"{DEST}/{key}")
+        matte_folder(f"{DEST}/{key}", log)
         try:
             setup_match_cloth.setup(mesh, log)
         except Exception as error:   # an editor without the cloth helper built: import anyway, set up later

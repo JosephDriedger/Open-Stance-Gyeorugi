@@ -1,4 +1,4 @@
-#include "OpenStanceClothLibrary.h"
+﻿#include "OpenStanceClothLibrary.h"
 
 #include "ClothingAsset.h"
 #include "ClothingAssetFactoryInterface.h"
@@ -8,10 +8,20 @@
 #include "Modules/ModuleManager.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/SkeletalBodySetup.h"
+#include "PhysicsEngine/PhysicsConstraintTemplate.h"
 #include "PointWeightMap.h"
 #include "Rendering/SkeletalMeshLODModel.h"
 #include "Rendering/SkeletalMeshModel.h"
 #include "SkeletalMeshClothingSystemUtilities.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Chaos/SkinnedTriangleMesh.h"
+#include "ChaosCloth/ChaosClothConfig.h"
+#include "PhysicsAssetUtils.h"
+#include "PhysicsEngine/SkinnedTriangleMeshElem.h"
+#include "UObject/Package.h"
+#include "Engine/StaticMesh.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "StaticMeshAttributes.h"
 
 namespace OpenStanceCloth
 {
@@ -24,6 +34,9 @@ namespace OpenStanceCloth
 		const float T = FMath::Clamp((X - Edge0) / (Edge1 - Edge0), 0.0f, 1.0f);
 		return T * T * (3.0f - 2.0f * T);
 	}
+
+	// cm: the backstop sphere behind a vertex; large, so it acts as the plane of the skinned surface
+	static constexpr float BackstopRadiusCm = 25.0f;
 }
 
 void UOpenStanceClothLibrary::RemoveUnusedClothingAssets(USkeletalMesh* Mesh)
@@ -154,7 +167,32 @@ FString UOpenStanceClothLibrary::SetupSectionClothRules(USkeletalMesh* Mesh, int
 	MaxDistances.bEnabled = true;
 	const int32 NumVerts = PhysMesh.Vertices.Num();
 	MaxDistances.Values.SetNum(NumVerts);
+	TArray<bool> Backstopped;
+	Backstopped.Init(false, NumVerts);
 	int32 NumDynamic = 0;
+	// How much of a rule with BoneWords applies to a vertex: its skin weight on the matching bones, over FullBoneWeight.
+	const auto BoneShare = [&PhysMesh, Asset](const FOpenStanceClothRule& Rule, int32 Index) -> float
+	{
+		if (Rule.BoneWords.Num() == 0)
+		{
+			return 1.0f;
+		}
+		float Weight = 0.0f;
+		if (PhysMesh.BoneData.IsValidIndex(Index))
+		{
+			const FClothVertBoneData& Data = PhysMesh.BoneData[Index];
+			for (int32 Influence = 0; Influence < Data.NumInfluences; ++Influence)
+			{
+				const int32 Bone = Data.BoneIndices[Influence];
+				const FString Name = Asset->UsedBoneNames.IsValidIndex(Bone) ? Asset->UsedBoneNames[Bone].ToString() : FString();
+				if (Rule.BoneWords.ContainsByPredicate([&Name](const FString& Word) { return Name.Contains(Word); }))
+				{
+					Weight += Data.BoneWeights[Influence];
+				}
+			}
+		}
+		return FMath::Clamp(Weight / FMath::Max(Rule.FullBoneWeight, 0.01f), 0.0f, 1.0f);
+	};
 	for (int32 Index = 0; Index < NumVerts; ++Index)
 	{
 		const FVector Position(PhysMesh.Vertices[Index]);
@@ -163,12 +201,47 @@ FString UOpenStanceClothLibrary::SetupSectionClothRules(USkeletalMesh* Mesh, int
 		{
 			if (FBox(Rule.BoxMin, Rule.BoxMax).IsInsideOrOn(Position))
 			{
+				if (Rule.bLimit)
+				{
+					continue;
+				}
 				// PinZ is above FreeZ: weight rises from 0 at PinZ to 1 at FreeZ as the vertex gets lower
-				Value = FMath::Max(Value, Rule.MaxDistance * OpenStanceCloth::SmoothStep(Rule.PinZ, Rule.FreeZ, Position.Z));
+				const float RuleValue = Rule.MaxDistance * OpenStanceCloth::SmoothStep(Rule.PinZ, Rule.FreeZ, Position.Z) * BoneShare(Rule, Index);
+				Value = FMath::Max(Value, RuleValue);
+				Backstopped[Index] |= Rule.bBackstop && RuleValue > 0.0f;
+			}
+		}
+		for (const FOpenStanceClothRule& Rule : Rules)
+		{
+			if (Rule.bLimit && FBox(Rule.BoxMin, Rule.BoxMax).IsInsideOrOn(Position))
+			{
+				Value = FMath::Lerp(Value, FMath::Min(Value, Rule.MaxDistance), BoneShare(Rule, Index));
 			}
 		}
 		MaxDistances.Values[Index] = Value;
 		NumDynamic += Value > 0.1f ? 1 : 0;
+	}
+	// Backstop on the moving vertices of rules that ask for it (bBackstop): a large sphere just behind the skinned surface, so the cloth swings out and back
+	// but never sinks behind where the skinning puts it. Chaos cloth cannot collide with the other layers of the same
+	// merged mesh, so without it the jacket skirt sagged into the trousers under it and its hem read as torn.
+	Lod.PointWeightMaps.RemoveAll([](const FPointWeightMap& Mask)
+	{
+		return Mask.CurrentTarget == (uint8)EWeightMapTargetCommon::BackstopDistance
+			|| Mask.CurrentTarget == (uint8)EWeightMapTargetCommon::BackstopRadius;
+	});
+	FPointWeightMap& BackstopDistances = Lod.PointWeightMaps.AddDefaulted_GetRef();
+	BackstopDistances.Name = TEXT("BackstopDistance");
+	BackstopDistances.CurrentTarget = (uint8)EWeightMapTargetCommon::BackstopDistance;
+	BackstopDistances.bEnabled = true;
+	BackstopDistances.Values.Init(0.0f, NumVerts);
+	FPointWeightMap& BackstopRadii = Lod.PointWeightMaps.AddDefaulted_GetRef();
+	BackstopRadii.Name = TEXT("BackstopRadius");
+	BackstopRadii.CurrentTarget = (uint8)EWeightMapTargetCommon::BackstopRadius;
+	BackstopRadii.bEnabled = true;
+	BackstopRadii.Values.SetNum(NumVerts);
+	for (int32 Index = 0; Index < NumVerts; ++Index)
+	{
+		BackstopRadii.Values[Index] = Backstopped[Index] ? OpenStanceCloth::BackstopRadiusCm : 0.0f;
 	}
 	Asset->PhysicsAsset = PhysicsAsset;
 	Asset->ApplyParameterMasks(true, true);
@@ -227,6 +300,82 @@ FString UOpenStanceClothLibrary::InflateCapsules(UPhysicsAsset* PhysicsAsset, co
 	}
 	PhysicsAsset->MarkPackageDirty();
 	return FString::Join(Grown, TEXT(", "));
+}
+
+FString UOpenStanceClothLibrary::PrepareArmBodies(UPhysicsAsset* PhysicsAsset, const TArray<FString>& SimulatedPrefixes)
+{
+	if (!PhysicsAsset)
+	{
+		return TEXT("ERROR: no physics asset");
+	}
+	PhysicsAsset->Modify();
+	int32 Simulated = 0, Kinematic = 0;
+	for (USkeletalBodySetup* Setup : PhysicsAsset->SkeletalBodySetups)
+	{
+		if (!Setup)
+		{
+			continue;
+		}
+		Setup->Modify();
+		const FString Bone = Setup->BoneName.ToString();
+		if (SimulatedPrefixes.ContainsByPredicate([&Bone](const FString& Prefix) { return Bone.StartsWith(Prefix); }))
+		{
+			Setup->PhysicsType = PhysType_Simulated;
+			Setup->DefaultInstance.SetEnableGravity(false);
+			Setup->DefaultInstance.bUseCCD = true;   // a punch moves a fist several cm a frame: it must not pass the shell
+			Setup->DefaultInstance.SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			++Simulated;
+		}
+		else
+		{
+			Setup->PhysicsType = PhysType_Kinematic;
+			Setup->DefaultInstance.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			++Kinematic;
+		}
+	}
+	// The arms' joints turn freely: the ragdoll's limits (for a fall) kept a guard's fist from crossing the chest, and here
+	// the animation, through the drives, is what shapes the arm.
+	int32 Freed = 0, Motors = 0;
+	for (UPhysicsConstraintTemplate* Constraint : PhysicsAsset->ConstraintSetup)
+	{
+		if (!Constraint)
+		{
+			continue;
+		}
+		const FString Child = Constraint->DefaultInstance.ConstraintBone1.ToString();
+		if (!SimulatedPrefixes.ContainsByPredicate([&Child](const FString& Prefix) { return Child.StartsWith(Prefix); }))
+		{
+			continue;
+		}
+		Constraint->Modify();
+		Constraint->DefaultInstance.SetAngularSwing1Motion(EAngularConstraintMotion::ACM_Free);
+		Constraint->DefaultInstance.SetAngularSwing2Motion(EAngularConstraintMotion::ACM_Free);
+		Constraint->DefaultInstance.SetAngularTwistMotion(EAngularConstraintMotion::ACM_Free);
+		Constraint->DefaultInstance.SetDisableCollision(true);
+		// No joint motors either: a ragdoll's drives toward its reference pose (arms down at the sides) would hold the arm
+		// against the physical animation's pull.
+		FConstraintProfileProperties& Profile = Constraint->DefaultInstance.ProfileInstance;
+		for (FConstraintDrive* Drive : { &Profile.AngularDrive.SlerpDrive, &Profile.AngularDrive.SwingDrive, &Profile.AngularDrive.TwistDrive,
+			&Profile.LinearDrive.XDrive, &Profile.LinearDrive.YDrive, &Profile.LinearDrive.ZDrive })
+		{
+			Motors += (Drive->bEnablePositionDrive || Drive->bEnableVelocityDrive) ? 1 : 0;
+			Drive->bEnablePositionDrive = false;
+			Drive->bEnableVelocityDrive = false;
+		}
+		Constraint->SetDefaultProfile(Constraint->DefaultInstance);
+		++Freed;
+	}
+	FString Damping;
+	for (USkeletalBodySetup* Setup : PhysicsAsset->SkeletalBodySetups)
+	{
+		if (Setup && Setup->PhysicsType == PhysType_Simulated)
+		{
+			Damping += FString::Printf(TEXT(" %s lin %.2f ang %.2f"), *Setup->BoneName.ToString(), Setup->DefaultInstance.LinearDamping, Setup->DefaultInstance.AngularDamping);
+		}
+	}
+	PhysicsAsset->UpdateBodySetupIndexMap();
+	PhysicsAsset->MarkPackageDirty();
+	return FString::Printf(TEXT("%d simulated, %d kinematic, %d joints freed, %d joint motors turned off; damping%s"), Simulated, Kinematic, Freed, Motors, *Damping);
 }
 
 FString UOpenStanceClothLibrary::DescribeClothSimulation(USkeletalMeshComponent* Component)
@@ -302,4 +451,436 @@ FString UOpenStanceClothLibrary::DescribeCloth(USkeletalMesh* Mesh)
 	}
 	return FString::Printf(TEXT("%d sections: [%s], %d clothing assets"), LodModel.Sections.Num(),
 		*FString::Join(Flags, TEXT(", ")), Mesh->GetMeshClothingAssets().Num());
+}
+
+FString UOpenStanceClothLibrary::CreateMeshCollisionAsset(const FString& AssetPath, USkeletalMesh* PreviewMesh,
+	const TArray<USkeletalMesh*>& Sources, const TArray<FString>& SkipSlotWords, const TArray<USkeletalMesh*>& InsideOnly)
+{
+	if (!PreviewMesh || Sources.Num() == 0)
+	{
+		return TEXT("ERROR: need a preview mesh and at least one source mesh");
+	}
+	const FString PackageName = FPackageName::ObjectPathToPackageName(AssetPath);
+	const FString AssetName = FPackageName::GetLongPackageAssetName(PackageName);
+	UPackage* Package = CreatePackage(*PackageName);
+	Package->FullyLoad();
+	UPhysicsAsset* PhysicsAsset = FindObject<UPhysicsAsset>(Package, *AssetName);
+	if (!PhysicsAsset)
+	{
+		PhysicsAsset = NewObject<UPhysicsAsset>(Package, *AssetName, RF_Public | RF_Standalone | RF_Transactional);
+		FAssetRegistryModule::AssetCreated(PhysicsAsset);
+	}
+	PhysicsAsset->Modify();
+	// Start empty: the colliders are rebuilt from the sources every time.
+	while (PhysicsAsset->SkeletalBodySetups.Num() > 0)
+	{
+		FPhysicsAssetUtils::DestroyBody(PhysicsAsset, PhysicsAsset->SkeletalBodySetups.Num() - 1);
+	}
+	PhysicsAsset->SetPreviewMesh(PreviewMesh);
+
+	FPhysAssetCreateParams Params;
+	Params.GeomType = EFG_SkinnedTriangleMesh;
+	FString Report = AssetName + TEXT(":");
+	for (USkeletalMesh* Source : Sources)
+	{
+		if (!Source || !Source->GetImportedModel() || !Source->GetImportedModel()->LODModels.IsValidIndex(0))
+		{
+			return TEXT("ERROR: invalid source mesh");
+		}
+		const FSkeletalMeshLODModel& Lod = Source->GetImportedModel()->LODModels[0];
+		const TArray<FSkeletalMaterial>& Materials = Source->GetMaterials();
+		const FReferenceSkeleton& RefSkeleton = Source->GetRefSkeleton();
+
+		// Weld the vertices the import split at UV and normal seams (same position), so the collider is one closed surface.
+		TMap<FVector3f, int32> Welded;
+		TArray<Chaos::FVec3f> Positions;
+		TArray<Chaos::FWeightedInfluenceData> BoneData;
+		TArray<int32> GlobalToWelded;
+		GlobalToWelded.Init(INDEX_NONE, Lod.NumVertices);
+		TArray<Chaos::TVec3<int32>> Elements;
+		int32 SkippedSections = 0;
+		for (const FSkelMeshSection& Section : Lod.Sections)
+		{
+			const FName SlotName = Materials.IsValidIndex(Section.MaterialIndex) ? Materials[Section.MaterialIndex].MaterialSlotName : NAME_None;
+			if (SkipSlotWords.ContainsByPredicate([&SlotName](const FString& Word) { return SlotName.ToString().Contains(Word); }))
+			{
+				++SkippedSections;
+				continue;
+			}
+			for (int32 Local = 0; Local < Section.SoftVertices.Num(); ++Local)
+			{
+				const FSoftSkinVertex& Vertex = Section.SoftVertices[Local];
+				const int32* Existing = Welded.Find(Vertex.Position);
+				int32 Index;
+				if (Existing)
+				{
+					Index = *Existing;
+				}
+				else
+				{
+					Index = Positions.Emplace(Vertex.Position.X, Vertex.Position.Y, Vertex.Position.Z);
+					Welded.Add(Vertex.Position, Index);
+					Chaos::FWeightedInfluenceData& Data = BoneData.AddDefaulted_GetRef();
+					for (int32 Influence = 0; Influence < MAX_TOTAL_INFLUENCES && Data.NumInfluences < Chaos::FWeightedInfluenceData::MaxTotalInfluences; ++Influence)
+					{
+						if (Vertex.InfluenceWeights[Influence] > 0)
+						{
+							Data.BoneIndices[Data.NumInfluences] = Section.BoneMap[Vertex.InfluenceBones[Influence]];
+							Data.BoneWeights[Data.NumInfluences] = Vertex.InfluenceWeights[Influence] / 65535.0f;
+							++Data.NumInfluences;
+						}
+					}
+				}
+				GlobalToWelded[Section.BaseVertexIndex + Local] = Index;
+			}
+			for (uint32 Triangle = 0; Triangle < Section.NumTriangles; ++Triangle)
+			{
+				const uint32 First = Section.BaseIndex + Triangle * 3;
+				const int32 A = GlobalToWelded[Lod.IndexBuffer[First]];
+				const int32 B = GlobalToWelded[Lod.IndexBuffer[First + 1]];
+				const int32 C = GlobalToWelded[Lod.IndexBuffer[First + 2]];
+				if (A != B && B != C && A != C)
+				{
+					Elements.Emplace(A, B, C);
+				}
+			}
+		}
+		if (Elements.Num() == 0)
+		{
+			return FString::Printf(TEXT("ERROR: %s has no triangles left after skipping slots"), *Source->GetName());
+		}
+		int32 OutsideDropped = 0;
+		if (InsideOnly.Contains(Source))
+		{
+			// Which way the winding faces: outward when the mesh's signed volume is positive.
+			const auto At = [&Positions](int32 Index) { return FVector(Positions[Index][0], Positions[Index][1], Positions[Index][2]); };
+			double SignedVolume = 0.0;
+			FBox Bounds(ForceInit);
+			for (const Chaos::TVec3<int32>& T : Elements)
+			{
+				SignedVolume += FVector::DotProduct(At(T[0]), FVector::CrossProduct(At(T[1]) - At(T[0]), At(T[2]) - At(T[0])));
+				Bounds += At(T[0]);
+			}
+			const double Outward = SignedVolume >= 0.0 ? 1.0 : -1.0;
+			const FVector Centre = Bounds.GetCenter();
+			// Inside: facing the body's vertical axis through the piece's centre, judged from a point 20 cm below the
+			// face so the shoulder straps' undersides (facing down onto the shoulders) count as inside.
+			const int32 Before = Elements.Num();
+			Elements.RemoveAll([&](const Chaos::TVec3<int32>& T)
+			{
+				const FVector A = At(T[0]), B = At(T[1]), C = At(T[2]);
+				const FVector Normal = Outward * FVector::CrossProduct(B - A, C - A);
+				const FVector Middle = (A + B + C) / 3.0;
+				const FVector Axis(Centre.X, Centre.Y, Middle.Z - 20.0);
+				return FVector::DotProduct(Normal, Middle - Axis) >= 0.0;
+			});
+			OutsideDropped = Before - Elements.Num();
+			if (Elements.Num() == 0)
+			{
+				return FString::Printf(TEXT("ERROR: %s has no inside faces"), *Source->GetName());
+			}
+		}
+
+		// Bones to local indexing, positions relative to the common root bone (as FPhysicsAssetUtils::GenerateSkinnedTriangleMesh).
+		TSet<int32> UsedBoneSet;
+		for (const Chaos::FWeightedInfluenceData& Data : BoneData)
+		{
+			for (uint8 Influence = 0; Influence < Data.NumInfluences; ++Influence)
+			{
+				UsedBoneSet.Add(Data.BoneIndices[Influence]);
+			}
+		}
+		TArray<int32> UsedBoneIndices = UsedBoneSet.Array();
+		UsedBoneIndices.Sort();
+		int32 RootBoneIndex = UsedBoneIndices[0];
+		for (const int32 Bone : UsedBoneIndices)
+		{
+			// the deepest bone that is an ancestor of (or is) every used bone
+			while (RootBoneIndex > 0 && !(Bone == RootBoneIndex || RefSkeleton.BoneIsChildOf(Bone, RootBoneIndex)))
+			{
+				RootBoneIndex = RefSkeleton.GetParentIndex(RootBoneIndex);
+			}
+		}
+		const FTransform RootRefBaseInv(FMatrix(Source->GetRefBasesInvMatrix()[RootBoneIndex]));
+		FTransform ReferenceRootTransform = RootRefBaseInv.Inverse();
+		TArray<FName> UsedBones;
+		TArray<FTransform> ReferenceRelativeTransforms;
+		TMap<int32, int32> Reverse;
+		for (int32 Index = 0; Index < UsedBoneIndices.Num(); ++Index)
+		{
+			UsedBones.Add(RefSkeleton.GetBoneName(UsedBoneIndices[Index]));
+			ReferenceRelativeTransforms.Add(ReferenceRootTransform * FTransform(FMatrix(Source->GetRefBasesInvMatrix()[UsedBoneIndices[Index]])));
+			Reverse.Add(UsedBoneIndices[Index], Index);
+			if (PreviewMesh->GetRefSkeleton().FindBoneIndex(UsedBones.Last()) == INDEX_NONE)
+			{
+				return FString::Printf(TEXT("ERROR: bone %s of %s is not in %s"), *UsedBones.Last().ToString(), *Source->GetName(), *PreviewMesh->GetName());
+			}
+		}
+		for (int32 Index = 0; Index < BoneData.Num(); ++Index)
+		{
+			Chaos::FWeightedInfluenceData& Data = BoneData[Index];
+			for (uint8 Influence = 0; Influence < Data.NumInfluences; ++Influence)
+			{
+				Data.BoneIndices[Influence] = (uint16)Reverse[Data.BoneIndices[Influence]];
+			}
+			const FVector Moved = RootRefBaseInv.TransformPosition(FVector(Positions[Index][0], Positions[Index][1], Positions[Index][2]));
+			Positions[Index] = Chaos::FVec3f((float)Moved.X, (float)Moved.Y, (float)Moved.Z);
+		}
+
+		const int32 NumTriangles = Elements.Num();
+		const int32 NumPositions = Positions.Num();
+		Chaos::FTriangleMesh TriangleMesh(MoveTemp(Elements), 0, NumPositions);
+		TRefCountPtr<Chaos::FSkinnedTriangleMesh> Skinned(new Chaos::FSkinnedTriangleMesh(MoveTemp(TriangleMesh), MoveTemp(Positions),
+			MoveTemp(BoneData), MoveTemp(UsedBones), MoveTemp(ReferenceRootTransform), MoveTemp(ReferenceRelativeTransforms)));
+		FKSkinnedTriangleMeshElem Elem;
+		Elem.SetSkinnedTriangleMesh(MoveTemp(Skinned));
+		Elem.SetName(Source->GetFName());
+
+		const FName RootBoneName = RefSkeleton.GetBoneName(RootBoneIndex);
+		int32 BodyIndex = PhysicsAsset->FindBodyIndex(RootBoneName);
+		if (BodyIndex == INDEX_NONE)
+		{
+			BodyIndex = FPhysicsAssetUtils::CreateNewBody(PhysicsAsset, RootBoneName, Params);
+		}
+		USkeletalBodySetup* Body = PhysicsAsset->SkeletalBodySetups[BodyIndex];
+		Body->AggGeom.SkinnedTriangleMeshElems.Emplace(MoveTemp(Elem));
+		Body->PhysicsType = PhysType_Kinematic;
+		Body->InvalidatePhysicsData();
+		if (OutsideDropped > 0)
+		{
+			Report += FString::Printf(TEXT(" (inside faces only, %d outside dropped)"), OutsideDropped);
+		}
+		Report += FString::Printf(TEXT(" %s %d tris %d verts on %s%s,"), *Source->GetName(), NumTriangles, NumPositions,
+			*RootBoneName.ToString(), SkippedSections ? *FString::Printf(TEXT(" (%d sections skipped)"), SkippedSections) : TEXT(""));
+	}
+	PhysicsAsset->UpdateBodySetupIndexMap();
+	PhysicsAsset->UpdateBoundsBodiesArray();
+	PhysicsAsset->MarkPackageDirty();
+	return Report;
+}
+
+FString UOpenStanceClothLibrary::CreateRigidCollisionMesh(const FString& AssetPath, USkeletalMesh* Source, FName Bone, float MinWeight,
+	const TArray<FString>& SkipSlotWords, bool bConvexHull)
+{
+	if (!Source || !Source->GetImportedModel() || !Source->GetImportedModel()->LODModels.IsValidIndex(0))
+	{
+		return TEXT("ERROR: invalid source mesh");
+	}
+	const int32 BoneIndex = Source->GetRefSkeleton().FindBoneIndex(Bone);
+	if (BoneIndex == INDEX_NONE)
+	{
+		return FString::Printf(TEXT("ERROR: no bone %s"), *Bone.ToString());
+	}
+	const FSkeletalMeshLODModel& Lod = Source->GetImportedModel()->LODModels[0];
+	const TArray<FSkeletalMaterial>& Materials = Source->GetMaterials();
+
+	// Welded vertices (same position), and whether each rides the bone.
+	TMap<FVector3f, int32> Welded;
+	TArray<FVector> Positions;
+	TArray<bool> Rigid;
+	TArray<int32> GlobalToWelded;
+	GlobalToWelded.Init(INDEX_NONE, Lod.NumVertices);
+	TArray<FIntVector> Triangles;
+	for (const FSkelMeshSection& Section : Lod.Sections)
+	{
+		const FName SlotName = Materials.IsValidIndex(Section.MaterialIndex) ? Materials[Section.MaterialIndex].MaterialSlotName : NAME_None;
+		if (SkipSlotWords.ContainsByPredicate([&SlotName](const FString& Word) { return SlotName.ToString().Contains(Word); }))
+		{
+			continue;
+		}
+		for (int32 Local = 0; Local < Section.SoftVertices.Num(); ++Local)
+		{
+			const FSoftSkinVertex& Vertex = Section.SoftVertices[Local];
+			float OnBone = 0.0f;
+			for (int32 Influence = 0; Influence < MAX_TOTAL_INFLUENCES; ++Influence)
+			{
+				if (Vertex.InfluenceWeights[Influence] > 0 && Section.BoneMap[Vertex.InfluenceBones[Influence]] == BoneIndex)
+				{
+					OnBone += Vertex.InfluenceWeights[Influence] / 65535.0f;
+				}
+			}
+			int32 Index;
+			if (const int32* Existing = Welded.Find(Vertex.Position))
+			{
+				Index = *Existing;
+				Rigid[Index] = Rigid[Index] && OnBone >= MinWeight;
+			}
+			else
+			{
+				Index = Positions.Add(FVector(Vertex.Position));
+				Rigid.Add(OnBone >= MinWeight);
+				Welded.Add(Vertex.Position, Index);
+			}
+			GlobalToWelded[Section.BaseVertexIndex + Local] = Index;
+		}
+		for (uint32 Triangle = 0; Triangle < Section.NumTriangles; ++Triangle)
+		{
+			const uint32 First = Section.BaseIndex + Triangle * 3;
+			const FIntVector T(GlobalToWelded[Lod.IndexBuffer[First]], GlobalToWelded[Lod.IndexBuffer[First + 1]], GlobalToWelded[Lod.IndexBuffer[First + 2]]);
+			if (T.X != T.Y && T.Y != T.Z && T.X != T.Z)
+			{
+				Triangles.Add(T);
+			}
+		}
+	}
+	if (Triangles.Num() == 0)
+	{
+		return TEXT("ERROR: no triangles");
+	}
+	// Outside faces: facing away from the body's vertical axis (as CreateMeshCollisionAsset's inside test, reversed).
+	double SignedVolume = 0.0;
+	FBox Bounds(ForceInit);
+	for (const FIntVector& T : Triangles)
+	{
+		SignedVolume += FVector::DotProduct(Positions[T.X], FVector::CrossProduct(Positions[T.Y] - Positions[T.X], Positions[T.Z] - Positions[T.X]));
+		Bounds += Positions[T.X];
+	}
+	const double Outward = SignedVolume >= 0.0 ? 1.0 : -1.0;
+	const FVector Centre = Bounds.GetCenter();
+	const int32 Total = Triangles.Num();
+	int32 NotRigid = 0, Inside = 0;
+	Triangles.RemoveAll([&](const FIntVector& T)
+	{
+		if (!Rigid[T.X] || !Rigid[T.Y] || !Rigid[T.Z])
+		{
+			++NotRigid;
+			return true;
+		}
+		const FVector A = Positions[T.X], B = Positions[T.Y], C = Positions[T.Z];
+		const FVector Normal = Outward * FVector::CrossProduct(B - A, C - A);
+		const FVector Middle = (A + B + C) / 3.0;
+		const FVector Axis(Centre.X, Centre.Y, Middle.Z - 20.0);
+		if (FVector::DotProduct(Normal, Middle - Axis) < 0.0)
+		{
+			++Inside;
+			return true;
+		}
+		return false;
+	});
+	if (Triangles.Num() == 0)
+	{
+		return TEXT("ERROR: no rigid outside faces");
+	}
+
+	// Into the bone's space (bind pose), and a static mesh whose collision is its own triangles.
+	const FTransform ToBone(FMatrix(Source->GetRefBasesInvMatrix()[BoneIndex]));
+	FMeshDescription Description;
+	FStaticMeshAttributes Attributes(Description);
+	Attributes.Register();
+	TVertexAttributesRef<FVector3f> VertexPositions = Attributes.GetVertexPositions();
+	TMap<int32, FVertexID> Used;
+	const FPolygonGroupID Group = Description.CreatePolygonGroup();
+	for (const FIntVector& T : Triangles)
+	{
+		TArray<FVertexInstanceID, TFixedAllocator<3>> Corners;
+		for (const int32 Index : { T.X, T.Y, T.Z })
+		{
+			FVertexID* Vertex = Used.Find(Index);
+			if (!Vertex)
+			{
+				const FVertexID New = Description.CreateVertex();
+				VertexPositions[New] = FVector3f(ToBone.TransformPosition(Positions[Index]));
+				Vertex = &Used.Add(Index, New);
+			}
+			Corners.Add(Description.CreateVertexInstance(*Vertex));
+		}
+		Description.CreateTriangle(Group, Corners);
+	}
+
+	const FString PackageName = FPackageName::ObjectPathToPackageName(AssetPath);
+	const FString AssetName = FPackageName::GetLongPackageAssetName(PackageName);
+	UPackage* Package = CreatePackage(*PackageName);
+	Package->FullyLoad();
+	UStaticMesh* Mesh = FindObject<UStaticMesh>(Package, *AssetName);
+	if (!Mesh)
+	{
+		Mesh = NewObject<UStaticMesh>(Package, *AssetName, RF_Public | RF_Standalone | RF_Transactional);
+		FAssetRegistryModule::AssetCreated(Mesh);
+	}
+	Mesh->Modify();
+	Mesh->GetStaticMaterials().Reset();
+	Mesh->GetStaticMaterials().Add(FStaticMaterial());
+	UStaticMesh::FBuildMeshDescriptionsParams Build;
+	Build.bCommitMeshDescription = true;
+	Build.bBuildSimpleCollision = false;
+	Build.bMarkPackageDirty = true;
+	Build.bUseHashAsGuid = true;
+	Mesh->BuildFromMeshDescriptions({ &Description }, Build);
+	Mesh->CreateBodySetup();
+	UBodySetup* Setup = Mesh->GetBodySetup();
+	Setup->Modify();
+	Setup->AggGeom.ConvexElems.Reset();
+	if (bConvexHull)
+	{
+		// The hull of the kept faces' corners (bone space), every third one: plenty for a hull, quicker to build.
+		FKConvexElem Hull;
+		int32 Count = 0;
+		for (const TPair<int32, FVertexID>& Pair : Used)
+		{
+			if (Count++ % 3 == 0)
+			{
+				Hull.VertexData.Add(FVector(VertexPositions[Pair.Value]));
+			}
+		}
+		Hull.UpdateElemBox();
+		Setup->AggGeom.ConvexElems.Add(MoveTemp(Hull));
+		Setup->CollisionTraceFlag = CTF_UseSimpleAsComplex;
+	}
+	else
+	{
+		Setup->CollisionTraceFlag = CTF_UseComplexAsSimple;
+	}
+	Setup->bDoubleSidedGeometry = true;
+	Setup->InvalidatePhysicsData();
+	Setup->CreatePhysicsMeshes();
+	Mesh->MarkPackageDirty();
+	return FString::Printf(TEXT("%s: %d tris %d verts in %s space (%d of %d dropped: %d not on the bone, %d inside)%s"), *AssetName,
+		Triangles.Num(), Used.Num(), *Bone.ToString(), Total - Triangles.Num(), Total, NotRigid, Inside,
+		bConvexHull ? *FString::Printf(TEXT("; collision: convex hull of %d points"), Setup->AggGeom.ConvexElems.Num() ? Setup->AggGeom.ConvexElems[0].VertexData.Num() : 0) : TEXT(""));
+}
+
+FString UOpenStanceClothLibrary::ConfigureClothFeel(USkeletalMesh* Mesh, const FOpenStanceClothFeel& Feel)
+{
+	if (!Mesh)
+	{
+		return TEXT("ERROR: invalid mesh");
+	}
+	int32 Configured = 0;
+	for (UClothingAssetBase* Base : Mesh->GetMeshClothingAssets())
+	{
+		UClothingAssetCommon* Asset = Cast<UClothingAssetCommon>(Base);
+		if (!Asset)
+		{
+			continue;
+		}
+		UChaosClothConfig* Config = Asset->GetClothConfig<UChaosClothConfig>();
+		if (!Config)
+		{
+			continue;
+		}
+		Config->Modify();
+		const auto Weighted = [](float Value) { FChaosClothWeightedValue Result; Result.Low = Result.High = Value; return Result; };
+		Config->EdgeStiffnessWeighted = Weighted(Feel.EdgeStiffness);
+		Config->BendingStiffnessWeighted = Weighted(Feel.BendingStiffness);
+		Config->AreaStiffnessWeighted = Weighted(Feel.AreaStiffness);
+		Config->AnimDriveStiffness = Weighted(Feel.AnimDriveStiffness);
+		Config->AnimDriveDamping = Weighted(Feel.AnimDriveStiffness > 0.0f ? 0.5f : 0.0f);
+		Config->CollisionThickness = Feel.CollisionThickness;
+		Config->FrictionCoefficient = Feel.Friction;
+		Config->DampingCoefficient = Feel.Damping;
+		Config->MassMode = EClothMassMode::Density;
+		Config->Density = Feel.Density;
+		Config->bUseSelfCollisions = Feel.bSelfCollisions;
+		Config->bUseCCD = true;
+		if (UChaosClothSharedSimConfig* Shared = Asset->GetClothConfig<UChaosClothSharedSimConfig>())
+		{
+			Shared->Modify();
+			Shared->IterationCount = FMath::Max(1, Feel.Iterations);
+			Shared->MaxIterationCount = FMath::Max(Shared->IterationCount, Shared->MaxIterationCount);
+			Shared->SubdivisionCount = FMath::Max(1, Feel.Subdivisions);
+		}
+		++Configured;
+	}
+	Mesh->MarkPackageDirty();
+	return FString::Printf(TEXT("%d cloth configs set"), Configured);
 }

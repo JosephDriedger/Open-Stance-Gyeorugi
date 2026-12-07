@@ -29,17 +29,26 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 SAVE = '--save' in sys.argv
+# --protector-only: step 1 and the protector's dents (3) alone. The jacket and skin keep their own weights and every face:
+# the match fighters' separate pieces (build_match_pieces.sh), where the garments are cloth that collides with the shell.
+PROTECTOR_ONLY = '--protector-only' in sys.argv
+# --keep-faces: the fighter in pieces (build_match_pieces.sh). The jacket under the shell still rides with it and is tucked
+# under the foam (a strapped-on protector holds the jacket under it), but no face is removed and no skin is hidden: every
+# piece stays whole and the game's cloth collision does the rest.
+KEEP_FACES = '--keep-faces' in sys.argv
 PROTECTOR = ('Quilted_Lace_Back__', 'Smooth_Buckle_Back__')
 GARMENTS = ('Jacket', 'Jacket_Collar', 'Jacket_Skirt')
 SPINE = tuple(__import__('os').environ.get('OS_PROTECTOR_SPINE', 'spine_04').split(','))
 COVER = .035      # m: a jacket vertex this close under the shell's inner surface is covered
 FADE = .05        # m: beyond the shell, own weights fade back in over this distance
 GAP = .003        # m: a covered vertex sits at least this far under the shell's inner surface
+POKE = .06        # m: a jacket vertex at most this far out through the shell (straight out from the spine) is tucked
 SKIN_REACH = .10  # m: body skin with the shell this close straight out from it is under the protector
 ARM = ('upperarm', 'lowerarm', 'hand')
+ARM_SHARE = .45   # a jacket vertex this much on the arm bones keeps its own weights; the shell's share fades in below
 HEM_FADE = .08    # m above the hem over which the covered jacket's chest-bone share fades in
 REWEIGHT = __import__('os').environ.get('OS_RIGID_REWEIGHT', '1') == '1'
-KEEP_RINGS = 2    # rings of jacket faces kept inside the shell's edge when the hidden jacket is removed
+KEEP_RINGS = 4    # rings of jacket faces kept inside the shell's edge when the hidden jacket is removed
 
 rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE' and o.name.startswith('RIG_Body_'))
 pose_position = rig.data.pose_position
@@ -111,7 +120,7 @@ stris = [tuple(t.vertices) for t in sme.loop_triangles]
 bvh = BVHTree.FromPolygons(sco, stris, all_triangles=True)
 hem_z = min(p.z for p in sco)
 
-for name in GARMENTS:
+for name in (() if PROTECTOR_ONLY else GARMENTS):
     g = bpy.data.objects.get(name)
     if g is None:
         continue
@@ -124,10 +133,13 @@ for name in GARMENTS:
     arm_groups = {x.index for x in g.vertex_groups if x.name.startswith(ARM)}
     for v in g.data.vertices:
         p = mw @ v.co
-        # The sleeves (and anything mostly arm) keep their own weights: the arm moves on its own under its sleeve.
-        if sum(x.weight for x in v.groups if x.group in arm_groups) > .3:
+        # The sleeves (and anything mostly arm) keep their own weights: the arm moves on its own under its sleeve. Between,
+        # the shell's share fades out with the arm's (ARM_SHARE): a hard switch tore the jacket behind the shoulder in guard.
+        arm_share = sum(x.weight for x in v.groups if x.group in arm_groups)
+        if arm_share >= ARM_SHARE:
             under.add([v.index], 0.0, 'REPLACE')
             continue
+        arm_keep = 1.0 - arm_share / ARM_SHARE
         loc, nor, ti, d = bvh.find_nearest(p, COVER + FADE)
         if loc is None:
             under.add([v.index], 0.0, 'REPLACE')
@@ -136,10 +148,20 @@ for name in GARMENTS:
         # shell's surfaces are doubled in places, so the nearest face's normal cannot tell under from over.)
         out = Vector((p.x - axis_origin.x, p.y - axis_origin.y, 0.0))
         hit = bvh.ray_cast(p, out.normalized(), SKIN_REACH) if out.length > 1e-6 else (None,)
-        if hit[0] is not None:
+        # Or through it: straight out from the spine axis at the point's height, the shell's inner surface is met short
+        # of the point, by at most POKE (the unpressed jacket, restore_uncovered_jacket.py --all).
+        through = None
+        if hit[0] is None and out.length > 1e-6:
+            a = Vector((axis_origin.x, axis_origin.y, p.z))
+            h = bvh.ray_cast(a, out.normalized(), out.length + .01)
+            if h[0] is not None and out.length - h[3] < POKE:
+                through = h[3]
+        if hit[0] is not None or through is not None:
             f = 1.0
         else:
             f = max(0.0, 1.0 - d / FADE)
+        geometric = f
+        f *= arm_keep
         under.add([v.index], f, 'REPLACE')
         if f <= 0.0:
             continue
@@ -154,9 +176,11 @@ for name in GARMENTS:
         s = sum(top.values()) or 1.0
         if REWEIGHT:
             set_weights(g, v.index, {n: w / s for n, w in top.items()})
-        if f >= 1.0:
+        if geometric >= 1.0:
             covered += 1
-            if hit[3] < GAP:
+            if through is not None:
+                moves[v.index] = mwi.to_3x3() @ (-out.normalized() * (out.length - through + GAP))
+            elif hit[3] < GAP:
                 moves[v.index] = mwi.to_3x3() @ (-out.normalized() * (GAP - hit[3]))
     for i, m in moves.items():
         g.data.vertices[i].co += m
@@ -170,7 +194,7 @@ for name in GARMENTS:
     # whatever the engine's skinning does. A margin of KEEP_RINGS rings of faces is kept inside the shell's edge.
     # (Not the skirt: the game simulates it as cloth.)
     removed = 0
-    if name == 'Jacket':
+    if name == 'Jacket' and not KEEP_FACES:
         import bmesh
         f_of = {}
         for v in g.data.vertices:
@@ -197,7 +221,7 @@ for name in GARMENTS:
 # 4. The body's skin under the protector (under the jacket under it) is hidden like the skin under the jacket: it moves
 # with the spine and the hips inside the rigid shell, and would otherwise show through the jacket there. Not the arms.
 body = bpy.data.objects.get('Body')
-cover = body.vertex_groups.get('CoveredBy_Jacket') if body else None
+cover = body.vertex_groups.get('CoveredBy_Jacket') if body and not PROTECTOR_ONLY and not KEEP_FACES else None
 if cover is not None:
     bw = world_matrix(body)
     arm_groups = {x.index for x in body.vertex_groups if x.name.startswith(ARM)}

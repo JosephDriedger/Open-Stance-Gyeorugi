@@ -75,12 +75,13 @@ for body in BODIES:
     jacket = bpy.data.objects['Jacket']
     radii = {}
     for bone, end in (('upperarm_l', 'lowerarm_l'), ('lowerarm_l', 'hand_l')):
-        g = jacket.vertex_groups[bone].index
+        # The segment's own bone and its twist bones (the cut-pattern jacket's sleeves take the body's twist weights).
+        seg = {x.index for x in jacket.vertex_groups if x.name == bone or (x.name.startswith(bone.split('_')[0] + '_twist') and x.name.endswith('_l'))}
         a, b = head(bone), head(end)          # bone tails are not the next joint on this rig
         axis = (b - a).normalized()
         ds = []
         for v in jacket.data.vertices:
-            if any(x.group == g and x.weight > .8 for x in v.groups):
+            if sum(x.weight for x in v.groups if x.group in seg) > .8:
                 p = jacket.matrix_world @ v.co - a
                 t = p.dot(axis)
                 if 0 < t < (b - a).length:

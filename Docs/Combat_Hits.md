@@ -216,6 +216,14 @@ could only clear with the elbow up level with the shoulder. Any overlap (`os.Arm
 a defect. `os.GuardTuck 0` turns off the tuck and `os.ArmContactDebug 1` logs each arm's depth, the solver's choice
 and its search grid.
 
+A hanging arm (attention, the bow, joon-bi: the hand more than 5 cm, `ArmHangBelowHemCm`, below the protector's front
+hem and the elbow below the shoulder) skips the fist search and the push steps: those are made for guards, and they took
+a bow's hand on the thigh for a fist in front of the trunk, threw it forward and out and bent the elbow up beside the
+body (chicken wings, ~70 degrees of bend). The whole arm instead swings out sideways about the shoulder, its bend as
+the clip has it, by the least that clears the shell, at most 15 degrees (`ArmHangSwingMaxDegrees`). A hanging sleeve
+falls along the arm, so the elbow droop and the underside fold are not counted, nor the upper arm above three quarters
+of the way down (it lies in the armhole and always reads as touching).
+
 `UOpenStanceArmShellCheck::MeasureArmsInShell` checks the result on the meshes as drawn (editor only): it skins the
 body, protector and gloves on the CPU and reports how deep the deepest sleeve or glove vertex of each arm is behind
 the protector's outer surface, which part, and where. `Tools/Unreal/capture_guard_fighters.py` logs it for every shot

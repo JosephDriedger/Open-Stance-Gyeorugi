@@ -39,6 +39,9 @@ ERODE = {'Pants': 1, 'Jacket': 3, 'Jacket_Collar': 3}
 HEADS = [o.name for o in bpy.data.objects if o.type == 'MESH' and (o.name == 'Head' or o.name.startswith('Head_'))
          and o.vertex_groups.get('head') is not None]
 HEAD_REACH, HEAD_MAX_HEAD_WEIGHT = .05, .5
+# Jacket mostly on the arm bones (the sleeve's root under the protector's armhole) rides out from under the shell when
+# the arm lifts into a guard, so it is never hidden: a hidden patch there opened as a ragged hole behind the shoulder.
+ARM, ARM_MAX = ('upperarm', 'lowerarm', 'hand'), .3
 
 worn_protector = [o for o in scene.objects if o.type == 'MESH' and o.name.startswith(PROTECTOR) and not o.hide_get() and not o.hide_render]
 neck_cover = [bpy.data.objects[n] for n in ('Jacket', 'Jacket_Collar') if n in bpy.data.objects] + worn_protector
@@ -92,7 +95,10 @@ for inner_name, outers in PAIRS:
     is_head = inner_name in HEADS
     head_group = inner.vertex_groups['head'].index if is_head else None
     covered = set()
+    arm_groups = {g.index for g in inner.vertex_groups if g.name.startswith(ARM)} if inner_name in ('Jacket', 'Jacket_Collar') else set()
     for v in mesh.vertices:
+        if arm_groups and sum(g.weight for g in v.groups if g.group in arm_groups) > ARM_MAX:
+            continue
         if is_head and sum(g.weight for g in v.groups if g.group == head_group) > HEAD_MAX_HEAD_WEIGHT:
             continue
         p = world @ v.co

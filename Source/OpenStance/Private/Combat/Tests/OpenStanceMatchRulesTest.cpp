@@ -311,7 +311,7 @@ bool FOpenStanceMatchRulesClockTest::RunTest(const FString& Parameters)
 		Rig.Run(1.0f);
 		TestEqual(TEXT("no attack in the ceremony"), Rig.Sim.Fighters[0].State.Stamina, FOpenStanceFighterState::FullStamina);
 		TestEqual(TEXT("the clock holds"), Rig.Sim.Match.ClockSeconds, 120.0f);
-		Rig.Run(3.0f);
+		Rig.Run(8.0f);
 		TestEqual(TEXT("shi-jak starts play"), Rig.Sim.Match.State, EOpenStanceMatchState::Running);
 		TestTrue(TEXT("after attention, bow and ready"), Rig.LogHas(TEXT("charyeot")) && Rig.LogHas(TEXT("kyeongrye")) && Rig.LogHas(TEXT("joon-bi")) && Rig.LogHas(TEXT("shi-jak")));
 	}
@@ -364,7 +364,7 @@ bool FOpenStanceMatchRulesInputGateTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("no step in the ceremony"), static_cast<float>(Rig.Sim.Fighters[0].Motion.Position.X), -100.0f, 0.5f);
 		TestEqual(TEXT("no dash stamina in the ceremony"), Rig.Sim.Fighters[0].State.Stamina, FOpenStanceFighterState::FullStamina);
 		TestEqual(TEXT("no guard change in the ceremony"), Rig.Sim.Fighters[0].State.Guard, Guard);
-		Rig.Run(4.0f);
+		Rig.Run(8.0f);
 		TestEqual(TEXT("play is running"), Rig.Sim.Match.State, EOpenStanceMatchState::Running);
 		TestFalse(TEXT("A held through shi-jak does not switch"), Rig.Sim.Fighters[0].Motion.bSwitching);
 		TestEqual(TEXT("the stance holds"), Rig.Sim.Fighters[0].State.Stance, Stance);

@@ -17,6 +17,9 @@ import traceback
 
 import unreal
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from matte_materials import matte_folder  # noqa: E402
+
 REPO = "D:/Open-Stance-Gyeorugi"
 SOURCE = f"{REPO}/Resources/Models/FinalRefinement/Portrait"
 DEST = "/Game/Characters/Fighters/Portrait"
@@ -66,6 +69,7 @@ try:
             continue
         b = mesh.get_bounds()
         log("imported", target, "height %.1f cm" % (b.box_extent.z * 2), "materials", len(mesh.get_editor_property("materials")))
+        matte_folder(folder, log)   # the FBX import drops roughness: matte dobok, belt, lashes
         for path in EAL.list_assets(folder, recursive=True):
             EAL.save_asset(path, only_if_is_dirty=True)
     log("DONE")

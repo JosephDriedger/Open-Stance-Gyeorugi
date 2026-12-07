@@ -9,6 +9,9 @@ shoulders. That jacket showed as crumpled folds in the guards. The gear-free por
 jacket and collar vertex the protector no longer covers takes the portrait's position. The covered set comes from
 hide_covered_layers.py's hidden group, grown back by its erosion rings. The change eases in over EASE_RINGS edge
 rings past the protector's edge, so the jacket still tucks under it.
+With --all (build_match_fighters.sh passes it) the covered jacket takes the portrait's shape too: the old press pinched
+the cut-pattern jacket (build_pattern_dobok.py) at the shoulder blades, and rigid_protector.py tucks whatever then pokes
+through the new shell back under it by only as much as it pokes.
 
 Run after cut_protector_armholes.py and hide_covered_layers.py, then run hide_covered_layers.py again
 (build_match_fighters.sh does).
@@ -21,6 +24,7 @@ import bpy
 
 SAVE = '--save' in sys.argv
 HIDDEN_GROUP = 'HiddenUnder_OuterLayer'
+ALL = '--all' in sys.argv
 COVER_RINGS = 3     # hide_covered_layers.py erodes the covered set by this many rings for the jacket and collar
 EASE_RINGS = 4
 
@@ -56,9 +60,9 @@ for name in names:
     moved = 0
     for v in me.vertices:
         k = ring.get(v.index)
-        if k is not None and k <= COVER_RINGS:
+        if k is not None and k <= COVER_RINGS and not ALL:
             continue                                   # still under the protector: stays pressed
-        t = 1.0 if k is None else (k - COVER_RINGS) / (EASE_RINGS + 1)
+        t = 1.0 if k is None or ALL else (k - COVER_RINGS) / (EASE_RINGS + 1)
         target = ref.vertices[v.index].co
         if (target - v.co).length > 1e-5:
             v.co = v.co.lerp(target, t)

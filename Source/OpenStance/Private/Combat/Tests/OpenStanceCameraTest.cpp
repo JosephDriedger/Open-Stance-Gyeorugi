@@ -204,7 +204,7 @@ bool FOpenStanceCameraShotsTest::RunTest(const FString& Parameters)
 			return Frame;
 		};
 		TestEqual(TEXT("the opening ceremony"), Run(1.0f).Shot, EOpenStanceShot::Ceremony);
-		TestEqual(TEXT("shi-jak: combat"), Run(3.5f).Shot, EOpenStanceShot::Combat);
+		TestEqual(TEXT("shi-jak: combat"), Run(8.5f).Shot, EOpenStanceShot::Combat);
 		Rig.Sim.SetScore(2, 0);
 		Rig.Sim.SetClock(0.05f);
 		TestEqual(TEXT("the break"), Run(0.3f).Shot, EOpenStanceShot::Break);

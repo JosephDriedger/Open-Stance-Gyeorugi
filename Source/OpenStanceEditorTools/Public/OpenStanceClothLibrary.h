@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
@@ -31,6 +31,74 @@ struct FOpenStanceClothRule
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
 	FVector BoxMax = FVector(1.0e5);
+
+	/** The vertices this rule frees may swing out but never sink behind their skinned position (a backstop sphere). For
+	 *  a garment over another layer of the same mesh, which the cloth cannot collide with; not for double-sided strips. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	bool bBackstop = false;
+
+	/** A limit instead of an allowance: vertices in the box may move at most MaxDistance,
+	 *  whatever the other rules give them. For a garment under another piece it may not collide with, such as the jacket
+	 *  under the trunk protector (a thick closed shell, whose outer surface would push the jacket out through the foam). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	bool bLimit = false;
+
+	/** When set, the rule applies by skin weight as well: in full to a vertex whose weight on bones whose names contain one
+	 *  of these words reaches FullBoneWeight, fading out to none at no weight (no seam between the parts it covers and the
+	 *  rest). With bLimit, e.g. the sleeves held near the arms they are skinned to. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	TArray<FString> BoneWords;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float FullBoneWeight = 0.5f;
+};
+
+/** How a garment's cloth behaves (see UOpenStanceClothLibrary::ConfigureClothFeel); stiffnesses are 0-1. */
+USTRUCT(BlueprintType)
+struct FOpenStanceClothFeel
+{
+	GENERATED_BODY()
+
+	/** Stretch resistance along the mesh edges. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float EdgeStiffness = 1.0f;
+
+	/** Bend resistance: low for cotton that folds, near 1 for a foam shell. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float BendingStiffness = 0.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float AreaStiffness = 1.0f;
+
+	/** Pull of each particle back toward where the animation puts it: 0 hangs free, near 1 springs back at once (foam). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float AnimDriveStiffness = 0.0f;
+
+	/** Distance (cm) the cloth keeps from the mesh colliders under it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float CollisionThickness = 0.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float Friction = 0.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float Damping = 0.05f;
+
+	/** Mass per area (kg/m^2): cotton twill ~0.35, a foam shell ~0.6. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	float Density = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	bool bSelfCollisions = false;
+
+	/** Solver iterations per substep (the mesh's shared config). The engine's 1 cannot settle the anim drive against the
+	 *  mesh colliders: the cloth jittered into a frayed, crumpled surface and tore at the seams. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	int32 Iterations = 1;
+
+	/** Substeps per frame (the mesh's shared config). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Open Stance|Cloth")
+	int32 Subdivisions = 1;
 };
 
 /**
@@ -90,6 +158,49 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
 	static FString DescribeClothSimulation(USkeletalMeshComponent* Component);
+
+	/**
+	 * Create (or rebuild) the physics asset at AssetPath (e.g. "/Game/.../PA_Jacket_Collision") whose only bodies are skinned
+	 * triangle mesh colliders made from the real LOD 0 triangles of each mesh in Sources: the layers a garment's cloth must
+	 * not go through (the bare body, the trousers under the jacket, the protector over it). The colliders are skinned by the
+	 * cloth component's own bones, so every source must share the garment's skeleton, which the fighter pieces do (they all
+	 * follow the body's pose). Sections whose material slot name contains one of SkipSlotWords are left out (eyebrow cards,
+	 * hair). Set the result as the cloth's physics asset (SetupSectionClothRules). Needs p.ChaosCloth.UseLegacyEvolution=0.
+	 * Sources also in InsideOnly keep only their inside faces (facing the body): for a closed piece with thickness worn over
+	 * the garment (the trunk protector, the belt band). The collision is one-sided, so its outside faces would push the
+	 * garment under it out through it; its inside faces push the garment back toward the body.
+	 * Returns "<asset>: <mesh> <triangles> tris, ..." or "ERROR ...".
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
+	static FString CreateMeshCollisionAsset(const FString& AssetPath, USkeletalMesh* PreviewMesh,
+		const TArray<USkeletalMesh*>& Sources, const TArray<FString>& SkipSlotWords, const TArray<USkeletalMesh*>& InsideOnly);
+
+	/**
+	 * Create (or rebuild) the static mesh at AssetPath from the part of Source that rides Bone rigidly (vertices skinned to
+	 * Bone by at least MinWeight; the trunk protector's shell on spine_04, not its straps), keeping only its outside faces
+	 * (the side facing away from the body), in Bone's space: attached to that bone's socket it sits where the shell is drawn.
+	 * Its collision is the triangles themselves (complex as simple), for the arms' physics bodies to be pushed off
+	 * (UOpenStanceArmPush). Sections whose slot name contains one of SkipSlotWords are left out.
+	 * With bConvexHull its collision is instead the convex hull of those faces (closed: nothing gets inside it, and a body
+	 * in it is pushed straight out); the open shell had let a hand come up inside the protector from below and stay there.
+	 * Returns "<asset>: <triangles> tris ..." or "ERROR ...".
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
+	static FString CreateRigidCollisionMesh(const FString& AssetPath, USkeletalMesh* Source, FName Bone, float MinWeight,
+		const TArray<FString>& SkipSlotWords, bool bConvexHull = false);
+
+	/**
+	 * Make PhysicsAsset the arms' bodies for UOpenStanceArmPush: bodies whose bone name starts with one of SimulatedPrefixes
+	 * always simulate (whatever the component's own flag says, so a rebuilt physics state keeps them) without gravity and
+	 * collide; every other body is kinematic without collision (the trunk and legs stay as the animation has them).
+	 * Returns "<n> simulated, <m> kinematic".
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
+	static FString PrepareArmBodies(UPhysicsAsset* PhysicsAsset, const TArray<FString>& SimulatedPrefixes);
+
+	/** Apply Feel to every Chaos cloth config on Mesh (all its clothing assets). Returns a summary or "ERROR ...". */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
+	static FString ConfigureClothFeel(USkeletalMesh* Mesh, const FOpenStanceClothFeel& Feel);
 
 	/** Remove cloth from every section of LOD 0. */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")

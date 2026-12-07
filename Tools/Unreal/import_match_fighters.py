@@ -18,6 +18,7 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import setup_match_cloth  # noqa: E402
+from matte_materials import matte_folder  # noqa: E402
 
 REPO = "D:/Open-Stance-Gyeorugi"
 SOURCE = f"{REPO}/Resources/Models/FinalRefinement/Match/Roster"
@@ -74,6 +75,7 @@ try:
             if not isinstance(mesh, unreal.SkeletalMesh):
                 log("import failed", name)
                 continue
+            matte_folder(f"{DEST}/{name}", log)   # the FBX import drops roughness: matte dobok, belt, lashes
             # Re-importing drops cloth: put the belt tails, jacket skirt and trouser hems back (setup_match_cloth.py).
             try:
                 setup_match_cloth.setup(mesh, log)

@@ -22,6 +22,20 @@ OUT = "D:/Open-Stance-Gyeorugi/Saved/Screenshots/GuardFighters" + (("/" + os.env
 LOG = os.environ.get("OS_CAPTURE_LOG", "D:/Open-Stance-Gyeorugi/Saved/Logs/capture_guard_fighters.txt")
 LEVEL = "/Game/Maps/L_TrainingDojang"
 MATCH = "/Game/Characters/Fighters/Match"
+# OS_PIECES=1: the fighter as separate pieces (import_fighter_pieces.py), with cloth that collides. The clips play as
+# captured (no rest on a protector), and each fighter moves into the pose instead of starting in it: from the reference pose
+# (the pose the pieces were built in, so no cloth starts inside a body) through charyeot and joonbi into the guard, each
+# blended (OS_TRANSITION, "clip@time/blend/hold;...", REF the reference pose), the cloth colliding all the way.
+PIECES = "/Game/Characters/Fighters/Pieces"
+USE_PIECES = bool(os.environ.get("OS_PIECES"))
+TRANSITION = [(c, float(at or 0), float(blend or 0), float(hold or 0)) for c, at, blend, hold in
+              ((x.partition("@")[0],) + tuple((x.partition("@")[2].split("/") + ["", "", ""])[:3])
+               for x in os.environ.get("OS_TRANSITION", "REF@0/0/1.5;Charyeot@0/1.2/1.5;Joonbi@0/1.0/1.5").split(";") if x)]
+# The arms are pushed off the protector by physics (UOpenStanceArmPush) unless OS_ARM_PUSH=0; OS_ARM_PUSH=<n> scales the
+# drives that hold them to the clip (default 1).
+ARM_PUSH = float(os.environ.get("OS_ARM_PUSH", "1"))
+GUARD_BLEND_S = float(os.environ.get("OS_GUARD_BLEND", "1.2"))
+REF_POSE = "/Game/Developers/CaptureScratch/AS_RefPose"
 MOCAP = "/Game/Animation/Mocap"
 FIGHTERS = [x for x in sys.argv[1:] if x not in ("quit", "noarms")] or ["AikoTanaka_Chung", "DaehoKim_Hong", "MarcusBell_Chung"]
 # The fighters play through the game's fighter animation (UOpenStanceFighterAnimInstance), so the arms rest on each
@@ -83,6 +97,7 @@ class Capture:
         self.jobs = []
         self.clips, self.builds, self.gear, self.layers = {}, {}, {}, {}
         self.measured = set()
+        self.shown, self.stages, self.stage_cache = set(), [], {}
         self.busy = False
         self.handle = unreal.register_slate_post_tick_callback(self.tick)
 
@@ -111,6 +126,8 @@ class Capture:
             unreal.EditorLevelLibrary.editor_end_play()
         except Exception:
             pass
+        if EAL.does_asset_exist(REF_POSE):
+            EAL.delete_asset(REF_POSE)
         if self.quit_after:
             unreal.SystemLibrary.quit_editor()
 
@@ -127,7 +144,7 @@ class Capture:
                 self.log(f"slot {slot} {m.get_editor_property('material_slot_name')}")
             if str(m.get_editor_property("material_slot_name")) in os.environ.get("OS_DEBUG_SLOTS", "").split(","):
                 c.set_material(slot, unreal.load_asset("/Engine/EngineMaterials/DefaultMaterial"))
-        if ARM_CONTACT:
+        if ARM_CONTACT or USE_PIECES:
             c.set_animation_mode(unreal.AnimationMode.ANIMATION_BLUEPRINT)
             c.set_anim_instance_class(unreal.OpenStanceFighterAnimInstance)
             c.set_editor_property("visibility_based_anim_tick_option",
@@ -169,8 +186,20 @@ class Capture:
         for f in FIGHTERS:
             key, side = f.rsplit("_", 1)
             split = f"{MATCH}/{key}/SK_Match_{key}_Body"
+            pieces_body = f"{PIECES}/{key}/SK_Fighter_{key}_Body"
             self.gear[f] = []
-            if EAL.does_asset_exist(split):
+            if os.environ.get("OS_PIECES") and EAL.does_asset_exist(pieces_body):
+                # The fighter in pieces (import_fighter_pieces.py): the bare body, then each garment and gear piece over it.
+                mesh = EAL.load_asset(pieces_body)
+                build = ROSTER.get(key, "")
+                paths = [f"{PIECES}/Dobok/{build}/SK_Dobok_{build}_{p}" for p in ("Trousers", "Jacket", "Belt")]
+                paths += [f"{PIECES}/Gear/{build}/Hong/SK_Gear_{build}_{p}_Hong" if side == "Hong" and p in ("Protector", "Helmet")
+                          else f"{PIECES}/Gear/{build}/SK_Gear_{build}_{p}"
+                          for p in ("Protector", "Helmet", "Gloves", "FootGuards")]
+                self.gear[f] = [(EAL.load_asset(p), None) for p in paths
+                                if EAL.does_asset_exist(p) and (not ONLY_GEAR or any(g in p for g in ONLY_GEAR))]
+                self.log(f"{f}: pieces body and {len(self.gear[f])} pieces")
+            elif EAL.does_asset_exist(split):
                 # Separate assets (import_match_split.py): the body with the dobok, and the build's gear following it.
                 mesh = EAL.load_asset(split)
                 build = ROSTER.get(key, "")
@@ -218,6 +247,16 @@ class Capture:
                     self.jobs.append((f"{label}_{v}", unreal.Vector(x + dx, ROW_Y + dy, z), unreal.Vector(x, ROW_Y, 112), 50.0, label, t))
                 for v, (dx, dy, z) in CLOSE.items():
                     self.jobs.append((f"{label}_close_{v}", unreal.Vector(x + dx, ROW_Y + dy, z), unreal.Vector(x, ROW_Y, 140), 22.0, label, t))
+        # The arm push's assets, loaded here: the editor asset library refuses to run while the simulate session does.
+        self.arm_push = {}
+        for build in set(self.builds.values()) if USE_PIECES else ():
+            shell = f"{PIECES}/Gear/{build}/SM_Gear_{build}_ProtectorShell"
+            arms = f"{PIECES}/Gear/{build}/PA_Gear_{build}_ArmBodies"
+            if EAL.does_asset_exist(shell) and EAL.does_asset_exist(arms):
+                self.arm_push[build] = (EAL.load_asset(shell), EAL.load_asset(arms))
+        if USE_PIECES:
+            for stage in TRANSITION:   # made before the simulate session: assets cannot be duplicated while it runs
+                self.stage_clip(stage[0])
         rt = unreal.RenderingLibrary.create_render_target2d(world, W, H, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
         cam = actors.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(0, 0, 200), unreal.Rotator(0, 0, 0))
         c = cam.capture_component2d
@@ -243,11 +282,26 @@ class Capture:
             actor.set_actor_hidden_in_game(owner != label)
             if owner in self.builds:
                 actor.skeletal_mesh_component.set_component_tick_enabled(owner == label)
+                # A fighter shot earlier stands hidden in the same place: its protector shell would push this one's arms.
+                if owner != label and unreal.OpenStanceArmPush.is_arm_push_on(actor.skeletal_mesh_component):
+                    unreal.OpenStanceArmPush.disable_arm_push(actor.skeletal_mesh_component)
         c = self.by_label[label].skeletal_mesh_component
         for other, actor in self.by_label.items():
             if other.startswith(label + "__"):
                 actor.skeletal_mesh_component.set_leader_pose_component(c, True, False)
-        if ARM_CONTACT:
+        if USE_PIECES and label not in self.shown:
+            # The first shot of this fighter: walk it through the transition into the clip, then settle (step "transit").
+            self.shown.add(label)
+            shell, arms = self.arm_push.get(self.builds[label], (None, None))
+            if ARM_PUSH > 0 and shell and arms:
+                self.log(unreal.OpenStanceArmPush.enable_arm_push(c, shell, arms, ARM_PUSH))
+            elif ARM_PUSH > 0:
+                self.log(f"arm push: no shell or arm bodies for {self.builds[label]}")
+            self.stages = [(self.stage_clip(n), at, blend, hold) for n, at, blend, hold in TRANSITION]
+            self.stages.append((self.clips[label], t, GUARD_BLEND_S, 0.0))
+        elif USE_PIECES:
+            pass   # already in the pose: the cloth stays as it settled
+        elif ARM_CONTACT:
             anim = c.get_anim_instance()
             anim.set_protector_build(self.builds[label])
             anim.show_clip(self.clips[label], t, 0.0)
@@ -264,6 +318,37 @@ class Capture:
             c.set_position(t, False)
         self.cam.set_actor_location_and_rotation(loc, unreal.MathLibrary.find_look_at_rotation(loc, look), False, False)
         self.cam.capture_component2d.set_editor_property("fov_angle", fov)
+
+    def stage_clip(self, name):
+        """A transition stage's clip: AS_Mocap_<name>, or for REF a copy of a clip with no bone tracks (the reference pose;
+        the fighter animation blends only from a clip, and a scratch asset that is never saved)."""
+        if name not in self.stage_cache:
+            if name == "REF":
+                if EAL.does_asset_exist(REF_POSE):
+                    EAL.delete_asset(REF_POSE)
+                seq = EAL.duplicate_asset(f"{MOCAP}/AS_Mocap_Charyeot", REF_POSE)
+                try:
+                    controller = seq.get_editor_property("controller")
+                except Exception:
+                    controller = seq.controller
+                controller.remove_all_bone_tracks(False)
+                self.log(f"reference pose clip: {REF_POSE}")
+                self.stage_cache[name] = seq
+            else:
+                self.stage_cache[name] = EAL.load_asset(f"{MOCAP}/AS_Mocap_{name}")
+        return self.stage_cache[name]
+
+    def next_stage(self, now):
+        """Shows the next transition stage; returns False when the fighter is in its pose."""
+        if not self.stages:
+            return False
+        clip, at, blend, hold = self.stages.pop(0)
+        label = self.jobs[0][4]
+        anim = self.by_label[label].skeletal_mesh_component.get_anim_instance()
+        anim.show_clip(clip, at, blend)
+        self.log(f"stage {label} {clip.get_name()}@{at} blend {blend}")
+        self.until = now + blend + hold
+        return True
 
     def log_arm_in_shell(self, name, label, clip_time):
         """How deep each arm's sleeve or glove is inside the protector in this shot (UOpenStanceArmShellCheck), measured on
@@ -311,17 +396,21 @@ class Capture:
         elif self.state == "collect":
             self.collect()
             self.setup_job()
-            self.state, self.until = "shoot", now + SHOT_S
+            self.state, self.until = "transit", now
+        elif self.state == "transit":
+            if not self.next_stage(now):
+                self.state, self.until = "shoot", now + SHOT_S
         elif self.state == "shoot":
             job = self.jobs.pop(0)
             name = job[0]
             unreal.RenderingLibrary.export_render_target(self.world, self.rt, OUT, f"{name}.png")
-            self.log(f"shot {name}")
+            self.log(f"shot {name}" + (f" arm push {unreal.OpenStanceArmPush.describe_arm_push(self.by_label[job[4]].skeletal_mesh_component)}"
+                                       if USE_PIECES else ""))
             self.log_arm_in_shell(name, job[4], job[5])
             if not self.jobs:
                 return self.finish()
             self.setup_job()
-            self.until = now + SHOT_S
+            self.state, self.until = "transit", now
 
 
 _capture = Capture("quit" in sys.argv[1:])

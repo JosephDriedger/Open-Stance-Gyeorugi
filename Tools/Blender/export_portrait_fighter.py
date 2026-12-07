@@ -1,4 +1,4 @@
-"""Export a menu portrait fighter (prepare_portrait_fighter.py, then build_traditional_dobok.py --upto=5) for Unreal.
+"""Export a menu portrait fighter (prepare_portrait_fighter.py, then build_traditional_dobok.py --upto=belt) for Unreal.
 
     blender.exe -b <Portrait/<Kind>_<Sex>/Candidate.blend> -P export_portrait_fighter.py -- <out.fbx> [SkinTone=N ...]
 
@@ -185,6 +185,27 @@ if True:
         median = np.median(skin, axis=0) if len(skin) else np.full(3, .5)
         return linear_rgb(SKIN_ALBEDO[tone]) / np.maximum(median, 1e-4)
 
+    def fill_unpainted(linear, w, h):
+        """The suite's body texture is painted only where the uniform left skin showing (hands, feet, neck); the rest is
+        black. The bare body (--pieces) shows all of it: the unpainted texels take the fighter's median skin colour (the
+        tone's albedo after skin_gain), and the painted islands lose their dark anti-aliased rims and are feathered into it
+        over a few texels, so no seam or dark band shows where an island ends."""
+        def box(a, r):
+            pad = np.pad(a, ((r + 1, r), (r + 1, r)) + ((0, 0),) * (a.ndim - 2), mode='edge')
+            s = pad.cumsum(0).cumsum(1)
+            return (s[2 * r + 1:, 2 * r + 1:] - s[:-2 * r - 1, 2 * r + 1:] - s[2 * r + 1:, :-2 * r - 1] + s[:-2 * r - 1, :-2 * r - 1]) / (2 * r + 1) ** 2
+        img = linear.reshape(h, w, 3)
+        lum = img @ np.array([.2126, .7152, .0722])
+        skin = lum > .02
+        median = np.median(img[skin], axis=0) if skin.any() else np.full(3, .5)
+        painted = lum > .6 * float(median @ np.array([.2126, .7152, .0722]))
+        core = box(painted.astype(np.float32), 3) > .999           # the island shrunk by its rim
+        weight = np.clip(box(core.astype(np.float32), 4) * 2.0, 0, 1) * core   # feathered inside the island
+        weight = box(weight, 2)
+        out = img * weight[:, :, None] + median * (1 - weight[:, :, None])
+        print('SKIN FILLED', round(float(1 - painted.mean()), 3), 'of the body texture', flush=True)
+        return out.reshape(-1, 3)
+
     textures = out.parent / 'ExportTextures'
     (textures / 'Textures').mkdir(parents=True, exist_ok=True)
     for png in (build.OUT / 'Textures').glob('*.png'):
@@ -199,6 +220,8 @@ if True:
             if png.stem == 'M_Skin_Head':
                 linear = clean_upper_lids(linear, image.size[0], image.size[1])
             linear = linear * skin_gain(linear)
+            if png.stem == 'M_Skin_Body' and '--pieces' in args:
+                linear = fill_unpainted(linear, image.size[0], image.size[1])
             linear = np.clip(linear, 0, 1)
             pixels[:, :3] = np.where(linear <= .0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - .055)
             image.pixels = pixels.ravel()
@@ -273,7 +296,108 @@ def part_of(o):
     return 'Body'
 
 
-if '--split' in args:
+# --pieces: the match fighter as one asset per piece, each built in its own layer and worn over the ones under it: the
+# bare Body (body, head, hair, eyebrows; nothing hidden), the Trousers, the Jacket (with its skirt and collar band), the
+# Belt and each piece of gear. Every face is kept: no coverage masks, no faces removed; in the game the garments and the
+# protector are cloth that collides with the body under them (Tools/Unreal/setup_fighter_pieces.py).
+PIECES = ('Body', 'Trousers', 'Jacket', 'Belt', 'Protector', 'Helmet', 'Gloves', 'FootGuards')
+
+
+def piece_of(o):
+    n = o.name
+    if n == 'Pants' or n.startswith('Pants_'):
+        return 'Trousers'
+    if n == 'Jacket' or n.startswith('Jacket_'):
+        return 'Jacket'
+    if n.startswith('Belt'):
+        return 'Belt'
+    return part_of(o)
+
+
+if '--pieces' in args:
+    # Removed, not switched off: the coverage masks' show_render is driven by the rig's Wear_* switches, and the drivers
+    # turned them back on during export (the bare body came out with only its head, hands and feet). The .blend is not saved.
+    for o in bpy.data.objects:
+        for m in [m for m in o.modifiers if m.type == 'MASK']:
+            if o.animation_data:
+                for d in [d for d in o.animation_data.drivers if d.data_path.startswith(f'modifiers["{m.name}"]')]:
+                    o.animation_data.drivers.remove(d)
+            print('MASK REMOVED', o.name, m.name, flush=True)
+            o.modifiers.remove(m)
+    bpy.context.view_layer.update()
+    wanted = next((a.split('=', 1)[1].split(',') for a in args if a.startswith('--parts=')), PIECES)
+    # The bare body was cut along the garments' coverage lines (for the masks): ~800 vertices sit on a twin at the same
+    # place, each side of the cut with its own normals, and the cut showed as a dark line across the chest. Welded, with
+    # each welded vertex's normal the average of its corners', the skin shades as one surface.
+    import bmesh
+    body = bpy.data.objects.get('Body')
+    if body is not None and body.type == 'MESH' and 'Body' in wanted:
+        me = body.data
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        before = len(bm.verts)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0002)
+        welded = before - len(bm.verts)
+        bm.to_mesh(me)
+        bm.free()
+        if welded:
+            normals = [v.normal.copy() for v in me.vertices]
+            if me.has_custom_normals:
+                sums = [n * 0.0 for n in normals]
+                for loop in me.loops:
+                    sums[loop.vertex_index] += loop.normal
+                normals = [s.normalized() if s.length > 1e-8 else n for s, n in zip(sums, normals)]
+            me.normals_split_custom_set_from_vertices(normals)
+        print('BODY WELDED', welded, 'vertices', flush=True)
+    # The pieces that become cloth in Unreal (setup_fighter_pieces.py): its cloth builder refuses a section with a
+    # near-zero-area triangle (the protector's shoulder straps had slivers: rings 0.08 mm apart and collinear triangles
+    # of thin quads). An object with such triangles is triangulated (as the FBX would be) and the shortest edge of each
+    # triangle under 0.02 mm^2 collapsed, until none is left; nothing visible changes.
+    import bmesh
+    def slivers(bm):
+        return [f for f in bm.faces if f.calc_area() < 2e-8]
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or piece_of(o) not in ('Trousers', 'Jacket', 'Belt', 'Protector') or piece_of(o) not in wanted:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        before = len(bm.faces)
+        bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='BEAUTY', ngon_method='BEAUTY')
+        if not slivers(bm):
+            bm.free()
+            continue
+        for _ in range(20):
+            bad = slivers(bm)
+            if not bad:
+                break
+            edges = {min(f.edges, key=lambda e: e.calc_length()) for f in bad}
+            bmesh.ops.collapse(bm, edges=list(edges), uvs=True)
+        left = len(slivers(bm))
+        bm.to_mesh(o.data)
+        print('SLIVERS REMOVED', o.name, before, '->', len(bm.faces), 'triangles, left', left, flush=True)
+        bm.free()
+    # The trousers and jacket get one level of simple subdivision (shape unchanged, seams stay closed, weights
+    # interpolated): as cloth at the portrait resolution (~3,600 jacket vertices) every fold in the armpit of a raised
+    # arm came out as a few jagged facets. The belt and protector keep theirs.
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and piece_of(o) in ('Trousers', 'Jacket') and piece_of(o) in wanted and not o.hide_render:
+            sub = o.modifiers.new('PieceSubdivision', 'SUBSURF')
+            sub.subdivision_type = 'SIMPLE'
+            sub.levels = sub.render_levels = 1
+            while o.modifiers.find(sub.name) > 0:
+                o.modifiers.move(o.modifiers.find(sub.name), 0)
+            if o.get('PreserveExportShapeKeys'):
+                del o['PreserveExportShapeKeys']
+    bpy.context.view_layer.update()
+    every = build.meshes
+    for part in wanted:
+        build.meshes = lambda part=part: [o for o in every() if piece_of(o) == part]
+        path = Path(str(out).replace('{part}', part))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        build.export(rig, path, False)
+        print('PIECE EXPORTED', part, path, [o.name for o in build.meshes() if not o.hide_render], flush=True)
+    build.meshes = every
+elif '--split' in args:
     wanted = next((a.split('=', 1)[1].split(',') for a in args if a.startswith('--parts=')), PARTS)
     every = build.meshes
     for part in wanted:

@@ -18,8 +18,9 @@ struct OPENSTANCE_API FOpenStanceRoundTuning
 	/** The break between rounds (GDD 8.2: 1:00, skippable in local play). */
 	float BreakSeconds = 60.0f;
 
-	/** The opening ceremony before the first shi-jak: charyeot, kyeongrye, joon-bi. 0 starts play at once. */
-	float CeremonySeconds = 4.0f;
+	/** The opening ceremony before the first shi-jak: charyeot, kyeongrye, joon-bi, shi-jak, evenly spaced (a call every
+	 *  3 s at 9 s: at 4 s the calls ran into each other, user 2026-12-06). 0 starts play at once. */
+	float CeremonySeconds = 9.0f;
 
 	/** A fighter with this many gam-jeom in one round loses the round (WT Article 14, best of three). */
 	int32 RoundGamJeomLimit = 5;

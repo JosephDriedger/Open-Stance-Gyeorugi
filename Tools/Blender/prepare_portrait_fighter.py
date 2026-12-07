@@ -6,7 +6,7 @@ The body types (Compact, LeanTall, Stocky, Tall) share one base body and face. T
 are Medium with a width warp (shoulders, waist, hips, jaw, and for men a firmer brow and nose bridge) and their own hair
 and eyebrows (build_character_variations.py); this applies the same warp, scaled to the body type's height, and picks
 the hair and eyebrows through the rig's selectors. Every skinned mesh is warped together, so the dobok layers built on
-top afterwards (build_traditional_dobok.py --upto=5: trousers, jacket, skirt, collar, belt) fit the warped body. The
+top afterwards (build_traditional_dobok.py --upto=belt: the cut-pattern dobok, then the belt) fit the warped body. The
 protector, headgear, gloves and foot guards are switched off: the menu shows the fighter in uniform.
 """
 import json

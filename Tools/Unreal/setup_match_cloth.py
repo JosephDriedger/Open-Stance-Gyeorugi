@@ -11,6 +11,8 @@ the fighter's own belt section, since every build's dobok sits the same way on i
   jacket skirt (in Dobok_White_Cotton, merged with the jacket and trousers): from just under the band down to the
       hem, HEM_BELOW_BELT_TOP under the belt top, within the waist's width, it sways up to 4 cm.
   trouser hems (same section): the lowest 30% of the legs flap up to 3 cm.
+  Both dobok rules have a backstop: the cloth swings out from where the skinning puts it but never sinks behind it
+  (cloth cannot collide with the trousers in the same merged mesh, so the skirt sagged into them and its hem read as torn).
 Everything else (jacket body and sleeves, protector, helmet, gloves, foot guards) stays skinned.
 """
 import sys
@@ -28,9 +30,10 @@ HEM_BELOW_BELT_TOP = 17.8  # cm: the jacket hem under the belt top (all builds 1
 BIG = 1.0e5
 
 
-def rule(pin_z, free_z, max_cm, box_min=(-BIG, -BIG, -BIG), box_max=(BIG, BIG, BIG)):
+def rule(pin_z, free_z, max_cm, box_min=(-BIG, -BIG, -BIG), box_max=(BIG, BIG, BIG), backstop=False):
     r = unreal.OpenStanceClothRule()
     r.pin_z, r.free_z, r.max_distance = pin_z, free_z, max_cm
+    r.backstop = backstop
     r.box_min, r.box_max = unreal.Vector(*box_min), unreal.Vector(*box_max)
     return r
 
@@ -54,8 +57,8 @@ def setup(mesh, log=print):
     flap_top = trousers_low + 0.30 * (belt_top - trousers_low)
     r1 = Cloth.setup_section_cloth_rules(mesh, belt, phys, [rule(band_bottom, belt_low, 10.0)])
     r2 = Cloth.setup_section_cloth_rules(mesh, dobok, phys, [
-        rule(band_bottom - 1.0, hem, 4.0, (centre_x - half_waist, -BIG, hem - 1.0), (centre_x + half_waist, BIG, BIG)),
-        rule(flap_top, trousers_low, 3.0, (-BIG, -BIG, -BIG), (BIG, BIG, flap_top)),
+        rule(band_bottom - 1.0, hem, 4.0, (centre_x - half_waist, -BIG, hem - 1.0), (centre_x + half_waist, BIG, BIG), backstop=True),
+        rule(flap_top, trousers_low, 3.0, (-BIG, -BIG, -BIG), (BIG, BIG, flap_top), backstop=True),
     ])
     log("cloth", mesh.get_name(), f"belt top {belt_top:.1f} band bottom {band_bottom:.1f} tails to {belt_low:.1f} hem {hem:.1f}"
         f" waist +-{half_waist:.1f} trousers {trousers_low:.1f}-{flap_top:.1f} | belt: {r1} | dobok: {r2}")
