@@ -10,7 +10,8 @@ public class OpenStance : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
-			"AnimationCore",   // two-bone IK: head kicks reach the match's height (OpenStanceFighterAnimInstance)
+			"AnimationCore",
+			"PhysicsCore",   // the protector shell's grip on the arms (OpenStanceArmPush)   // two-bone IK: head kicks reach the match's height (OpenStanceFighterAnimInstance)
 			"InputCore",
 			"Slate",
 			"SlateCore",

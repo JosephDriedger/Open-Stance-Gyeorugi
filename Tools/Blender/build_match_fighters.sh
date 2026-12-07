@@ -2,7 +2,7 @@
 # Build the match fighters: every premade fighter (Tools/Blender/portrait_roster.json) in the full layered dobok with
 # its sparring gear, once per side (Chung blue, Hong red), on the rig the placeholder technique clips are authored on.
 #   1. per body type and sex: the portrait start file (prepare_portrait_fighter.py's warp and hair) with gloves and foot
-#      guards on, then build_traditional_dobok.py --upto=8 (protector fit, hip lift and hidden covered layers; no belt
+#      guards on, then build_traditional_dobok.py --upto=hidden (dobok, belt, protector fit, hip lift and hidden covered layers; no belt
 #      chain, whose bones are not on the production skeleton), then route_neck_weights.py (the head's neck follows
 #      neck_01/neck_02 instead of blending spine_04 straight to head), refine_match_weights.py (smooths the weights
 #      wherever the technique clips stretch the dobok), then build_protector.py (the WT chest protector modelled for
@@ -10,8 +10,8 @@
 #      back wings), hide_covered_layers.py, restore_uncovered_jacket.py (the jacket the protector does not cover gets
 #      its unpressed portrait shape back) and hide_covered_layers.py once more, add_protector_dents.py (bakes the
 #      jacket's fabric thickness), rigid_protector.py (the protector on spine_04 alone, the jacket it covers riding
-#      under it and the part wholly hidden removed, no dents) and add_jacket_shoulder_correctives.py (the game smooths
-#      the jacket's shoulder fold in the guards). The jacket otherwise keeps its own weights: reweighting it to the
+#      under it and the part wholly hidden removed, no dents). (add_jacket_shoulder_correctives.py is no longer run: its folds pinched
+#      the cut-pattern jacket at the shoulder blades and did not help it in the guards.) The jacket otherwise keeps its own weights: reweighting it to the
 #      protector or the sleeves (skin_protector_to_jacket.py, seat_jacket_sleeves.py) tore it into sheets in the guards.
 #      -> FinalRefinement/Match/<Kind>_<Sex>/Candidate.blend
 #      Then measure_protector_profile.py gives the game each build's protector shape (OpenStanceFighterAnimInstance).
@@ -23,8 +23,10 @@
 set -u
 ROOT=D:/Open-Stance-Gyeorugi
 BLENDER="$ROOT/Saved/Tools/Blender522/blender.exe"
-PORTRAIT=$ROOT/Resources/Models/FinalRefinement/Portrait
-OUT=$ROOT/Resources/Models/FinalRefinement/Match
+# PORTRAIT_OUT / MATCH_OUT=<folder> read the portraits from and write the match builds to other folders (a scratch check;
+# restore_uncovered_jacket.py finds the portrait as ../../Portrait/<build>/Candidate.blend from the match build).
+PORTRAIT=${PORTRAIT_OUT:-$ROOT/Resources/Models/FinalRefinement/Portrait}
+OUT=${MATCH_OUT:-$ROOT/Resources/Models/FinalRefinement/Match}
 STEP=${1:-both}
 shift || true
 BUILDS=${*:-Compact_Male Compact_Female LeanTall_Male LeanTall_Female Stocky_Male Stocky_Female Tall_Male Tall_Female}
@@ -42,7 +44,7 @@ bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=r'$dir/Work.blend', compress=True)
 " &&
                 MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Work.blend" --python-exit-code 1 \
-                    -P "$ROOT/Tools/Blender/build_traditional_dobok.py" -- "$dir" --upto=8 &&
+                    -P "$ROOT/Tools/Blender/build_traditional_dobok.py" -- "$dir" --upto=hidden &&
                 MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
                     -P "$ROOT/Tools/Blender/route_neck_weights.py" -- --save &&
                 MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
@@ -52,15 +54,13 @@ bpy.ops.wm.save_as_mainfile(filepath=r'$dir/Work.blend', compress=True)
                 MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
                     -P "$ROOT/Tools/Blender/hide_covered_layers.py" -- "$dir" &&
                 MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
-                    -P "$ROOT/Tools/Blender/restore_uncovered_jacket.py" -- --save &&
+                    -P "$ROOT/Tools/Blender/restore_uncovered_jacket.py" -- --save --all &&
                 MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
                     -P "$ROOT/Tools/Blender/hide_covered_layers.py" -- "$dir" &&
                 MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
                     -P "$ROOT/Tools/Blender/add_protector_dents.py" -- --save &&
                 MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
                     -P "$ROOT/Tools/Blender/rigid_protector.py" -- --save &&
-                MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
-                    -P "$ROOT/Tools/Blender/add_jacket_shoulder_correctives.py" -- --save &&
                 MSYS_NO_PATHCONV=1 "$BLENDER" -b "$dir/Candidate.blend" --python-exit-code 1 \
                     -P "$ROOT/Tools/Blender/add_blink_shapes.py" -- --save &&
                 echo "MATCH BODY DONE $target" || echo "MATCH BODY FAILED $target"

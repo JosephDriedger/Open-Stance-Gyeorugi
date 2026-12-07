@@ -1231,15 +1231,15 @@ void FOpenStanceMatchSim::StepRules(float DeltaSeconds)
 		{
 			return;   // Referee Mode: the referee player calls the ceremony and SHI-JAK (RefereeCall)
 		}
-		// The opening ceremony: charyeot (logged at the start), kyeongrye at a quarter, joon-bi at half, shi-jak at the end.
+		// The opening ceremony: charyeot (logged at the start), kyeongrye at a third, joon-bi at two thirds, shi-jak at the end.
 		const float Before = CeremonyElapsed;
 		CeremonyElapsed += DeltaSeconds;
 		const float Length = RoundRules.CeremonySeconds;
-		if (Before < Length * 0.25f && CeremonyElapsed >= Length * 0.25f)
+		if (Before < Length / 3.0f && CeremonyElapsed >= Length / 3.0f)
 		{
 			AddLog(EOpenStanceSide::Chung, TEXT("kyeongrye"));
 		}
-		if (Before < Length * 0.5f && CeremonyElapsed >= Length * 0.5f)
+		if (Before < Length * 2.0f / 3.0f && CeremonyElapsed >= Length * 2.0f / 3.0f)
 		{
 			AddLog(EOpenStanceSide::Chung, TEXT("joon-bi"));
 		}

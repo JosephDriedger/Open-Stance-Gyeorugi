@@ -19,6 +19,11 @@ public class OpenStanceEditorTools : ModuleRules
 			"SlateCore",
 			"UMG",
 			"RenderCore",
+			"PhysicsUtilities",
+			"Chaos",
+			"ChaosCloth",
+			"MeshDescription",
+			"StaticMeshDescription",
 		});
 	}
 }

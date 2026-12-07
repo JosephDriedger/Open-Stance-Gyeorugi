@@ -53,6 +53,8 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Combat/OpenStanceArmPush.h"
+#include "Engine/StaticMesh.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogOpenStanceCombat, Log, All);
 
@@ -72,6 +74,83 @@ namespace
 	TAutoConsoleVariable<int32> CVarInvertRightStickY(TEXT("os.InvertRightStickY"), 0,
 		TEXT("1 flips the right stick's Y axis before the greybox reads it, if the controller path reports up as negative. The View button toggles it and saves the choice."), ECVF_Default);
 
+	TAutoConsoleVariable<int32> CVarFighterPieces(TEXT("os.FighterPieces"), 1,
+		TEXT("1: a fighter whose pieces are built (Tools/Unreal/import_fighter_pieces.py) is spawned as the bare animated body with its ")
+		TEXT("trousers, jacket, belt and gear as separate components; the garments and trunk protector are cloth that collides with ")
+		TEXT("the real surfaces under them, and the arm solver is off. 0: the older split or merged match fighter."),
+		ECVF_Default);
+
+	// Off by default (2026-12-06): in every match guard the push lifted both elbows to shoulder height and shook the arms
+	// (hands at 800-950 cm/s while holding a guard), with the shell's collision as the trigger (no flare with it off) and no
+	// change from stiffer drives, no friction, a hull shell or upper arms not colliding. The anim solver
+	// (os.PiecesArmRest) keeps the fists in front of the protector instead.
+	TAutoConsoleVariable<int32> CVarFighterArmPush(TEXT("os.FighterArmPush"), 0,
+		TEXT("1: a fighter in pieces has its arms pushed off its trunk protector by physics (UOpenStanceArmPush: the arms are rigid ")
+		TEXT("bodies driven to the clip, the protector's shell a collider on spine_04). 0: the arms play the clips, rested on ")
+		TEXT("the protector by the anim solver (os.PiecesArmRest)."));
+
+	// The clips put the guards' fists inside a protector (they were captured without one); the push alone could only lift
+	// them out over its top, so every guard came out with the elbows up at shoulder height. The anim solver first rests the
+	// fists in front of the build's protector (RestArmsOnProtector, its measured profile), and the push only settles contact.
+	TAutoConsoleVariable<int32> CVarPiecesArmRest(TEXT("os.PiecesArmRest"), 1,
+		TEXT("1: a fighter in pieces also gets its build's protector profile, so the anim solver puts the fists in front of the ")
+		TEXT("protector before the arm push. 0: the push gets the clip's own arms."));
+
+	/** Fighters whose arm push could not be turned on (assets missing): not tried again every tick. */
+	TSet<TWeakObjectPtr<const USkeletalMeshComponent>> ArmPushFailed;
+
+	/** Whether the fighter wears its protector as a piece of its own (Pieces/Gear). */
+	bool FighterIsInPieces(const USkeletalMeshComponent* Body)
+	{
+		TArray<USkeletalMeshComponent*> Parts;
+		if (AActor* Owner = Body ? Body->GetOwner() : nullptr)
+		{
+			Owner->GetComponents<USkeletalMeshComponent>(Parts);
+		}
+		return Parts.ContainsByPredicate([](const USkeletalMeshComponent* Part)
+		{
+			return Part->GetFName() == TEXT("FighterProtector") && Part->GetSkeletalMeshAsset()
+				&& Part->GetSkeletalMeshAsset()->GetPathName().Contains(TEXT("/Pieces/Gear/"));
+		});
+	}
+
+	/** The arm push on or off for a fighter in pieces: its build from the protector it wears (Pieces/Gear/<Build>/...). */
+	FString SetPiecesArmPush(USkeletalMeshComponent* Body, bool bOn)
+	{
+		AActor* Owner = Body ? Body->GetOwner() : nullptr;
+		if (!Owner)
+		{
+			return TEXT("no body");
+		}
+		if (!bOn || CVarFighterArmPush.GetValueOnGameThread() == 0)
+		{
+			UOpenStanceArmPush::DisableArmPush(Body);
+			return TEXT("arm push off");
+		}
+		TArray<USkeletalMeshComponent*> Parts;
+		Owner->GetComponents<USkeletalMeshComponent>(Parts);
+		FString Build;
+		for (const USkeletalMeshComponent* Part : Parts)
+		{
+			const USkeletalMesh* Mesh = Part->GetSkeletalMeshAsset();
+			const FString Path = Mesh ? Mesh->GetPathName() : FString();
+			const int32 At = Path.Find(TEXT("/Pieces/Gear/"));
+			if (Part->GetFName() == TEXT("FighterProtector") && At != INDEX_NONE)
+			{
+				Path.Mid(At + 13).Split(TEXT("/"), &Build, nullptr);
+			}
+		}
+		if (Build.IsEmpty())
+		{
+			return TEXT("arm push: no protector in pieces");
+		}
+		const FString Folder = FString::Printf(TEXT("/Game/Characters/Fighters/Pieces/Gear/%s/"), *Build);
+		UStaticMesh* Shell = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%sSM_Gear_%s_ProtectorShell.SM_Gear_%s_ProtectorShell"), *Folder, *Build, *Build),
+			nullptr, LOAD_NoWarn | LOAD_Quiet);
+		UPhysicsAsset* Arms = LoadObject<UPhysicsAsset>(nullptr, *FString::Printf(TEXT("%sPA_Gear_%s_ArmBodies.PA_Gear_%s_ArmBodies"), *Folder, *Build, *Build),
+			nullptr, LOAD_NoWarn | LOAD_Quiet);
+		return UOpenStanceArmPush::EnableArmPush(Body, Shell, Arms, 1.0f);
+	}
 	TAutoConsoleVariable<int32> CVarGreyboxAutoStart(TEXT("os.GreyboxAutoStart"), 1,
 		TEXT("1 starts the greybox when Play begins on any map except the main menu, so no console command is needed; 0 leaves it to os.Greybox."), ECVF_Default);
 
@@ -782,9 +861,13 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 		// (Tools/Unreal/import_match_split.py). Otherwise the older single mesh with everything in the side's colour.
 		const FString Key = Roster.IsValidIndex(RosterIndex) ? OpenStanceMenuContent::GetPortraitKey(Roster[RosterIndex]) : FString();
 		const FString Build = Roster.IsValidIndex(RosterIndex) ? MatchBuildKey(Roster[RosterIndex]) : FString();
-		USkeletalMesh* SplitBody = Key.IsEmpty() ? nullptr
+		// The fighter as pieces (Tools/Unreal/import_fighter_pieces.py): the bare body the animation drives, and each
+		// garment and gear piece its own mesh worn over it.
+		USkeletalMesh* PiecesBody = Key.IsEmpty() || CVarFighterPieces.GetValueOnGameThread() == 0 ? nullptr
+			: LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/Characters/Fighters/Pieces/%s/SK_Fighter_%s_Body.SK_Fighter_%s_Body"), *Key, *Key, *Key), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		USkeletalMesh* SplitBody = Key.IsEmpty() || PiecesBody ? nullptr
 			: LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/Characters/Fighters/Match/%s/SK_Match_%s_Body.SK_Match_%s_Body"), *Key, *Key, *Key), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		USkeletalMesh* MatchMesh = SplitBody ? SplitBody : Key.IsEmpty() ? nullptr
+		USkeletalMesh* MatchMesh = PiecesBody ? PiecesBody : SplitBody ? SplitBody : Key.IsEmpty() ? nullptr
 			: LoadObject<USkeletalMesh>(nullptr, *MatchFighterPath(Key, Fighter), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		AActor* Actor = BodyActors[Fighter];
 		USceneComponent* Pivot = NewObject<USceneComponent>(Actor, TEXT("FighterPivot"));
@@ -806,8 +889,9 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 		if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
 		{
 			Anim->ShowClip(StanceAnimation, 0.0f, 0.0f);
-			// The match fighter's arms rest on its build's chest protector (each build has its own fit).
-			if (MatchMesh)
+			// The match fighter's arms rest on its build's chest protector (each build has its own fit). Not for a fighter
+			// in pieces: its clips play as captured and the protector, as cloth, is pushed by the arms instead.
+			if (MatchMesh && (!PiecesBody || CVarPiecesArmRest.GetValueOnGameThread() != 0))
 			{
 				Anim->SetProtectorProfile(OpenStanceProtectorProfiles::Find(MatchBuildKey(Roster[RosterIndex])));
 			}
@@ -827,7 +911,44 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 			Part->SetLeaderPoseComponent(Body);
 			return Part;
 		};
-		if (SplitBody)
+		if (PiecesBody)
+		{
+			// Worn in order, each over the last: trousers, jacket (skirt and collar), belt, then the gear; Hong wears the red
+			// protector and helmet. The cloth on each (setup_fighter_pieces.py) collides with the pieces under it.
+			static const TCHAR* const Garments[] = { TEXT("Trousers"), TEXT("Jacket"), TEXT("Belt") };
+			for (const TCHAR* Part : Garments)
+			{
+				const FString Name = FString::Printf(TEXT("SK_Dobok_%s_%s"), *Build, Part);
+				USkeletalMesh* Garment = LoadObject<USkeletalMesh>(nullptr,
+					*FString::Printf(TEXT("/Game/Characters/Fighters/Pieces/Dobok/%s/%s.%s"), *Build, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				Follower(Garment, *FString::Printf(TEXT("Fighter%s"), Part));
+				UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %s %s %s %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), *Key, Part,
+					Garment ? *Garment->GetPathName() : TEXT("missing"));
+			}
+			static const TCHAR* const GearParts[] = { TEXT("Protector"), TEXT("Helmet"), TEXT("Gloves"), TEXT("FootGuards") };
+			for (const TCHAR* Part : GearParts)
+			{
+				const bool bHongColour = Fighter == 1 && (FCString::Strcmp(Part, TEXT("Protector")) == 0 || FCString::Strcmp(Part, TEXT("Helmet")) == 0);
+				const FString Name = FString::Printf(TEXT("SK_Gear_%s_%s%s"), *Build, Part, bHongColour ? TEXT("_Hong") : TEXT(""));
+				USkeletalMesh* Gear = LoadObject<USkeletalMesh>(nullptr,
+					*FString::Printf(TEXT("/Game/Characters/Fighters/Pieces/Gear/%s/%s%s.%s"), *Build, bHongColour ? TEXT("Hong/") : TEXT(""), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				Follower(Gear, *FString::Printf(TEXT("Fighter%s"), Part));
+				UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %s %s %s %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), *Key, Part,
+					Gear ? *Gear->GetPathName() : TEXT("missing"));
+			}
+			// The arms must start outside the protector's shell, so the fighter stands at charyeot (arms down at its sides)
+			// and the match's first clip blends in from there, the arms pushed off the shell on the way.
+			if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
+			{
+				if (UAnimSequenceBase* Charyeot = MotionClip(TEXT("Charyeot")))
+				{
+					Anim->ShowClip(Charyeot, 0.0f, 0.0f);
+				}
+			}
+			UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %s %s ArmPush %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), *Key,
+				*SetPiecesArmPush(Body, true));
+		}
+		else if (SplitBody)
 		{
 			// The build's sparring gear, each piece its own asset following the body's pose, by build and side alone
 			// (OpenStanceMatchGear): Hong wears the red protector and helmet.
@@ -989,8 +1110,8 @@ UAnimSequenceBase* UOpenStanceCombatDebugSubsystem::PickMotionClip(int32 Index, 
 		GuardView[Index].Change = nullptr;
 	};
 
-	// The opening ceremony, timed to the referee's commands (OpenStanceMatchSim: charyeot, kyeongrye at a quarter,
-	// joon-bi at half, shi-jak at the end): attention, the bow, the ready stance, and into the guard on shi-jak.
+	// The opening ceremony, timed to the referee's commands (OpenStanceMatchSim: charyeot, kyeongrye at a third,
+	// joon-bi at two thirds, shi-jak at the end): attention, the bow, the ready stance, and into the guard on shi-jak.
 	if (Sim.Match.State == EOpenStanceMatchState::Ready)
 	{
 		View.OneShot = nullptr;
@@ -1001,7 +1122,7 @@ UAnimSequenceBase* UOpenStanceCombatDebugSubsystem::PickMotionClip(int32 Index, 
 		UAnimSequenceBase* Bow = MotionClip(TEXT("Bow"));
 		UAnimSequenceBase* Joonbi = MotionClip(TEXT("Joonbi"));
 		UAnimSequenceBase* ToGuard = MotionClip(TEXT("Joonbi_ToGuard"));
-		const float BowStart = 0.25f * Length;
+		const float BowStart = Length / 3.0f;
 		const float BowLength = Bow ? Bow->GetPlayLength() : 0.0f;
 		const float IntoGuard = 0.9f;   // the step into the guard, from just before Joonbi_ToGuard's event, ends on shi-jak
 		OutBlend = BlendCeremony;
@@ -1262,6 +1383,8 @@ bool UOpenStanceCombatDebugSubsystem::StartRagdoll(int32 Index, const FOpenStanc
 	{
 		return false;
 	}
+	// A fighter in pieces: its arms' physics gives way to the whole ragdoll (back on at the get-up).
+	SetPiecesArmPush(Body, false);
 	// The mat to land on.
 	if (!FallFloor)
 	{
@@ -1393,6 +1516,11 @@ void UOpenStanceCombatDebugSubsystem::StartGetUp(int32 Index, const FOpenStanceF
 		Anim->SetPoseSnapshot(Local, 0.45f);
 		Anim->ShowClip(GetUp, 0.0f, 0.0f);
 	}
+	// Lying where the ragdoll left it, its arms are clear of the protector: the push comes back on for the get-up.
+	if (FighterIsInPieces(Body))
+	{
+		SetPiecesArmPush(Body, true);
+	}
 	// The fighter stands up where it fell.
 	const FVector PivotAt = Pivot->GetComponentLocation();
 	Sim.Fighters[Index].Motion.Position = FVector2D(PivotAt.X - Origin.X, PivotAt.Y - Origin.Y);
@@ -1415,6 +1543,10 @@ void UOpenStanceCombatDebugSubsystem::EndFall(int32 Index)
 		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Body->AttachToComponent(FighterPivots[Index], FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator(0.0, -90.0, 0.0));
+		if (FighterIsInPieces(Body))
+		{
+			SetPiecesArmPush(Body, true);
+		}
 	}
 	Fall = FFallView();
 }
@@ -1933,7 +2065,31 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 		Time = Time / FMath::Max(Clip->GetPlayLength(), 0.01f) * Mirrored->GetPlayLength();
 		Clip = Mirrored;
 	}
-	Body->SetRelativeScale3D(FVector(bMirror && !Mirrored ? -1.0 : 1.0, 1.0, 1.0));
+	const bool bFlipped = bMirror && !Mirrored;
+	if (FighterIsInPieces(Body) && !FallView[Index].bRagdoll)
+	{
+		// The arm push cannot run under a negative scale: off while the fighter is flipped, back on when it is not.
+		const bool bPushOn = UOpenStanceArmPush::IsArmPushOn(Body);
+		if (bFlipped && bPushOn)
+		{
+			SetPiecesArmPush(Body, false);
+			UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %d ArmPush off while flipped (physics state %d)"), Index, Body->IsPhysicsStateCreated() ? 1 : 0);
+		}
+		Body->SetRelativeScale3D(FVector(bFlipped ? -1.0 : 1.0, 1.0, 1.0));
+		if (!bFlipped && !bPushOn && CVarFighterArmPush.GetValueOnGameThread() != 0 && !ArmPushFailed.Contains(Body))
+		{
+			const FString Result = SetPiecesArmPush(Body, true);
+			if (Result.StartsWith(TEXT("ERROR")) || Result.StartsWith(TEXT("arm push:")))
+			{
+				ArmPushFailed.Add(Body);
+			}
+			UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %d ArmPush %s"), Index, *Result);
+		}
+	}
+	else
+	{
+		Body->SetRelativeScale3D(FVector(bFlipped ? -1.0 : 1.0, 1.0, 1.0));
+	}
 	UpdateTechniqueTravel(Index, Base, Fighter, bPlayingOut ? &PlayOut[Index].Attack : Attack, bMirror && !Mirrored);
 	if (UOpenStanceFighterAnimInstance* Anim = Cast<UOpenStanceFighterAnimInstance>(Body->GetAnimInstance()))
 	{
@@ -2704,6 +2860,20 @@ void UOpenStanceCombatDebugSubsystem::UpdateCamera(float DeltaTime)
 	}
 	if (CameraTwo)
 	{
+		// The screen splits only while the round is on (from shi-jak, through stops and breaks): the opening ceremony
+		// and the final bow play on one full screen (user 2026-12-06: "only split when the match starts, not when they bow").
+		const EOpenStanceMatchState State = Sim.Match.State;
+		const bool bSplit = State == EOpenStanceMatchState::Running || State == EOpenStanceMatchState::Stopped
+			|| State == EOpenStanceMatchState::RoundBreak;
+		if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+		{
+			if (Viewport->IsSplitscreenForceDisabled() == bSplit)
+			{
+				Viewport->SetForceDisableSplitscreen(!bSplit);
+			}
+		}
+		Director.Tuning.AspectRatio = DirectorTwo.Tuning.AspectRatio = bSplit ? 8.0f / 9.0f : 16.0f / 9.0f;
+		Director.Tuning.MaxFieldOfViewDeg = DirectorTwo.Tuning.MaxFieldOfViewDeg = bSplit ? 95.0f : 80.0f;
 		// Player 2's half of the split screen: the same shots, framed from behind player 2's fighter.
 		DriveCamera(CameraTwo, DirectorTwo, 1 - PlayerIndex, DeltaTime);
 	}

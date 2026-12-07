@@ -17,6 +17,9 @@ Lateral from clavicle_l to clavicle_r, Forward square to both, the fighter's +Y)
     the way it did;
   - the upper arm, forearm and hand turn by the change; the hand keeps its grip on the forearm, the forearm's twist
     bones (set by fix_mocap_twist.py) stay as they were.
+In the Mixed clips the lead arm (the other one) then goes low and forward too, its hand low in front of the hip, past the
+protector (LEAD_TARGET), the same offset every frame, as the user asked from the reference footage
+(2026-12-06); the clavicle is left alone.
 Writes the upper arm, forearm and hand tracks and saves (Perforce: check the assets out first). With `dry` it only
 reports. A clip whose hand is already within 1 cm of its target is left alone, so running it again is safe; the mocap
 import (import_mocap_takes.py) runs it on these clips whenever it re-imports them. Log: Saved/Logs/lower_guard_arm.txt.
@@ -36,6 +39,8 @@ CLIPS = [a for a in sys.argv[1:] if a not in ("dry", "quit")] or DEFAULT_CLIPS
 
 
 LOWERED = ("Mixed", "Cross")   # the guards whose cross-body forearm goes across the belly
+LEAD_LOW = ("Mixed",)          # the guards whose lead hand goes low and forward (user, 2026-12-06, from the reference footage)
+LEAD_TARGET = (14.0, -15.0, 26.0)   # cm from spine_04: out to its own side, down, forward (past the protector's front)
 
 
 def lowered_end(name):
@@ -166,7 +171,41 @@ def fix(name):
     # shoulder's roll would be added again, so it is left alone.
     if length((du, df, dl)) < 1.0:
         log(f"{name}: already lowered, left as it is")
+    elif not write(anim, name, side, du, df, dl, PROTRACT, SHOULDER_DROP):
+        return False
+    return lower_lead(name, anim, "r" if side == "l" else "l") if any(g in name for g in LEAD_LOW) else True
+
+
+def hand_in_torso(anim, t, side):
+    pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, t, unreal.AnimPoseEvaluationOptions())
+    get = lambda b: unreal.AnimPoseExtensions.get_bone_pose(pose, b, WORLD)
+    o, up, lat, fwd = frame(get)
+    h = sub(loc(get("hand_" + side)), o)
+    return dot(h, lat), dot(h, up), dot(h, fwd)
+
+
+def lower_lead(name, anim, side):
+    """The Mixed guard's lead hand goes low and forward (the reference footage: the lead arm low in front of the hip,
+    the rear forearm across the belly): to LEAD_TARGET in the torso frame, the same offset every frame."""
+    tl = LEAD_TARGET[0] * (-1.0 if side == "l" else 1.0)
+    tu, tf = LEAD_TARGET[1], LEAD_TARGET[2]
+    t0 = anim.get_play_length() if lowered_end(name) == "end" else 0.0
+    hl, hu, hf = hand_in_torso(anim, t0, side)
+    du, df, dl = tu - hu, tf - hf, tl - hl
+    log(f"{name}: lead arm {side}: hand lat {hl:.1f} up {hu:.1f} fwd {hf:.1f} -> lat {tl:.1f} up {tu:.1f} fwd {tf:.1f}")
+    if length((du, df, dl)) < 1.0:
+        log(f"{name}: lead already lowered, left as it is")
         return True
+    return write(anim, name, side, du, df, dl, 0.0, 0.0)
+
+
+def write(anim, name, side, du, df, dl, protract, drop):
+    """Moves side's hand by (du up, df forward, dl lateral) in the torso frame every frame (weighted for guard changes),
+    the clavicle rounding the shoulder forward by protract and down by drop, re-solves the arm and saves."""
+    nkeys = unreal.AnimationLibrary.get_num_keys(anim)
+    length_s = anim.get_play_length()
+    opts = unreal.AnimPoseEvaluationOptions()
+    upper, lower, hand, clav = f"upperarm_{side}", f"lowerarm_{side}", f"hand_{side}", f"clavicle_{side}"
     tracks = {b: ([], [], []) for b in (clav, upper, lower, hand)}
     worst = 0.0
     for i in range(nkeys):
@@ -179,7 +218,7 @@ def fix(name):
         w = weight(name, t / max(length_s, 1e-6))
         target = add(add(add(h0, mul(up, du * w)), mul(fwd, df * w)), mul(lat, dl * w))
         # the clavicle turns the shoulder forward and down; the arm goes with it
-        qc = q_between(sub(s0, c), add(sub(s0, c), mul(sub(mul(fwd, PROTRACT), mul(up, SHOULDER_DROP)), w)))
+        qc = q_between(sub(s0, c), add(sub(s0, c), mul(sub(mul(fwd, protract), mul(up, drop)), w)))
         s = add(c, qrot(qc, sub(s0, c)))
         e = add(s, qrot(qc, sub(e0, s0)))
         hpos = add(e, qrot(qc, sub(h0, e0)))

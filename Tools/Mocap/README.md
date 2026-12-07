@@ -11,6 +11,7 @@ Run from the repo root, in this order. Each step only reads the step before it.
 | 4. Retarget | `py -I Tools/Mocap/retarget_takes.py [--jobs 6] [Clip ...]` (MotionBuilder 2027 mobupy) | `Retarget/<Clip>[_Mirror]_Baked.fbx`, reports, `retarget_takes_summary.json` |
 | 5. Import | `UnrealEditor-Cmd ... -ExecCmds="py Tools/Unreal/import_mocap_takes.py quit"` | `/Game/Animation/Mocap/AS_Mocap_<Clip>[_Mirror]` with root curves |
 | 6. Untwist | `... -ExecCmds="py Tools/Unreal/fix_mocap_twist.py quit"` (all AS_Mocap clips, guards too; safe to rerun) | knees and elbows as hinges, twist bones, fists |
+| 6b. Bow | `... -ExecCmds="py Tools/Unreal/fix_bow_arms.py quit"` (Bow, Bow_Mirror; safe to rerun) | lean eased to 27 degrees, arms along the sides to the outer thighs |
 | 7. Check twist | `... -ExecCmds="py Tools/Unreal/check_mocap_twist.py quit"` | `Saved/Logs/check_mocap_twist.txt` |
 | 8. Look | `import_mocap_takes.py verify` then `py -I Tools/Mocap/draw_clip_strips.py`; `Tools/Unreal/capture_mocap_clips.py [Clip ...] [hands] [tag=x]` | `Saved/Screenshots/MocapClips/` (filmstrips, foot slide, in-engine shots) |
 | 9. Video | `py -I Tools/Mocap/make_showcase_video.py --record` (game offscreen, `os.PlayShowcase`, 1080p 60 fps) | `Saved/Videos/Mocap_Showcase.mp4` |
