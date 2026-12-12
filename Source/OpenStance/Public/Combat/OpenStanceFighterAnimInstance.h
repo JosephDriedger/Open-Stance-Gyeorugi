@@ -92,7 +92,8 @@ public:
 	/** Where the opponent's body is, for the kick's contact stop (SetKickContact). Component space, cm. */
 	struct FKickContact
 	{
-		bool bValid = false;
+		bool bValid = false;                      // a kick is showing: the stop and the aim below apply
+		bool bLegs = false;                       // Leg, LegRadius, OwnLegRadius and Opponent are filled (whenever the opponent shows, kick or not)
 		FVector TrunkAxis = FVector::ZeroVector;   // a point on the protector's vertical axis (the spine)
 		float TrunkRadius = 0.0f;                 // protector radius plus the foot guard's
 		float BeltZ = 0.0f;                       // below this the foot is not stopped (legs pass legs)
@@ -101,9 +102,12 @@ public:
 		float HeadRadius = 0.0f;                  // head ball radius plus the foot guard's
 		FVector BodyAim = FVector::ZeroVector;    // where a body kick aims: the protector's front (KickTarget_Body)
 		float AimRadius = 0.0f;                   // how far from BodyAim the ankle stops (half the foot guard)
-		FVector Leg[2][3];                        // each leg's thigh, calf and foot bones: below the belt the foot passes beside them
+		FVector Leg[2][4];                        // each leg's thigh, calf, foot and ball bones: below the belt the foot passes beside them
 		float ThighRadius = 0.0f;                 // thigh capsule radius plus half the foot guard
 		float ShinRadius = 0.0f;                  // shin capsule radius plus half the foot guard
+		float LegRadius[3] = {};                  // the opponent's thigh, shin and foot as the dobok trousers make them, from the bones
+		float OwnLegRadius[3] = {};               // this fighter's own: two legs stay these two apart (KeepLegClear)
+		FVector Opponent = FVector::ZeroVector;   // the opponent's pelvis: a leg in theirs swings back away from it
 	};
 
 	/**
@@ -182,6 +186,11 @@ public:
 
 	/** The most the arm contact moves an elbow or a hand (cm). */
 	static constexpr float ArmContactCapCm = 35.0f;
+
+	/** An arm hangs (attention, the bow) when its hand is this far below the protector's front hem (cm) and its elbow below
+	 *  the shoulder: it then only swings out sideways off the shell, straight, at most ArmHangSwingMaxDegrees. */
+	static constexpr float ArmHangBelowHemCm = 5.0f;
+	static constexpr int32 ArmHangSwingMaxDegrees = 15;
 
 	/** The arms' push off the protector eases to each frame's need over about this (seconds), so it cannot step. */
 	static constexpr float ArmContactEaseSeconds = 0.05f;

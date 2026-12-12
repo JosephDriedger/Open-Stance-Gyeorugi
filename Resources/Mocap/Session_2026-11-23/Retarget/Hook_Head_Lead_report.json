@@ -1,6 +1,6 @@
 {
   "fighter": "D:\\Open-Stance-Gyeorugi\\Saved\\MotionBuilder\\Fighter_Skeleton_2.fbx",
-  "fighter_sha256": "5666b2b7d907ca1aec532baeba769b45d96a1e992d80600c5d200e63994c4024",
+  "fighter_sha256": "455702274817e5e9a0db4897ee3a01e9fc07d83ec240048d2739fddcf0630d4e",
   "calibration": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_13_03.c3d",
   "trial": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Hook_Head_Lead.c3d",
   "plot_fps": 60,
@@ -265,17 +265,17 @@
   "lowest_ball_height_cm": 1.02,
   "bone_vs_marker_distance": {
     "pelvis": {
-      "median_cm": 18.0,
-      "p95_cm": 18.8,
+      "median_cm": 16.7,
+      "p95_cm": 18.7,
       "max_cm": 18.9
     },
     "head": {
-      "median_cm": 4.6,
+      "median_cm": 5.5,
       "p95_cm": 18.0,
       "max_cm": 18.4
     },
     "foot_l": {
-      "median_cm": 3.0,
+      "median_cm": 3.1,
       "p95_cm": 3.5,
       "max_cm": 3.5
     },
@@ -285,26 +285,26 @@
       "max_cm": 8.4
     },
     "hand_l": {
-      "median_cm": 5.6,
+      "median_cm": 6.2,
       "p95_cm": 11.4,
       "max_cm": 12.0
     },
     "hand_r": {
-      "median_cm": 9.4,
-      "p95_cm": 11.2,
-      "max_cm": 11.8
+      "median_cm": 10.3,
+      "p95_cm": 11.8,
+      "max_cm": 13.0
     }
   },
   "left_right_swapped_samples": 0,
   "samples_checked": 25,
   "foot_bone_height_cm": {
     "l": {
-      "min": 9.5,
-      "median": 10.1
+      "min": 9.3,
+      "median": 10.3
     },
     "r": {
       "min": 8.7,
-      "median": 118.9
+      "median": 84.3
     }
   },
   "worst_foot_frame_120hz": 416,
@@ -334,9 +334,9 @@
       4.6
     ],
     "pelvis_end_cm": [
-      11.0,
-      84.6,
-      13.7
+      14.7,
+      81.0,
+      11.7
     ]
   },
   "fighter_unchanged": true

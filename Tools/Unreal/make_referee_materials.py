@@ -31,12 +31,14 @@ OFFICIALS = "/Game/Characters/Officials"
 EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
-LOG = open(f"{REPO}/Saved/Logs/make_referee_materials.txt", "w", encoding="utf-8")
+# Also imported by create_fighter_metahumans.py for save_material / persistent_texture: the referee run is under __main__.
+LOG = open(f"{REPO}/Saved/Logs/make_referee_materials.txt", "w", encoding="utf-8") if __name__ == "__main__" else None
 
 
 def log(*parts):
-    LOG.write(" ".join(str(p) for p in parts) + "\n")
-    LOG.flush()
+    if LOG:
+        LOG.write(" ".join(str(p) for p in parts) + "\n")
+        LOG.flush()
 
 
 COPY_FOLDER = f"{OFFICIALS}/Materials/Tools"
@@ -77,7 +79,7 @@ def copy_material(kind):
     return m
 
 
-def persistent_texture(tex, folder, name, referee_name, map_name):
+def persistent_texture(tex, folder, name, referee_name, map_name, png_root="RefereeTextures"):
     """The transient texture tex saved as folder/name: drawn into a render target and imported from a PNG."""
     compression = tex.get_editor_property("compression_settings")
     if compression == unreal.TextureCompressionSettings.TC_NORMALMAP:
@@ -93,7 +95,7 @@ def persistent_texture(tex, folder, name, referee_name, map_name):
     mid = unreal.MaterialLibrary.create_dynamic_material_instance(world, copy_material(kind))
     mid.set_texture_parameter_value("Tex", tex)
     unreal.RenderingLibrary.draw_material_to_render_target(world, rt, mid)
-    out_dir = f"{REPO}/Saved/RefereeTextures/{referee_name}"
+    out_dir = f"{REPO}/Saved/{png_root}/{referee_name}"
     os.makedirs(out_dir, exist_ok=True)
     unreal.RenderingLibrary.export_render_target(world, rt, out_dir, f"{map_name}.png")
     png = f"{out_dir}/{map_name}.png"
@@ -121,8 +123,9 @@ def persistent_texture(tex, folder, name, referee_name, map_name):
     return copy
 
 
-def save_material(mid, folder, name, textures):
-    """A MaterialInstanceConstant that reproduces mid: its parent, and every parameter it overrides."""
+def save_material(mid, folder, name, textures, owner=None, prefix="T_Referee"):
+    """A MaterialInstanceConstant that reproduces mid: its parent, and every parameter it overrides. Synthesized
+    textures are saved once each (textures caches them) as <prefix>_<owner>_<map> (owner: the referee by default)."""
     path = f"{folder}/{name}"
     if EAL.does_asset_exist(path):
         EAL.delete_asset(path)
@@ -140,8 +143,9 @@ def save_material(mid, folder, name, textures):
             if map_name not in SAVED_MAPS:
                 continue   # an animated delta: the parent's default
             if key not in textures:
-                referee_name = folder.rsplit("_", 1)[1]
-                textures[key] = persistent_texture(tex, folder, f"T_Referee_{referee_name}_{map_name}", referee_name, map_name)
+                referee_name = owner or folder.rsplit("_", 1)[1]
+                textures[key] = persistent_texture(tex, folder, f"{prefix}_{referee_name}_{map_name}", referee_name, map_name,
+                                                   "RefereeTextures" if prefix == "T_Referee" else "FighterTextures")
             tex = textures[key]
             if not tex:
                 continue
@@ -189,13 +193,14 @@ def referee(sub, name):
     return ok
 
 
-try:
-    sub = unreal.get_editor_subsystem(unreal.MetaHumanCharacterEditorSubsystem)
-    results = {n: referee(sub, n) for n in NAMES}
-    log("DONE", results)
-except Exception:
-    log("ERROR\n" + traceback.format_exc())
-finally:
-    LOG.close()
-    if "quit" in sys.argv[1:]:
-        unreal.SystemLibrary.quit_editor()
+if __name__ == "__main__":
+    try:
+        sub = unreal.get_editor_subsystem(unreal.MetaHumanCharacterEditorSubsystem)
+        results = {n: referee(sub, n) for n in NAMES}
+        log("DONE", results)
+    except Exception:
+        log("ERROR\n" + traceback.format_exc())
+    finally:
+        LOG.close()
+        if "quit" in sys.argv[1:]:
+            unreal.SystemLibrary.quit_editor()

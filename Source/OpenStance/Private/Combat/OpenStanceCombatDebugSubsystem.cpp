@@ -84,6 +84,11 @@ namespace
 	// (hands at 800-950 cm/s while holding a guard), with the shell's collision as the trigger (no flare with it off) and no
 	// change from stiffer drives, no friction, a hull shell or upper arms not colliding. The anim solver
 	// (os.PiecesArmRest) keeps the fists in front of the protector instead.
+	// For checking techniques (Tools/Unreal/check_techniques.py): the match starts with the fighters this far apart instead
+	// of on the 200 cm marks, so a thrown move can reach without the stick closing the distance first.
+	TAutoConsoleVariable<float> CVarStartDistance(TEXT("os.StartDistance"), 0.0f,
+		TEXT("Above 0: the next match (os.MatchMode restarts one) starts with the fighters this many cm apart instead of on the marks."));
+
 	TAutoConsoleVariable<int32> CVarFighterArmPush(TEXT("os.FighterArmPush"), 0,
 		TEXT("1: a fighter in pieces has its arms pushed off its trunk protector by physics (UOpenStanceArmPush: the arms are rigid ")
 		TEXT("bodies driven to the clip, the protector's shell a collider on spine_04). 0: the arms play the clips, rested on ")
@@ -603,7 +608,8 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 			Sim.Fighters[Fighter].Protector = Roster.IsValidIndex(RosterIndex) ? OpenStanceProtectorProfiles::Find(MatchBuildKey(Roster[RosterIndex])) : nullptr;
 		}
 	}
-	Sim.StartMatch(bShowcase ? 300.0f : bPlayingProof ? FOpenStanceGreyboxProof::StartDistanceCm : 200.0f);
+	Sim.StartMatch(bShowcase ? 300.0f : bPlayingProof ? FOpenStanceGreyboxProof::StartDistanceCm
+		: CVarStartDistance.GetValueOnGameThread() > 0.0f ? CVarStartDistance.GetValueOnGameThread() : 200.0f);
 	UE_CLOG(bShowcase, LogOpenStanceCombat, Display, TEXT("Showcase fighters: Chung %s %.0f cm, Hong %s %.0f cm"),
 		Sim.Fighters[0].Protector ? Sim.Fighters[0].Protector->Build : TEXT("-"), Sim.Fighters[0].Motion.HeightCm,
 		Sim.Fighters[1].Protector ? Sim.Fighters[1].Protector->Build : TEXT("-"), Sim.Fighters[1].Motion.HeightCm);
@@ -935,6 +941,56 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 				Follower(Gear, *FString::Printf(TEXT("Fighter%s"), Part));
 				UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %s %s %s %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), *Key, Part,
 					Gear ? *Gear->GetPathName() : TEXT("missing"));
+			}
+			// A MetaHuman fighter (Tools/Unreal/create_fighter_metahumans.py, its skin from MetaHumans/Materials) wears its
+			// eyebrows and eyelashes as MetaHuman grooms (Tools/Unreal/make_fighter_grooms.py), riding the head bone
+			// rigidly at the fit DefaultGame.ini [OpenStance.FighterGrooms] gives (<Key>_<Slot>=x y z qx qy qz qw sx sy sz,
+			// relative to the head bone at the bind pose), as the referees' grooms do. Its hair stays off: the match
+			// fighter always wears its helmet.
+			bool bMetaHuman = false;
+			for (const FSkeletalMaterial& Material : PiecesBody->GetMaterials())
+			{
+				bMetaHuman |= Material.MaterialInterface && Material.MaterialInterface->GetPathName().StartsWith(TEXT("/Game/Characters/Fighters/MetaHumans/"));
+			}
+			for (const TCHAR* Slot : { TEXT("Eyebrows"), TEXT("Eyelashes") })
+			{
+				FString Fit;
+				if (!bMetaHuman || !GConfig || !GConfig->GetString(TEXT("OpenStance.FighterGrooms"), *FString::Printf(TEXT("%s_%s"), *Key, Slot), Fit, GGameIni))
+				{
+					continue;
+				}
+				TArray<FString> Parts;
+				Fit.ParseIntoArrayWS(Parts);
+				if (Parts.Num() != 8 && Parts.Num() != 10)
+				{
+					continue;
+				}
+				const FString Base = FString::Printf(TEXT("/Game/Characters/Fighters/MetaHumans/Grooms/%s/"), *Key);
+				const FString BindingName = FString::Printf(TEXT("GB_Fighter_%s_%s"), *Key, Slot);
+				UGroomBindingAsset* Binding = LoadObject<UGroomBindingAsset>(nullptr, *(Base + BindingName + TEXT(".") + BindingName), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				if (!Binding || !Binding->GetGroom())
+				{
+					continue;
+				}
+				// one scale, or one per axis (the authoring skull mapped onto this one's)
+				const FVector Scale = Parts.Num() == 10 ? FVector(FCString::Atod(*Parts[7]), FCString::Atod(*Parts[8]), FCString::Atod(*Parts[9])) : FVector(FCString::Atod(*Parts[7]));
+				UGroomComponent* Groom = NewObject<UGroomComponent>(Actor, FName(*FString::Printf(TEXT("Fighter%s"), Slot)));
+				Groom->SetGroomAsset(Binding->GetGroom());
+				Groom->SetupAttachment(Body, TEXT("head"));
+				Groom->SetRelativeTransform(FTransform(
+					FQuat(FCString::Atod(*Parts[3]), FCString::Atod(*Parts[4]), FCString::Atod(*Parts[5]), FCString::Atod(*Parts[6])),
+					FVector(FCString::Atod(*Parts[0]), FCString::Atod(*Parts[1]), FCString::Atod(*Parts[2])), Scale));
+				Groom->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				for (int32 Index = 0; Index < 4; ++Index)
+				{
+					const FString MaterialName = FString::Printf(TEXT("MI_Fighter_%s_%s_%d"), *Key, Slot, Index);
+					if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *(Base + MaterialName + TEXT(".") + MaterialName), nullptr, LOAD_NoWarn | LOAD_Quiet))
+					{
+						Groom->SetMaterial(Index, Material);
+					}
+				}
+				Groom->RegisterComponent();
+				UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %s %s groom %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), *Key, Slot);
 			}
 			// The arms must start outside the protector's shell, so the fighter stands at charyeot (arms down at its sides)
 			// and the match's first clip blends in from there, the arms pushed off the shell on the way.
@@ -1854,7 +1910,10 @@ void UOpenStanceCombatDebugSubsystem::UpdateTechniqueTravel(int32 Index, const F
 	// which stops short of the clinch's contact range), and the mesh is held back by all the clip has carried them: the
 	// hips go where the match goes. Unhindered that is the capture's own motion; close in, the hips stop at contact range
 	// instead of running into the opponent. When the technique ends, the hold eases out over the blend into the guard,
-	// whose hips are back over the feet, so they stay put.
+	// whose hips are back over the feet, so they stay put. The ease follows the hips themselves, not a clock: it holds the
+	// mesh back by what the clip still carries until the guard has blended in, then lets go of what little is left. On a
+	// clock it ran a frame ahead of the pose (the pose is a frame behind), which at a low frame rate is the whole blend: the
+	// hold was gone while the kick still had the hips half a metre forward, into the opponent (Tools/Unreal/check_techniques.py).
 	USkeletalMeshComponent* Body = FighterBodies.IsValidIndex(Index) ? FighterBodies[Index].Get() : nullptr;
 	if (!Body || !FighterPivots.IsValidIndex(Index))
 	{
@@ -1869,7 +1928,7 @@ void UOpenStanceCombatDebugSubsystem::UpdateTechniqueTravel(int32 Index, const F
 	const UWorld* World = GetWorld();
 	const float Delta = World ? World->GetDeltaSeconds() : 1.0f / 60.0f;
 
-	// A technique that has ended (or a new one): what the match moved becomes an offset that eases out.
+	// A technique that has ended (or a new one): what the match moved becomes an offset that follows the hips out.
 	if (T.bActive && (!bCaptured || Serial != T.Serial))
 	{
 		T.ResidualStart = T.CurrentResidual() + T.Held;
@@ -1877,10 +1936,33 @@ void UOpenStanceCombatDebugSubsystem::UpdateTechniqueTravel(int32 Index, const F
 		T.Applied = FVector2D::ZeroVector;
 		T.Held = FVector2D::ZeroVector;
 		T.bActive = false;
+		T.bFollowing = !T.ResidualStart.IsNearlyZero(0.01);
+		T.Following = T.ResidualStart;
 	}
-	T.ResidualAge += Delta;
+	else
+	{
+		T.ResidualAge += Delta;
+	}
 
 	const FVector Pelvis = Body->GetBoneLocation(TEXT("pelvis"), EBoneSpaces::ComponentSpace);
+	if (T.bFollowing)
+	{
+		// How far the clip still has the hips forward of where the technique started, along the hold: the hold matches it,
+		// so the hips stay over the match position while the guard blends in (never more than the hold it started from).
+		const FVector Carried = Body->GetComponentTransform().TransformVector(Pelvis - T.PelvisStart);
+		const FVector2D Direction = T.ResidualStart.GetSafeNormal();
+		const double Along = FMath::Clamp(FVector2D::DotProduct(FVector2D(Carried.X, Carried.Y), Direction), 0.0, T.ResidualStart.Size());
+		T.Following = Direction * Along;
+		// The guard is on screen and its blend has run (a guard in the other lead can leave the hips a few cm off where the
+		// technique started): ease the rest out as before. A new technique does the same before it measures from its pose.
+		const bool bGuardShown = !T.Clip.IsValid() || ShownAnimation[Index] != T.Clip.Get();
+		if ((bGuardShown && T.ResidualAge >= BlendOutOfTechnique) || (bCaptured && Serial != T.Serial))
+		{
+			T.ResidualStart = T.Following;
+			T.ResidualAge = 0.0f;
+			T.bFollowing = false;
+		}
+	}
 	if (bCaptured)
 	{
 		if (!T.bActive)
@@ -1888,6 +1970,11 @@ void UOpenStanceCombatDebugSubsystem::UpdateTechniqueTravel(int32 Index, const F
 			T.bActive = true;
 			T.Serial = Serial;
 			T.PelvisStart = Pelvis;   // the pose on screen as the technique starts: the guard it is thrown from
+			T.Clip = nullptr;
+		}
+		if (ShownAnimation[Index])
+		{
+			T.Clip = ShownAnimation[Index];   // the clip on screen (a frame behind): the guard replaces it once it has ended
 		}
 		// How far the clip has carried the hips, in the match's plane (the pose is the one last evaluated: a frame behind).
 		const FVector Carried = Body->GetComponentTransform().TransformVector(Pelvis - T.PelvisStart);
@@ -1905,6 +1992,10 @@ void UOpenStanceCombatDebugSubsystem::UpdateTechniqueTravel(int32 Index, const F
 
 FVector2D UOpenStanceCombatDebugSubsystem::FTechniqueTravel::CurrentResidual() const
 {
+	if (bFollowing)
+	{
+		return Following;
+	}
 	// The same smoothstep and time as the clip's blend into the guard, so the hips stay put while both run.
 	const float A = FMath::Clamp(ResidualAge / FMath::Max(BlendOutOfTechnique, 0.01f), 0.0f, 1.0f);
 	return ResidualStart * (1.0f - A * A * (3.0f - 2.0f * A));
@@ -2117,6 +2208,35 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 		// the zone and scores, the leg never passes through or behind the body.
 		UOpenStanceFighterAnimInstance::FKickContact Contact;
 		const USkeletalMeshComponent* Opponent = FighterBodies.IsValidIndex(1 - Index) ? FighterBodies[1 - Index].Get() : nullptr;
+		// The opponent's legs, kick or not: a kicking foot passes beside them below the belt, and no leg of this fighter's
+		// goes into them (a kick's knee coming down, its blend back to the guard).
+		if (Opponent && Opponent->IsVisible() && Opponent->GetBoneIndex(TEXT("thigh_l")) != INDEX_NONE)
+		{
+			const FTransform Me = Body->GetComponentTransform();
+			const float Scale = FMath::Max(static_cast<float>(FMath::Abs(Me.GetScale3D().Z)), 0.01f);
+			const float Height = Sim.Fighters[1 - Index].GetBody().HeightCm;
+			static const FName LegBones[2][4] = { { TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), TEXT("ball_l") },
+				{ TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r"), TEXT("ball_r") } };
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				for (int32 Bone = 0; Bone < 4; ++Bone)
+				{
+					Contact.Leg[Side][Bone] = Me.InverseTransformPosition(Opponent->GetBoneLocation(LegBones[Side][Bone]));
+				}
+			}
+			Contact.ThighRadius = (0.05f * Height + 0.5f * Sim.Hits.FootGuardRadiusCm) / Scale;
+			Contact.ShinRadius = (0.035f * Height + 0.5f * Sim.Hits.FootGuardRadiusCm) / Scale;
+			// The dobok's trouser legs: a thigh's about 9% of the height out from its bone, a shin's 7%; the bare foot 3%.
+			const float MyHeight = Fighter.GetBody().HeightCm;
+			static constexpr float LegFraction[3] = { 0.09f, 0.07f, 0.03f };
+			for (int32 Part = 0; Part < 3; ++Part)
+			{
+				Contact.LegRadius[Part] = LegFraction[Part] * Height / Scale;
+				Contact.OwnLegRadius[Part] = LegFraction[Part] * MyHeight / Scale;
+			}
+			Contact.Opponent = Me.InverseTransformPosition(Opponent->GetBoneLocation(TEXT("pelvis")));
+			Contact.bLegs = true;
+		}
 		if (ReachClip && Opponent && Opponent->IsVisible() && Opponent->GetBoneIndex(TEXT("spine_04")) != INDEX_NONE)
 		{
 			const FTransform Me = Body->GetComponentTransform();
@@ -2137,17 +2257,6 @@ void UOpenStanceCombatDebugSubsystem::UpdateFighterMesh(int32 Index, const FVect
 			Contact.HeadRadius = (Hits.HeadRadiusFraction * Height + 0.5f * Hits.FootGuardRadiusCm) / Scale;
 			Contact.BeltZ = Me.InverseTransformPosition(FVector(Spine.X, Spine.Y, Floor + Hits.BeltLineFraction * Height)).Z;
 			Contact.HeadBottomZ = Me.InverseTransformPosition(FVector(Spine.X, Spine.Y, Floor + Hits.HeadBottomFraction * Height)).Z;
-			// The opponent's legs, which the kicking foot passes beside below the belt.
-			static const FName LegBones[2][3] = { { TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l") }, { TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r") } };
-			for (int32 Side = 0; Side < 2; ++Side)
-			{
-				for (int32 Bone = 0; Bone < 3; ++Bone)
-				{
-					Contact.Leg[Side][Bone] = Me.InverseTransformPosition(Opponent->GetBoneLocation(LegBones[Side][Bone]));
-				}
-			}
-			Contact.ThighRadius = (0.05f * Height + 0.5f * Hits.FootGuardRadiusCm) / Scale;
-			Contact.ShinRadius = (0.035f * Height + 0.5f * Hits.FootGuardRadiusCm) / Scale;
 			Contact.bValid = true;
 			// A head kick goes to the head target itself (where its head ball scores), plus what Flexibility allows over the
 			// head's middle: the match's height for it is the head zone's middle by fractions, which a tall opponent's real

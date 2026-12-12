@@ -1,0 +1,39 @@
+{
+ "_about": "The premade fighters' MetaHuman looks (Tools/Unreal/create_fighter_metahumans.py). builds: per <Kind>_<Sex>, the MetaHuman Creator preset the build's body starts from, its height (cm) and weight (kg, GDD 5.4.2), applied as body constraints; every fighter of a build shares that body, so the build's dobok and gear fit them all. fighters: kind/sex as in Tools/Blender/portrait_roster.json; face = a preset name, or blend = [[preset, weight], ...] (MetaHuman face model coefficients, summed with those weights: the creation suite's face blend); skin = the preset whose skin, eye and makeup settings the fighter takes (default: face, or the first in blend); skin_uv = [U, V] on MetaHuman's skin tone chart (optional; real skin tones only). The referees' presets (Bo, Jorge, Kelvin, Omari, Vivian, Walter) are used only inside blends, so no fighter shares a referee's face. Faces: Saved/Screenshots/MetaHumanPresets (survey_metahuman_presets.py).",
+ "builds": {
+  "Compact_Male": {"preset": "Victor", "height": 165, "weight": 60},
+  "Stocky_Male": {"preset": "Victor", "height": 172, "weight": 80},
+  "LeanTall_Male": {"preset": "Victor", "height": 185, "weight": 72},
+  "Tall_Male": {"preset": "Victor", "height": 192, "weight": 84},
+  "Compact_Female": {"preset": "Celeste", "height": 165, "weight": 55},
+  "Stocky_Female": {"preset": "Celeste", "height": 172, "weight": 72},
+  "LeanTall_Female": {"preset": "Celeste", "height": 185, "weight": 65},
+  "Tall_Female": {"preset": "Celeste", "height": 192, "weight": 76}
+ },
+ "fighters": {
+  "MinjunPark": {"kind": "Compact", "sex": "Male", "blend": [["Kelvin", 0.6], ["Aoi", 0.4]], "skin": "Kelvin"},
+  "DaehoKim": {"kind": "Stocky", "sex": "Male", "blend": [["Kelvin", 0.55], ["Bo", 0.45]], "skin": "Kelvin"},
+  "MarcusBell": {"kind": "Tall", "sex": "Male", "face": "Isaiah"},
+  "TomasSilva": {"kind": "LeanTall", "sex": "Male", "face": "Orlando"},
+  "RezaKarimi": {"kind": "LeanTall", "sex": "Male", "blend": [["Orlando", 0.5], ["Victor", 0.5]], "skin": "Orlando"},
+  "DiegoHerrera": {"kind": "Compact", "sex": "Male", "blend": [["Orlando", 0.5], ["Jorge", 0.5]], "skin": "Orlando"},
+  "LukasWeber": {"kind": "Tall", "sex": "Male", "face": "Victor"},
+  "KwameMensah": {"kind": "Stocky", "sex": "Male", "face": "Mikel"},
+  "OliverHughes": {"kind": "Tall", "sex": "Male", "blend": [["Victor", 0.5], ["Bruce", 0.5]], "skin": "Victor"},
+  "IbrahimKone": {"kind": "Compact", "sex": "Male", "face": "Trey"},
+  "JackMitchell": {"kind": "Stocky", "sex": "Male", "blend": [["Victor", 0.4], ["Lorenzo", 0.6]], "skin": "Victor"},
+  "EmreAydin": {"kind": "LeanTall", "sex": "Male", "blend": [["Orlando", 0.5], ["Lorenzo", 0.5]], "skin": "Orlando"},
+  "SofiaReyes": {"kind": "LeanTall", "sex": "Female", "face": "Jelena"},
+  "AmaraOkafor": {"kind": "Tall", "sex": "Female", "face": "Zuri"},
+  "AikoTanaka": {"kind": "Compact", "sex": "Female", "face": "Aera"},
+  "HanaLee": {"kind": "Stocky", "sex": "Female", "blend": [["Tuya", 0.5], ["Aera", 0.5]], "skin": "Aera"},
+  "LeilaHaddad": {"kind": "Compact", "sex": "Female", "face": "Sunita"},
+  "ChloeMartin": {"kind": "LeanTall", "sex": "Female", "face": "Celeste"},
+  "MeiLin": {"kind": "Tall", "sex": "Female", "face": "Tuya"},
+  "IsabelaCosta": {"kind": "Stocky", "sex": "Female", "blend": [["Jelena", 0.5], ["Ada", 0.5]], "skin": "Jelena"},
+  "MilicaJovanovic": {"kind": "Tall", "sex": "Female", "blend": [["Celeste", 0.5], ["Vivian", 0.5]], "skin": "Celeste"},
+  "NattayaSrisuk": {"kind": "Compact", "sex": "Female", "blend": [["Aera", 0.6], ["Grace", 0.4]], "skin": "Aera"},
+  "EmmaTremblay": {"kind": "LeanTall", "sex": "Female", "blend": [["Celeste", 0.5], ["Jelena", 0.5]], "skin": "Celeste"},
+  "YasmineElAmrani": {"kind": "Stocky", "sex": "Female", "blend": [["Sunita", 0.5], ["Jelena", 0.5]], "skin": "Sunita"}
+ }
+}

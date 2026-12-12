@@ -1,6 +1,6 @@
 {
   "fighter": "D:\\Open-Stance-Gyeorugi\\Saved\\MotionBuilder\\Fighter_Skeleton_2.fbx",
-  "fighter_sha256": "5666b2b7d907ca1aec532baeba769b45d96a1e992d80600c5d200e63994c4024",
+  "fighter_sha256": "455702274817e5e9a0db4897ee3a01e9fc07d83ec240048d2739fddcf0630d4e",
   "calibration": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_12_01.c3d",
   "trial": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Axe_Head_Lead.c3d",
   "plot_fps": 60,
@@ -261,50 +261,50 @@
     589
   ],
   "trial_frames_120hz": 113,
-  "floor_lift_cm": 0.37,
-  "lowest_ball_height_cm": 1.04,
+  "floor_lift_cm": 0.69,
+  "lowest_ball_height_cm": 1.03,
   "bone_vs_marker_distance": {
     "pelvis": {
-      "median_cm": 18.0,
-      "p95_cm": 18.4,
-      "max_cm": 18.7
+      "median_cm": 18.1,
+      "p95_cm": 20.1,
+      "max_cm": 20.2
     },
     "head": {
-      "median_cm": 14.0,
-      "p95_cm": 18.3,
-      "max_cm": 20.6
+      "median_cm": 16.7,
+      "p95_cm": 20.9,
+      "max_cm": 21.4
     },
     "foot_l": {
-      "median_cm": 6.4,
+      "median_cm": 5.0,
       "p95_cm": 7.3,
       "max_cm": 7.4
     },
     "foot_r": {
-      "median_cm": 3.1,
-      "p95_cm": 3.5,
-      "max_cm": 3.6
+      "median_cm": 3.4,
+      "p95_cm": 3.6,
+      "max_cm": 3.7
     },
     "hand_l": {
-      "median_cm": 8.8,
-      "p95_cm": 10.9,
-      "max_cm": 10.9
+      "median_cm": 8.5,
+      "p95_cm": 13.5,
+      "max_cm": 13.9
     },
     "hand_r": {
-      "median_cm": 13.1,
-      "p95_cm": 15.0,
-      "max_cm": 17.0
+      "median_cm": 13.5,
+      "p95_cm": 18.9,
+      "max_cm": 19.6
     }
   },
   "left_right_swapped_samples": 0,
   "samples_checked": 29,
   "foot_bone_height_cm": {
     "l": {
-      "min": 12.2,
-      "median": 127.3
+      "min": 8.8,
+      "median": 73.7
     },
     "r": {
-      "min": 8.9,
-      "median": 9.1
+      "min": 9.2,
+      "median": 10.5
     }
   },
   "worst_foot_frame_120hz": 522,
@@ -330,13 +330,13 @@
     "pelvis_rot_keys": 57,
     "pelvis_start_cm": [
       -9.2,
-      82.1,
+      82.4,
       6.6
     ],
     "pelvis_end_cm": [
-      -9.0,
-      79.0,
-      14.7
+      -9.7,
+      72.9,
+      18.4
     ]
   },
   "fighter_unchanged": true

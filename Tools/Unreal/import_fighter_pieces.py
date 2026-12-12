@@ -26,7 +26,10 @@ import setup_fighter_pieces  # noqa: E402
 from matte_materials import matte_folder  # noqa: E402
 
 REPO = "D:/Open-Stance-Gyeorugi"
-SOURCE = f"{REPO}/Resources/Models/FinalRefinement/Match/Pieces"
+# OS_PIECES_SOURCE=<dir>: import another build's pieces, e.g. the MetaHuman fighters
+# (Resources/Models/FinalRefinement/MetaHuman/Pieces, Tools/Blender/build_metahuman_fighters.sh).
+SOURCE = os.environ.get("OS_PIECES_SOURCE", f"{REPO}/Resources/Models/FinalRefinement/Match/Pieces")
+MH_LOOKS = f"{REPO}/Resources/Models/MetaHuman/Fighters"
 DEST = setup_fighter_pieces.DEST
 SKELETON_FROM = "/Game/Characters/Fighters/Export/MH_FighterBase_Body"
 ROSTER = json.load(open(f"{REPO}/Tools/Blender/portrait_roster.json"))["fighters"]
@@ -88,6 +91,40 @@ def reimport_textures(source, folder, tools):
             EAL.save_loaded_asset(tex)
 
 
+def metahuman_materials(mesh, key):
+    """A MetaHuman fighter's body: each section takes the material create_fighter_metahumans.py saved for its slot.
+    The FBX names a section after its exported material, M_GrayTexture_Head for the first slot that used it and
+    M_GrayTexture_Head_<index> for the slots after; the json gives each part's slots in order and their saved materials.
+    Returns the number of slots given a material (0: not a MetaHuman fighter)."""
+    path = f"{MH_LOOKS}/MH_Fighter_{key}_materials.json"
+    if "MetaHuman" not in SOURCE or not os.path.exists(path):
+        return 0
+    data = json.load(open(path, encoding="utf-8"))
+    by_section = {}
+    for part, order in data.get("order", {}).items():
+        seen = set()
+        for index, (slot, material) in enumerate(order):
+            name = material if material not in seen else f"{material}_{index}"
+            seen.add(material)
+            by_section.setdefault(name, data["slots"].get(f"{part}:{slot}"))
+    slots = mesh.get_editor_property("materials")
+    given = 0
+    for i, slot in enumerate(slots):
+        name = str(slot.get_editor_property("material_slot_name"))
+        target = by_section.get(name)
+        material = EAL.load_asset(target) if target else None
+        if material:
+            slot.set_editor_property("material_interface", material)
+            slots[i] = slot
+            given += 1
+        else:
+            log("metahuman", key, "no saved material for section", name)
+    mesh.set_editor_property("materials", slots)
+    # Setting the property from Python does not mark the package dirty, so save_folder's dirty-only save would skip it.
+    EAL.save_loaded_asset(mesh, only_if_is_dirty=False)
+    return given
+
+
 def save_folder(folder):
     for path in EAL.list_assets(folder, recursive=True):
         EAL.save_asset(path, only_if_is_dirty=True)
@@ -108,7 +145,10 @@ def main():
             if not mesh:
                 log("import failed", key)
                 continue
-            reimport_textures(f"{SOURCE}/{key}/ExportTextures/Textures", f"{DEST}/{key}", tools)
+            if metahuman_materials(mesh, key):
+                log("metahuman materials", key)
+            else:
+                reimport_textures(f"{SOURCE}/{key}/ExportTextures/Textures", f"{DEST}/{key}", tools)
             matte_folder(f"{DEST}/{key}", log)
             save_folder(f"{DEST}/{key}")
             log("imported body", key, "slots", " ".join(str(m.get_editor_property("material_slot_name")) for m in mesh.get_editor_property("materials")))

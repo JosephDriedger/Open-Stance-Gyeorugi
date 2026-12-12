@@ -26,8 +26,26 @@ MATCH = "/Game/Characters/Fighters/Match"
 # captured (no rest on a protector), and each fighter moves into the pose instead of starting in it: from the reference pose
 # (the pose the pieces were built in, so no cloth starts inside a body) through charyeot and joonbi into the guard, each
 # blended (OS_TRANSITION, "clip@time/blend/hold;...", REF the reference pose), the cloth colliding all the way.
-PIECES = "/Game/Characters/Fighters/Pieces"
+PIECES = os.environ.get("OS_PIECES_DEST", "/Game/Characters/Fighters/Pieces")   # OS_PIECES_DEST: another import root
 USE_PIECES = bool(os.environ.get("OS_PIECES"))
+# The MetaHuman fighters' grooms (make_fighter_grooms.py) on the head bone, fitted per DefaultGame.ini
+# [OpenStance.FighterGrooms]: with a MetaHuman import root (OS_PIECES_DEST .../PiecesMH) or OS_GROOMS=1. The hair only
+# when the fighter wears no helmet; the eyebrows and eyelashes always.
+GROOMS = os.environ.get("OS_GROOMS", "1" if "MH" in PIECES else "") == "1"
+GROOM_FOLDER = "/Game/Characters/Fighters/MetaHumans/Grooms"
+
+
+def groom_fits():
+    fits, on = {}, False
+    for line in open("D:/Open-Stance-Gyeorugi/Config/DefaultGame.ini", encoding="utf-8"):
+        line = line.strip()
+        if line.startswith("["):
+            on = line == "[OpenStance.FighterGrooms]"
+        elif on and "=" in line and not line.startswith(";"):
+            k, v = line.split("=", 1)
+            n = [float(x) for x in v.split()]
+            fits[k] = unreal.Transform(unreal.Vector(*n[0:3]), unreal.Quat(*n[3:7]).rotator(), unreal.Vector(*(n[7:10] if len(n) == 10 else [n[7]] * 3)))
+    return fits
 TRANSITION = [(c, float(at or 0), float(blend or 0), float(hold or 0)) for c, at, blend, hold in
               ((x.partition("@")[0],) + tuple((x.partition("@")[2].split("/") + ["", "", ""])[:3])
                for x in os.environ.get("OS_TRANSITION", "REF@0/0/1.5;Charyeot@0/1.2/1.5;Joonbi@0/1.0/1.5").split(";") if x)]
@@ -180,6 +198,27 @@ class Capture:
             a.attach_to_actor(body, "", unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET,
                               unreal.AttachmentRule.SNAP_TO_TARGET, False)
 
+    def attach_grooms(self, label, body, key, helmet):
+        """The fighter's grooms (make_fighter_grooms.py) as actors on its head bone, each at its fit and in its colours."""
+        fits = groom_fits()
+        for slot in ("Hair", "Eyebrows", "Eyelashes"):
+            binding = EAL.load_asset(f"{GROOM_FOLDER}/{key}/GB_Fighter_{key}_{slot}") \
+                if EAL.does_asset_exist(f"{GROOM_FOLDER}/{key}/GB_Fighter_{key}_{slot}") else None
+            if not binding or f"{key}_{slot}" not in fits or (slot == "Hair" and helmet):
+                continue
+            a = actors.spawn_actor_from_class(unreal.GroomActor, body.get_actor_location())
+            a.set_actor_label(f"{label}__groom_{slot}")
+            c = a.get_editor_property("groom_component")
+            c.set_editor_property("groom_asset", binding.get_editor_property("groom"))
+            for i in range(4):
+                mi = f"{GROOM_FOLDER}/{key}/MI_Fighter_{key}_{slot}_{i}"
+                if EAL.does_asset_exist(mi):
+                    c.set_material(i, EAL.load_asset(mi))
+            a.attach_to_component(body.skeletal_mesh_component, "head", unreal.AttachmentRule.KEEP_RELATIVE,
+                                  unreal.AttachmentRule.KEEP_RELATIVE, unreal.AttachmentRule.KEEP_RELATIVE, False)
+            a.set_actor_relative_transform(fits[f"{key}_{slot}"], False, True)
+            self.log(f"{label}: groom {slot}")
+
     def build(self):
         world = unreal.EditorLevelLibrary.get_editor_world()
         n = 0
@@ -230,6 +269,8 @@ class Capture:
                     body.skeletal_mesh_component.set_editor_property("render_in_main_pass", False)
                     body.skeletal_mesh_component.set_editor_property("cast_shadow", False)
                 self.attach_gear(label, body, self.gear[f])
+                if GROOMS:
+                    self.attach_grooms(label, body, f.rsplit("_", 1)[0], any("Helmet" in m.get_path_name() for m, _ in self.gear[f]))
                 if (FRAMES or CLIP_FPS > 0) and anim:
                     length = anim.get_play_length()
                     count = math.ceil(length * CLIP_FPS) + 1 if CLIP_FPS > 0 else FRAMES
@@ -272,6 +313,8 @@ class Capture:
         self.world = unreal.EditorLevelLibrary.get_game_world()
         self.by_label = {a.get_actor_label(): a for a in unreal.GameplayStatics.get_all_actors_of_class(self.world, unreal.SkeletalMeshActor)}
         self.cam = unreal.GameplayStatics.get_all_actors_of_class(self.world, unreal.SceneCapture2D)[0]
+        # the fighters' grooms (attach_grooms), hidden with their fighter: every fighter stands on the same spot
+        self.grooms = {a.get_actor_label(): a for a in unreal.GameplayStatics.get_all_actors_of_class(self.world, unreal.GroomActor)}
         self.rt = self.cam.capture_component2d.get_editor_property("texture_target")
         self.log(f"simulate world: {len(self.by_label)} skeletal actors")
 
@@ -285,6 +328,8 @@ class Capture:
                 # A fighter shot earlier stands hidden in the same place: its protector shell would push this one's arms.
                 if owner != label and unreal.OpenStanceArmPush.is_arm_push_on(actor.skeletal_mesh_component):
                     unreal.OpenStanceArmPush.disable_arm_push(actor.skeletal_mesh_component)
+        for other, actor in self.grooms.items():
+            actor.set_actor_hidden_in_game(other.split("__")[0] != label)
         c = self.by_label[label].skeletal_mesh_component
         for other, actor in self.by_label.items():
             if other.startswith(label + "__"):

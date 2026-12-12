@@ -77,7 +77,7 @@ def build_materials():
     EAL.save_asset(path)
     looks = {   # colours from Resources/Images/Referee_Ref.png
         "MI_RefShirt": (srgb(158, 188, 228), 0.85, 0.0),
-        "MI_RefTie": (srgb(24, 36, 82), 0.55, 0.0),
+        "MI_RefTie": (srgb(24, 36, 82), 0.38, 0.0),      # silk: a satin highlight along the fold
         "MI_RefTrousers": (srgb(206, 196, 172), 0.9, 0.0),
         "MI_RefBelt": (srgb(98, 58, 32), 0.45, 0.0),
         "MI_RefBuckle": (srgb(190, 190, 185), 0.3, 1.0),

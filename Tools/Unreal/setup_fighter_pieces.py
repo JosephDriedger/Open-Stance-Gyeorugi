@@ -28,7 +28,7 @@ import traceback
 import unreal
 
 REPO = "D:/Open-Stance-Gyeorugi"
-DEST = "/Game/Characters/Fighters/Pieces"
+DEST = os.environ.get("OS_PIECES_DEST", "/Game/Characters/Fighters/Pieces")   # OS_PIECES_DEST: import elsewhere (PiecesMH)
 ROSTER = json.load(open(f"{REPO}/Tools/Blender/portrait_roster.json"))["fighters"]
 GARMENTS = ("Trousers", "Jacket", "Belt")
 GEAR = ("Protector", "Helmet", "Gloves", "FootGuards")

@@ -16,6 +16,9 @@ import bpy
 import numpy as np
 
 args = sys.argv[sys.argv.index('--') + 1:]
+# --no-warp: the body is already this sex's own (a MetaHuman donor, swap_body_sex.py --only=Body,Head): rig settings only.
+NO_WARP = '--no-warp' in args
+args = [a for a in args if not a.startswith('--')]
 SEX, OUT = args[0], args[1]
 assert SEX in ('Male', 'Female'), SEX
 
@@ -61,7 +64,7 @@ def warp(collection, mw, inv):
 
 warped = []
 for o in bpy.context.scene.objects:
-    if o.type != 'MESH' or not any(m.type == 'ARMATURE' for m in o.modifiers):
+    if NO_WARP or o.type != 'MESH' or not any(m.type == 'ARMATURE' for m in o.modifiers):
         continue
     mw = np.array(o.matrix_world)
     inv = np.linalg.inv(mw)

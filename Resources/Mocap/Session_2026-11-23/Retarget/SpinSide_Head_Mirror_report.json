@@ -1,6 +1,6 @@
 {
   "fighter": "D:\\Open-Stance-Gyeorugi\\Saved\\MotionBuilder\\Fighter_Skeleton_3.fbx",
-  "fighter_sha256": "d9e3b3f70917d14197a0bc9edd47ade15ce4c2ba7697e7e34871bdd5df134332",
+  "fighter_sha256": "4ff443d8b405ea47c256c9f883799b377debe7021384fc56d35b1bbdda9b2d58",
   "calibration": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_15_Mirror.c3d",
   "trial": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\SpinSide_Head_Mirror.c3d",
   "plot_fps": 60,
@@ -261,37 +261,37 @@
     576
   ],
   "trial_frames_120hz": 143,
-  "floor_lift_cm": 0.54,
-  "lowest_ball_height_cm": 1.03,
+  "floor_lift_cm": 1.39,
+  "lowest_ball_height_cm": 1.0,
   "bone_vs_marker_distance": {
     "pelvis": {
-      "median_cm": 15.7,
+      "median_cm": 16.0,
       "p95_cm": 18.6,
       "max_cm": 18.7
     },
     "head": {
-      "median_cm": 6.5,
+      "median_cm": 9.0,
       "p95_cm": 20.0,
       "max_cm": 20.0
     },
     "foot_l": {
-      "median_cm": 7.6,
+      "median_cm": 6.6,
       "p95_cm": 9.2,
-      "max_cm": 9.4
+      "max_cm": 9.5
     },
     "foot_r": {
-      "median_cm": 2.8,
+      "median_cm": 2.7,
       "p95_cm": 4.2,
       "max_cm": 4.5
     },
     "hand_l": {
-      "median_cm": 12.8,
+      "median_cm": 11.3,
       "p95_cm": 19.6,
       "max_cm": 20.2
     },
     "hand_r": {
-      "median_cm": 9.2,
-      "p95_cm": 14.8,
+      "median_cm": 9.1,
+      "p95_cm": 14.9,
       "max_cm": 15.1
     }
   },
@@ -299,12 +299,12 @@
   "samples_checked": 36,
   "foot_bone_height_cm": {
     "l": {
-      "min": 8.9,
-      "median": 83.7
+      "min": 8.7,
+      "median": 36.9
     },
     "r": {
-      "min": 9.1,
-      "median": 9.3
+      "min": 9.9,
+      "median": 10.4
     }
   },
   "worst_foot_frame_120hz": 495,
@@ -330,13 +330,13 @@
     "pelvis_rot_keys": 72,
     "pelvis_start_cm": [
       11.3,
-      78.0,
+      78.8,
       1.3
     ],
     "pelvis_end_cm": [
-      -8.7,
-      86.1,
-      55.0
+      -20.5,
+      82.9,
+      75.6
     ]
   },
   "fighter_unchanged": true

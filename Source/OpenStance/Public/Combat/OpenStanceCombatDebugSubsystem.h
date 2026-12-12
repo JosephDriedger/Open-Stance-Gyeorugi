@@ -442,6 +442,9 @@ private:
 		FVector2D Held = FVector2D::ZeroVector;               // how far the clip has carried the hips: the mesh's hold
 		FVector2D ResidualStart = FVector2D::ZeroVector;      // what earlier techniques moved, easing out of the mesh
 		float ResidualAge = 0.0f;
+		bool bFollowing = false;                              // after it: the hold follows the clip's hips back over the feet
+		FVector2D Following = FVector2D::ZeroVector;          // the hold while following (match plane, cm)
+		TWeakObjectPtr<const UAnimSequenceBase> Clip;         // the technique's clip, as last shown
 		FVector2D CurrentResidual() const;
 	};
 	FTechniqueTravel Travel[2];

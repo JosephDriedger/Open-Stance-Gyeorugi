@@ -44,7 +44,7 @@ AIRBORNE = ("StanceSwitch", "StanceSwitch_Advance", "StanceSwitch_Retreat", "Sta
             "Hit_DuringSpin", "Chamber_High_Rear", "TurnAround", "Roundhouse_Trunk")
 SWITCHES = ("StanceSwitch", "StanceSwitch_Advance", "StanceSwitch_Retreat", "Chamber_High_Rear")
 # Kicks (Tools/Mocap/prepare_takes.py kind 'kick'): thrown with the right (rear) leg from left lead, so the left foot
-# leads at the start; they end in the rechamber, the kicking foot in the air
+# leads at the start; they end with the kicking foot back down (prepare_takes.kick_window)
 KICKS = ("Roundhouse_Trunk",) if "TestSession" in SESSION else ()   # Subject 1's test kick; Subject 2's techniques are checked from their cut (below)
 # clips cut before 2026-11-30, checked as they always were
 LEGACY = ("Guard_LowCompact", "GuardChange_CrossToLow", "GuardChange_HighToCross", "GuardChange_CrossToHigh",
@@ -190,7 +190,9 @@ def check(clip, name, info, mirror):
         w0, w1 = (-s0, -s1) if mirror else (s0, s1)
         lead_ok = (abs(w0) < 60 or lead0 * w0 > 0) and (info.get("kind") == "kick" or abs(w1) < 60 or lead1 * w1 > 0)
     pel_xy = max(math.hypot(p[0], p[1]) for p in P["pelvis"])
-    pel_ok = pel_xy < (30 if kind in ("loop", "hold", "change") else 75 if clip in KICKS or kind == "kick" else 60)
+    # A back-leg kick lands forward onto the kicking foot (the cut ends with it down), carrying the hips up to ~95 cm: the
+    # game holds them at the simulation's position all through the technique.
+    pel_ok = pel_xy < (30 if kind in ("loop", "hold", "change") else 100 if clip in KICKS or kind == "kick" else 60)
     want_len = info["seconds"]
     len_ok = abs(length - want_len) < 0.05 and abs(frames / max(length, 1e-6) - 60) < 1.5
     curves = [str(c) for c in unreal.AnimationLibrary.get_animation_curve_names(anim, unreal.RawCurveTrackTypes.RCT_FLOAT)]

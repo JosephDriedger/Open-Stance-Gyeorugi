@@ -130,8 +130,15 @@ def category(dominant):
 
 
 points = defaultdict(list)
+# MetaHuman bodies put much of the chest and shoulder-blade skin on the shoulder's helper bones (upperarm_twistCor_01,
+# upperarm_in, ...): by name that is arm, and the torso cut missed the pecs by up to 4.5 cm. Skin inside the shoulder
+# line (3 cm in from the shoulder joint) is trunk whatever bone carries it. (The suite bodies have no arm skin there.)
+_arm_inner_x = abs(bone_head('upperarm_l').x) - .03
 for p, d, _ in body_samples + head_samples:
-    points[category(d)].append(p)
+    c = category(d)
+    if c.startswith('arm') and abs(p.x) < _arm_inner_x:
+        c = 'trunk'
+    points[c].append(p)
 trunk = points['trunk']
 legs = {s: points['leg_' + s] for s in 'lr'}
 arms = {s: points['arm_' + s] for s in 'lr'}
@@ -781,6 +788,41 @@ for _ in range(ARMHOLE_RINGS):
     _band |= {e.other_vert(v) for v in _band for e in v.link_edges}
 relax(jb, ARMHOLE_RELAX, pinned=lambda v: v not in _band)
 
+
+def clear_body(bmx, clearance, rounds=3):
+    """Every vertex at least `clearance` off the skin (body and head, rest pose), pushed out along the skin's normal.
+    The panels are cut with ease, but the relax passes shrink a convex bulge, and a MetaHuman body's pecs and shoulder
+    blades are sharper than the suite scans': the jacket sat up to 4.5 cm inside them. A vertex already clear is left
+    where it is (no inflating); a light relax between rounds keeps the pushed area smooth."""
+    skin = [o for o in (body, head_obj) if o is not None]
+    verts, tris, off = [], [], 0
+    for o in skin:
+        me = o.data
+        me.calc_loop_triangles()
+        verts += [o.matrix_world @ v.co for v in me.vertices]
+        tris += [tuple(i + off for i in t.vertices) for t in me.loop_triangles]
+        off += len(me.vertices)
+    tree = BVHTree.FromPolygons(verts, tris, all_triangles=True)
+    moved = 0
+    for r in range(rounds):
+        touched = set()
+        for v in bmx.verts:
+            loc, n, _, _ = tree.find_nearest(v.co)
+            if loc is None:
+                continue
+            d = (v.co - loc).dot(n)
+            if d < clearance:
+                v.co += n * (clearance - d)
+                touched.add(v)
+        moved = max(moved, len(touched))
+        if r < rounds - 1 and touched:
+            near = set(touched) | {e.other_vert(v) for v in touched for e in v.link_edges}
+            relax(bmx, 1, pinned=lambda v: v not in near, factor=.25)
+    return moved
+
+
+report['jacket']['cleared_vertices'] = clear_body(jb, .012)
+
 # --- skirt mesh: rings from just above the belt to the hem, side slits ----------------------------------------------
 sb = bmesh.new()
 slit_rows = {r for r in skirt_rows if torso_z[r] < hem_z + SLIT - 1e-6}
@@ -1092,6 +1134,15 @@ def collar_mesh():
             plain.data[li].uv = (u, v)
     weave.active_render = True
     mesh.uv_layers.active = weave
+    # Where the opening's edge folds back on itself (the back of a tall, narrow neck) band points can land on top of one
+    # another: a degenerate triangle Unreal's cloth refuses ("Failed to generate clothing sim mesh due to degenerate
+    # triangle"). Weld points closer than a millimetre (the UVs, per corner, survive) and drop what collapses.
+    wb = bmesh.new()
+    wb.from_mesh(mesh)
+    bmesh.ops.remove_doubles(wb, verts=wb.verts[:], dist=.001)
+    bmesh.ops.dissolve_degenerate(wb, edges=wb.edges[:], dist=.0005)
+    wb.to_mesh(mesh)
+    wb.free()
     # weights: the jacket's under each band point
     weights = []
     for v in mesh.vertices:

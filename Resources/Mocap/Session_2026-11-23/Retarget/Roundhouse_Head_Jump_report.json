@@ -1,6 +1,6 @@
 {
   "fighter": "D:\\Open-Stance-Gyeorugi\\Saved\\MotionBuilder\\Fighter_Skeleton_0.fbx",
-  "fighter_sha256": "4f56131e584033b6e5d53e0fcd2ce0212eb4460e4b50f4ac275a529e1480ab18",
+  "fighter_sha256": "ea14b968d4f2e5285ac7ed8b5573f13891e85610787b0c677a79abd0e7266a99",
   "calibration": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Calibration_KCK_26_04.c3d",
   "trial": "D:\\Open-Stance-Gyeorugi\\Resources\\Mocap\\Session_2026-11-23\\Prepared\\Roundhouse_Head_Jump.c3d",
   "plot_fps": 60,
@@ -261,36 +261,36 @@
     550
   ],
   "trial_frames_120hz": 97,
-  "floor_lift_cm": -0.03,
-  "lowest_ball_height_cm": 1.08,
+  "floor_lift_cm": -0.05,
+  "lowest_ball_height_cm": 1.1,
   "bone_vs_marker_distance": {
     "pelvis": {
-      "median_cm": 16.4,
-      "p95_cm": 17.6,
+      "median_cm": 16.8,
+      "p95_cm": 17.7,
       "max_cm": 18.1
     },
     "head": {
-      "median_cm": 13.6,
-      "p95_cm": 19.3,
-      "max_cm": 19.8
+      "median_cm": 14.3,
+      "p95_cm": 20.5,
+      "max_cm": 22.1
     },
     "foot_l": {
-      "median_cm": 3.1,
-      "p95_cm": 3.8,
-      "max_cm": 4.0
+      "median_cm": 3.2,
+      "p95_cm": 4.0,
+      "max_cm": 5.6
     },
     "foot_r": {
-      "median_cm": 4.8,
-      "p95_cm": 8.4,
+      "median_cm": 4.2,
+      "p95_cm": 8.3,
       "max_cm": 8.7
     },
     "hand_l": {
       "median_cm": 13.3,
-      "p95_cm": 17.8,
+      "p95_cm": 18.0,
       "max_cm": 18.1
     },
     "hand_r": {
-      "median_cm": 15.3,
+      "median_cm": 14.1,
       "p95_cm": 20.1,
       "max_cm": 22.8
     }
@@ -299,12 +299,12 @@
   "samples_checked": 25,
   "foot_bone_height_cm": {
     "l": {
-      "min": 8.9,
-      "median": 13.0
+      "min": 9.0,
+      "median": 13.9
     },
     "r": {
       "min": 10.8,
-      "median": 68.0
+      "median": 43.7
     }
   },
   "worst_foot_frame_120hz": 495,
@@ -334,9 +334,9 @@
       1.1
     ],
     "pelvis_end_cm": [
-      7.3,
-      80.3,
-      6.8
+      7.1,
+      84.6,
+      3.1
     ]
   },
   "fighter_unchanged": true

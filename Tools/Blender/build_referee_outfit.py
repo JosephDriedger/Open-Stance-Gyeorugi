@@ -433,47 +433,85 @@ ok_placket = add_patch(shirt, -0.016, 0.016, WAIST_Z - 0.04, COLLAR_Z - 0.05, 0.
                        max_depth=0.18)   # mostly hidden by the tie
 log("pocket", ok_pocket, "placket", ok_placket)
 
-# --- tie: follows the shirt front from the collar to just above the belt -----------------------------
+# --- tie: a folded silk tie hanging from a four-in-hand knot in the collar's V ----------------------------------
+# A closed, rounded body (TIE_THICK through, the front fold standing TIE_FOLD proud along the middle), pointed at the
+# tip, clearing the shirt by TIE_CLEAR. Under the chest it hangs instead of following the shirt back in (TIE_EASE: how
+# far back it may come per metre of drop). It used to be a 4 mm flat strip 9 mm off the shirt that followed every curve
+# of it, with a box for a knot: no edge caught the light and it read as painted on.
+TIE_THICK, TIE_FOLD, TIE_CLEAR, TIE_EASE = 0.008, 0.0015, 0.004, 0.06
+TIE_RING = 16                      # points around each cross-section
+
+
+def tie_ring(bm, cx, cy, z, half_w, half_t, fold, power=0.4):
+    """A rounded-rectangle (superellipse) cross-section at height z, the front (-Y) bowed out by fold at the middle."""
+    ring = []
+    for k in range(TIE_RING):
+        a = 2 * math.pi * k / TIE_RING
+        c, sn = math.cos(a), math.sin(a)
+        x = half_w * math.copysign(abs(c) ** power, c)
+        y = half_t * math.copysign(abs(sn) ** power, sn)
+        if y < 0 and half_w > 0:
+            y -= fold * (1 - abs(x) / half_w)
+        ring.append(bm.verts.new(Vector((cx + x, cy + y, z))))
+    return ring
+
+
+def tie_bridge(bm, a, b):
+    for k in range(TIE_RING):
+        bm.faces.new([a[k], b[k], b[(k + 1) % TIE_RING], a[(k + 1) % TIE_RING]])
+
+
+def tie_cap(bm, ring, centre, down):
+    c = bm.verts.new(centre)
+    for k in range(TIE_RING):
+        q = [ring[k], ring[(k + 1) % TIE_RING], c]
+        bm.faces.new(q if down else q[::-1])
+
+
 tie_me = bpy.data.meshes.new("SK_Referee_Tie")
 tbm = bmesh.new()
-top_z, tip_z = COLLAR_Z - 0.03, WAIST_Z + 0.05
-steps = 24
-left, right = [], []
-tie_top = None
+knot_h = 0.038
+top_z, tip_z = COLLAR_Z - 0.03, WAIST_Z + 0.005   # the blade from under the knot to its point
+point = 0.045                                      # the point's length (a 90 degree point on the widest blade)
+steps = 40
+rows = []
 for i in range(steps + 1):
     t = i / steps
     z = top_z + (tip_z - top_z) * t
-    w = 0.036 + (0.086 - 0.036) * min(1.0, t * 1.15)
+    w = 0.032 + (0.086 - 0.032) * min(1.0, t * 1.15)
+    w = min(w, 0.086 * max(z - tip_z, 0.0) / point)   # the point
+    w = max(w, 0.004)
     # direct hits only (keeps it centred); the whole width must clear the shirt, not just the centre line
     hits = [shirt_bvh.ray_cast(Vector((hx, -1.0, z)), Vector((0, 1, 0)), 2.0)[0] for hx in (-w / 2 - 0.005, 0.0, w / 2 + 0.005)]
     if hits[1] is None:
         continue
-    y = min(h.y for h in hits if h is not None) - 0.009
-    if left:
-        # a tie hangs: it never tucks back in behind the chest, only eases back 15 cm per metre of drop
-        prev_y, prev_z = left[-1].co.y, left[-1].co.z
-        y = min(y, prev_y + (prev_z - z) * 0.15)
-    c = Vector((0.0, y, z))
-    if tie_top is None:
-        tie_top = c
-    left.append(tbm.verts.new(c + Vector((-w / 2, 0, 0))))
-    right.append(tbm.verts.new(c + Vector((w / 2, 0, 0))))
-tip = tbm.verts.new(Vector((0.0, left[-1].co.y, tip_z - 0.045)))
-for i in range(len(left) - 1):
-    # top-left, bottom-left, bottom-right, top-right: counter-clockwise from the front
-    tbm.faces.new([left[i], left[i + 1], right[i + 1], right[i]])
-tbm.faces.new([left[-1], tip, right[-1]])
-tbm.normal_update()
-front = list(tbm.faces)
-ext = bmesh.ops.extrude_face_region(tbm, geom=front)
-bmesh.ops.translate(tbm, vec=(0, 0.004, 0), verts=[g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)])
+    y = min(h.y for h in hits if h is not None) - TIE_CLEAR - TIE_THICK / 2
+    if rows:
+        prev_y, prev_z = rows[-1][1], rows[-1][2]
+        y = min(y, prev_y + (prev_z - z) * TIE_EASE)
+    rows.append((w, y, z))
+rings = [tie_ring(tbm, 0.0, y, z, w / 2, TIE_THICK / 2 * (0.6 if w < 0.01 else 1.0), TIE_FOLD * min(1.0, w / 0.03))
+         for w, y, z in rows]
+for a, b in zip(rings, rings[1:]):
+    tie_bridge(tbm, a, b)
+tie_top = Vector((0.0, rows[0][1], rows[0][2]))
+tie_cap(tbm, rings[0], tie_top + Vector((0, 0, 0.002)), False)
+tie_cap(tbm, rings[-1], Vector((0.0, rows[-1][1], tip_z - 0.003)), True)
+# knot: an inverted trapezoid, wide and deep at the top (tucked back under the collar there), down to the blade's width
+kn = []
+for i in range(9):
+    t = i / 8
+    z = top_z + knot_h * (0.55 - t)
+    half_w = 0.026 - 0.010 * t - 0.004 * t * t
+    half_t = 0.010 - 0.003 * t
+    kn.append(tie_ring(tbm, 0.0, rows[0][1] - 0.003 + 0.004 * (1 - t), z, half_w, half_t, 0.002, power=0.5))
+for a, b in zip(kn, kn[1:]):
+    tie_bridge(tbm, a, b)
+tie_cap(tbm, kn[0], Vector((0.0, rows[0][1] + 0.001, top_z + knot_h * 0.55 + 0.003)), False)
+tie_cap(tbm, kn[-1], Vector((0.0, rows[0][1] - 0.003, top_z - knot_h * 0.45 - 0.003)), True)
 bmesh.ops.recalc_face_normals(tbm, faces=tbm.faces)
-# knot
-kp = tie_top + Vector((0, -0.004, 0.022))   # knot sits at the top of the tie, in the collar's V
-knot = bmesh.ops.create_cube(tbm, size=1.0)
-for v in knot["verts"]:
-    taper = 0.046 if v.co.z > 0 else 0.03          # wider at the top, like a four-in-hand knot
-    v.co = Vector((v.co.x * taper, v.co.y * 0.024, v.co.z * 0.045)) + kp
+for f in tbm.faces:
+    f.smooth = True
 tbm.to_mesh(tie_me)
 tbm.free()
 tie = bpy.data.objects.new("SK_Referee_Tie", tie_me)

@@ -29,11 +29,22 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 args = sys.argv[sys.argv.index('--') + 1:]
+OPTS = {a.split('=', 1)[0]: a.split('=', 1)[1] for a in args if a.startswith('--') and '=' in a}
+args = [a for a in args if not a.startswith('--')]
 DONOR, OUT = Path(args[0]), Path(args[1])
 GIRTH_CLAMP = (.82, 1.30)
 SWAP_PREFIXES = ('Hair_', 'Eyebrows_', 'Padded_Open_Crown__', 'Perforated_Full_Crown__', 'Vented_Crown__')
 SWAP_NAMES = ('Body', 'Head', 'Head_BroadJaw', 'Head_NarrowJaw', 'SIM_Body_Collider', 'Gloves', 'Gloves_PaddedKnuckle',
               'FootGuards', 'FootGuards_PaddedInstep')
+# --only=Body,Head: swap just these (a MetaHuman donor, metahuman_donor.py, brings only its body and head; this file
+# keeps its gloves, foot guards, helmets and collider). --drop=Hair_,Eyebrows_,Head_BroadJaw,...: objects (names or
+# name prefixes) removed outright (a MetaHuman fighter's hair and brows are grooms in Unreal; its head is its own).
+if '--only' in OPTS:
+    SWAP_NAMES, SWAP_PREFIXES = tuple(OPTS['--only'].split(',')), ()
+DROP = tuple(x for x in OPTS.get('--drop', '').split(',') if x)
+for o in [o for o in bpy.data.objects if DROP and o.type == 'MESH' and o.name.startswith(DROP)]:
+    print('DROPPED', o.name)
+    bpy.data.objects.remove(o, do_unlink=True)
 # Main bones and the bone whose head ends each one's segment.
 CHILD = {'pelvis': 'spine_01', 'spine_01': 'spine_02', 'spine_02': 'spine_03', 'spine_03': 'spine_04',
          'spine_04': 'spine_05', 'spine_05': 'neck_01', 'neck_01': 'neck_02', 'neck_02': 'head'}
@@ -66,7 +77,7 @@ for o in list(bpy.data.objects):
 # --- the donor objects come in (with their rig, which is mapped onto this one and then removed) ---
 with bpy.data.libraries.load(str(DONOR), link=False) as (src, dst):
     dst.objects = [n for n in src.objects if swapped(n.rsplit('.', 1)[0] if n.rsplit('.', 1)[-1].isdigit() else n)
-                   or n.startswith('RIG_Body_')]
+                   or n.startswith('RIG_Body_') or n == 'Body']   # the donor's body always comes, to measure it
 donor_objs = [o for o in dst.objects if o is not None]
 for o in donor_objs:
     bpy.context.scene.collection.objects.link(o)
@@ -130,9 +141,14 @@ def girths(obj, rig, heads):
     return {m: float(np.median(x)) for m, x in d.items() if len(x) >= 20}
 
 
-old_body = bpy.data.objects[OLD + 'Body']
-donor_body = bpy.data.objects['Body']
+old_body = bpy.data.objects.get(OLD + 'Body') or bpy.data.objects['Body']
+donor_body = next(o for o in donor_objs if o.type == 'MESH' and o.name.rsplit('.', 1)[0] == 'Body')
 gt, gd = girths(old_body, target_rig, ht), girths(donor_body, donor_rig, hd)
+if 'Body' not in SWAP_NAMES:   # --only without Body: the donor's body was only measured
+    donor_objs.remove(donor_body)
+    _me = donor_body.data
+    bpy.data.objects.remove(donor_body, do_unlink=True)
+    bpy.data.meshes.remove(_me)
 BODY_PARENT_INV = old_body.matrix_parent_inverse.copy()
 BODY_COLLECTIONS = list(old_body.users_collection)
 

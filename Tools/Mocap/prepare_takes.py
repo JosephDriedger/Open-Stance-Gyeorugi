@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
 from scipy.signal import butter, filtfilt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -190,6 +190,8 @@ TEST_CLIPS = [
 SUBJECT_CLIPS = {'Subject 2': CLIPS, 'Subject 1': TEST_CLIPS}
 
 
+KICK_DOWN_MM = 60      # a kicking foot this close to its standing height is down (kick_window)
+KICK_SETTLE_S = 0.25   # at most this long of the landed stance after it, before the guard blends in
 KICK_TRAVEL_MM = 150   # a kick whose support foot moves more than this steps or jumps (see the kick branch)
 
 
@@ -382,10 +384,13 @@ def move_timing(row):
 
 
 def kick_window(take, lo, hi, leg, game, hand=None, pre=0.15, fwd=None):
-    """A kick retimed to the game's phases: (source frames before the lift, at the impact, at the rechamber) and the
+    """A kick retimed to the game's phases: (source frames before the lift, at the impact, at the end) and the
     source frame (float) for each 120 Hz frame of the game's startup + active + recovery, so the foot's highest point
-    (the impact) falls in the middle of the active phase. The clip ends in the rechamber (knee still up, foot pulled
-    back): the game blends the guard back in from there, as the kick does not switch the fighter's stance.
+    (the impact) falls in the middle of the active phase. The clip ends with the kicking foot back down (within
+    KICK_DOWN_MM of where it stands) and, where the game's time after the impact is longer than the capture's landing,
+    up to KICK_SETTLE_S on into the landed stance, so the recovery plays near its captured speed. It used to end in the
+    rechamber, stretched over the whole recovery: the foot still 30-120 cm up and the leg turned over (the kneecap to
+    the floor, the shin level, which reads as a knee bent backwards), left for the guard blend to bring down.
     With `hand` (a punch) the same on the wrist's reach forward of the pelvis: from the hand starting out, the full
     extension at the impact, to the hand back at the guard. `pre` is the lead-in before the lift (longer for jumps and
     spins, whose wind-up starts before the kicking foot leaves the floor)."""
@@ -408,7 +413,7 @@ def kick_window(take, lo, hi, leg, game, hand=None, pre=0.15, fwd=None):
         t_imp, total = st + ac / 2, st + ac + rc
         m = int(round(total * RATE)) + 1
         src = PchipInterpolator([0, t_imp, total], [a0, peak, e0])(np.arange(m) / RATE)
-        return a0, peak, e0, src
+        return a0, peak, e0, src, len(src)
     ank = lowpass(take.m(leg + 'ANK'), 6)
     z = ank[:, 2]
     floor = float(np.median(z[lo:hi]))
@@ -425,8 +430,22 @@ def kick_window(take, lo, hi, leg, game, hand=None, pre=0.15, fwd=None):
     st, ac, rc = game
     t_imp, total = st + ac / 2, st + ac + rc
     m = int(round(total * RATE)) + 1
-    src = PchipInterpolator([0, t_imp, total], [a0, peak, e0])(np.arange(m) / RATE)
-    return a0, peak, e0, src
+    t = np.arange(m) / RATE
+    # the kick through the end of its active phase is timed as it always was (to the rechamber over the whole
+    # recovery), so its reach and contacts don't change; only the recovery after it runs on to the landing
+    src = PchipInterpolator([0, t_imp, total], [a0, peak, e0])(t)
+    rechamber = e0
+    down = np.arange(peak, hi)
+    down = down[z[down] < floor + KICK_DOWN_MM]
+    if len(down):
+        land = int(down[0]) + int(0.05 * RATE)
+        e0 = min(hi - 1, max(land, min(peak + int(round((total - t_imp) * RATE)), land + int(KICK_SETTLE_S * RATE))))
+        j = int(round((st + ac) * RATE))
+        if e0 > src[j] and j < m - 1:
+            v0 = (src[j + 1] - src[j - 1]) / 2 * RATE
+            tail = CubicHermiteSpline([t[j], total], [src[j], e0], [v0, (e0 - src[j]) / (total - t[j])])(t[j:])
+            src[j:] = np.maximum.accumulate(np.maximum(tail, src[j]))
+    return a0, peak, e0, src, int(np.searchsorted(src, rechamber, side='right'))
 
 
 def resample(P, src):
@@ -587,7 +606,7 @@ def main():
                 spec['game'] = move_timing(spec['move'])
             # the fight heading before the technique (for a punch's reach)
             h_pre = float(np.median(head[lo:lo + int(0.3 * RATE)]))
-            a0, peak, e0, src = kick_window(take, lo, hi, spec['leg'], spec['game'], hand=spec.get('hand'),
+            a0, peak, e0, src, n_old = kick_window(take, lo, hi, spec['leg'], spec['game'], hand=spec.get('hand'),
                                             pre=spec.get('pre', 0.15), fwd=h_pre)
             k = int(0.3 * RATE)
             h0 = float(np.median(head[max(lo, a0 - k):a0 + 1]))
@@ -602,7 +621,8 @@ def main():
             sup = spec.get('anchor') or ('L' if spec['leg'] == 'R' else 'R')
             foot = sum(W[:, take.idx[sup + k], :2] for k in ('TOE', 'MT5')) / 2   # the ball: the foot pivots on it
             slide = foot - foot[0]
-            travels = float(np.linalg.norm(slide, axis=1).max()) > KICK_TRAVEL_MM
+            # judged up to the rechamber: the step down after it is the landing, not travel
+            travels = float(np.linalg.norm(slide[:n_old], axis=1).max()) > KICK_TRAVEL_MM
             if travels:
                 # a kick that steps or jumps (tornado, skip, jump kicks): pinning the support foot would drag the body
                 # back against its own steps, so the hips' travel is taken out instead (low-passed, as the oneshots'
@@ -618,7 +638,7 @@ def main():
             take.P = P
             s, e = a0, a0 + len(W) - 1
             st, ac, rc = spec['game']
-            info.update(source_frames=dict(before_lift=a0, impact=peak, rechamber=e0),
+            info.update(source_frames=dict(before_lift=a0, impact=peak, landed=e0),
                         source_seconds=round((e0 - a0) / RATE, 3), game_seconds=[st, ac, rc],
                         impact_seconds=round(st + ac / 2, 3), leg=spec['leg'],
                         support_slide_removed_mm=None if travels else round(float(np.linalg.norm(slide[-1])), 1),

@@ -19,6 +19,8 @@ import unreal
 REPO = "D:/Open-Stance-Gyeorugi"
 OUT = f"{REPO}/Saved/Screenshots/CameraAngles"
 LOG = f"{REPO}/Saved/Logs/camera_angles.txt"
+# read now: sys.argv belongs to whichever Python command ran last by the time the capture finishes
+QUIT = "quit" in sys.argv[1:]
 LEVEL = "/Game/Maps/L_TrainingDojang"
 ROWS = ["Roundhouse_Trunk", "Hook_Head", "Axe_Head", "SpinHook_Head", "Tornado_Trunk"]
 STRIKE_S = 0.30
@@ -67,14 +69,17 @@ class Angles:
 
     def finish(self):
         unreal.unregister_slate_post_tick_callback(self.handle)
+        self.log("DONE")
+        self.f.close()
+        if QUIT:
+            # quitting ends the Simulate session too
+            unreal.log("capture_camera_angles: quitting")
+            unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")
+            return
         try:
             unreal.EditorLevelLibrary.editor_end_play()
         except Exception:
             pass
-        self.log("DONE")
-        self.f.close()
-        if "quit" in sys.argv[1:]:
-            unreal.SystemLibrary.quit_editor()
 
     def spawn_cameras(self):
         world = unreal.EditorLevelLibrary.get_editor_world()
@@ -144,7 +149,8 @@ class Angles:
             self.state, self.until = "play", time.time() + 30
         elif self.state == "play":
             unreal.EditorLevelLibrary.editor_play_simulate()
-            self.state, self.until = "warm", now + 12
+            # past the opening ceremony (bow, the referee's call): os.Throw only reaches a fighter once play is live
+            self.state, self.until = "warm", now + float(os.environ.get("OS_WARM_S", "30"))
         elif self.state == "warm":
             self.capture("0_Stance")
             self.capture("0_Stance")          # the first capture after load can miss streamed textures
