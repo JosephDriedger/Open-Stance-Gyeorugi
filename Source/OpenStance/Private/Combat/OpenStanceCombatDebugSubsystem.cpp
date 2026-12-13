@@ -216,6 +216,9 @@ namespace
 		float Start;
 		float Peak;
 		float End;
+		// A held defence whose clip goes on past the pose it holds: where its way back down passes that pose again. Released,
+		// it plays out from there (< 0: on from where it held).
+		float Resume = -1.0f;
 	};
 	const FReactionClipInfo ReactionClipInfo[] = {
 		{ TEXT("Hit_Minor_Trunk"), 0.49f, -1.0f, 1.10f },
@@ -235,8 +238,12 @@ namespace
 		{ TEXT("Evade_Sway"), 0.52f, -1.0f, 1.50f },
 	};
 	// The defences held with LT (GDD 8.8), from their first move to their peak, held there while LT is, then played out.
+	// The closed guard closes the arms over the body (GDD 8.8: it blocks punches and body kicks). The shot list's double-arm
+	// cover (DEF-05) is a head cover: at its fullest (0.79 s) both gloves are 10-15 cm above the head, and held there LT
+	// put the arms over the head. On the way up and again on the way down it passes the closed guard: at 0.68 s and 1.35 s
+	// the gloves are at the chin and the elbows on the protector. LT holds that and, released, plays out from 1.35 s.
 	const FReactionClipInfo DefenseClipInfo[] = {
-		{ TEXT("Cover_Double"), 0.07f, 0.79f, 2.38f },     // ClosedGuard
+		{ TEXT("Cover_Double"), 0.07f, 0.68f, 2.38f, 1.35f },   // ClosedGuard
 		{ TEXT("Block_Head_Lead"), 0.02f, 0.78f, 1.95f },  // HighBlock
 		{ TEXT("LegCheck"), 0.03f, 1.01f, 2.33f },         // LegCheck
 		{ TEXT("Evade_Sway"), 0.52f, -1.0f, 1.50f },       // Sway: played through
@@ -1871,10 +1878,21 @@ UAnimSequenceBase* UOpenStanceCombatDebugSubsystem::PickReactionClip(int32 Index
 		}
 		return nullptr;
 	}
-	View.Defense = -1;   // released: what was held plays out like a reaction
+	// Released: what was held plays out like a reaction, from where its clip comes back down through the held pose if it
+	// goes on past it (released on the way up, as far before that as the rise was short of the peak).
+	const int32 Released = View.Defense;
+	View.Defense = -1;
 	if (!View.Clip)
 	{
 		return nullptr;
+	}
+	if (Released >= 0 && Released < UE_ARRAY_COUNT(DefenseClipInfo))
+	{
+		const FReactionClipInfo& Info = DefenseClipInfo[Released];
+		if (Info.Resume >= 0.0f && Info.Peak >= 0.0f && View.Time < Info.Resume)
+		{
+			View.Time = Info.Resume + FMath::Max(0.0f, Info.Peak - View.Time);
+		}
 	}
 
 	// Moving, switching or knocked down ends it (a hit reaction or a stagger holds the fighter while it lasts).

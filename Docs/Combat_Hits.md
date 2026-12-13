@@ -56,7 +56,7 @@ ball bones), the gloves (over the knuckles), the head, the spine and clavicles, 
   the glove past the wrist to the knuckles. A defence held with LT adds its lifted leg for a leg check (thigh from
   halfway, shin, foot guard) and keeps its modelled cover too (`FOpenStanceHitRegistry::BuildGuard`: the closed guard's
   forearms from 52% to 80% of the height, where body kicks land, the high block's forearms by the face): the captured
-  defence clips (the shot list's double-arm head cover for LT, a one-arm head block for LT + RS Up) do not cover all of
+  defence clips (the shot list's double-arm cover for LT, held where it passes the chin rather than over the head, a one-arm head block for LT + RS Up) do not cover all of
   it;
 - the row's reach no longer gates a posed strike: only touching decides.
 
