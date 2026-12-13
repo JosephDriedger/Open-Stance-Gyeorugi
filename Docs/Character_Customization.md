@@ -17,6 +17,33 @@ A fighter is assembled from:
 Gear is a removable layer. Match views show the full gear; menu and career-mode views (e.g. a
 fighter profile) show the fighter in dobok without gear.
 
+## The Fighter Creator (Career)
+
+The Career fighter is built on the premade MetaHuman fighters rather than blended in game
+(MetaHuman faces are made in MetaHuman Creator and cannot be morphed at runtime):
+
+| Choice | What it picks | Source |
+| --- | --- | --- |
+| Sex, body type | The build (`OpenStanceMatchGear::BuildKey`, e.g. `Compact_Female`): body proportions, dobok and gear fit | 8 builds |
+| Face | One of the build's three premade heads (`Pieces/<Face>/SK_Fighter_<Face>_Body`) | Roster |
+| Skin | Any premade fighter's baked skin, swapped onto the face (all MetaHuman heads share UVs) | `[OpenStance.CreatorSkin]` in `DefaultGame.ini`, from `Tools/Unreal/creator_skin_swatches.py` |
+| Hairstyle | One of 14 stock MetaHuman hairstyles, fitted to every face | `[OpenStance.CreatorHair]` and `[OpenStance.CreatorHairFits]`, from `Tools/Unreal/make_creator_options.py` |
+| Hair colour | Natural pigment presets (melanin, redness, greying) | `OpenStanceCreatedFighter::GetHairColours` |
+| Eye colour | The natural iris presets below | `OpenStanceCreatedFighter::GetEyeColours` |
+| Fighting style | Counter, Kicker or Pressure | Career ratings only |
+
+- The protector and helmet are not part of the fighter. The creator has a Chung/Hong preview
+  toggle and a Gear On/Off toggle; neither is saved. In a match the side decides the colour.
+- The fighter is saved to the `CareerFighter` save slot (`UOpenStanceCreatedFighterSave`) and
+  loaded when the menu starts. "Spar as This Fighter" starts a Sparring match with it on Chung;
+  `os.Fighters chung=created` (or `os.PlayShowcase ... chung=created`) does the same from the console.
+- With gear on, the helmet covers the hair, so matches show eyebrows and eyelashes only.
+- The creator's 3D preview draws the hair with its cards LOD: a scene capture composites strand
+  hair without coverage (dark hair disappears and the scalp shows through).
+- The premade skins leave a gap between the darkest two and the rest (CIE L* 18 and 15, then 35)
+  and have no very light tone (lightest L* 62). More premade fighters would fill these.
+- Acceptance test: `OpenStance.Creator.SaveLoadMatch`.
+
 ## Colour rules
 
 ### Chest protector and helmet: side colours only
@@ -33,12 +60,13 @@ is on, as in World Taekwondo competition:
 - Implementation: a single `TeamSide` parameter (0 = Chung, 1 = Hong) driving mask channel R
   of `T_Fighter_Masks.png`. The Hong red is a fixed value, not an exposed colour parameter.
 - The side is assigned by the match (who is Chung/Hong), not by the fighter's saved appearance.
-- Menu and career screens show the fighter without gear, so no side colour applies there.
+- Menu and career screens show the fighter without gear, so no side colour applies there; the
+  Fighter Creator's Chung/Hong toggle only previews the gear.
 
 ### Skin: real skin tones only
 
-- In game, skin comes from the MetaHuman skin-tone picker, which samples a chart of real human
-  skin tones. Only values from that picker may be used; no free RGB tint on skin.
+- In game, skin is one of the premade fighters' scanned skins (see The Fighter Creator above); no
+  free RGB tint on skin.
 - Freckles and accent regions (redness/saturation/lightness sliders) stay within their default
   clamped ranges.
 - Blender previews of the original fighter model use the Monk Skin Tone scale
@@ -133,5 +161,5 @@ model are only for that model's previews.
 | --- | --- |
 | `Tools/Blender/preview_material.py` | `set_look(side="chung"\|"hong", ..., skin_tone="MST01".."MST10")`; no free team or skin colour |
 | Unreal fighter gear material | `TeamSide` scalar only; Hong red is a constant |
-| Character creator / career UI | Skin: MetaHuman tone chart only. Hair: pigment chart, greying and lightness only; no dye controls. Eyes: natural iris presets (per eye), no tint controls |
+| Fighter Creator (`OpenStanceCustomizeScreen`, `OpenStanceCreatedFighter`) | Skin: premade scanned skins only. Hair: pigment presets and greying only; no dye controls. Eyes: natural iris presets (both eyes), no tint controls. Protector: preview toggle only |
 | Match setup | Assigns Chung/Hong per fighter |

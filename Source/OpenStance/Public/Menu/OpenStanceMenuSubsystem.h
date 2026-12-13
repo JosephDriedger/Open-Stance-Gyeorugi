@@ -47,6 +47,9 @@ class OPENSTANCE_API UOpenStanceMenuSubsystem : public ULocalPlayerSubsystem
 	GENERATED_BODY()
 
 public:
+	/** Loads the saved Career fighter into the session (OpenStanceCreatedFighter), if there is one. */
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
 	/** Opens the title screen, the start of the menu flow. */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Menu")
 	void StartMenuFlow();
@@ -73,6 +76,18 @@ public:
 	/** Starts a match with the current choices: resets the HUD model, raises OnMatchRequested and shows the HUD. */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Menu")
 	void StartMatch(bool bRememberCurrent = true);
+
+	/** The fighter on a side for the next match: the created Career fighter if it fights there, else the roster pick. */
+	FOpenStanceFighterProfile GetSideFighter(EOpenStanceSide Side) const;
+
+	/**
+	 * The Fighter Creator's "Spar as This Fighter": a Sparring match with player 1 as the created fighter on Chung, against
+	 * the premade fighter picked for Hong (another premade fighter if that one wears the same face).
+	 */
+	void SparAsCreatedFighter();
+
+	/** Saves the created Career fighter; false if the save could not be written. */
+	bool SaveCreatedFighter();
 
 	void ShowDialog(FOpenStanceDialogRequest Request);
 

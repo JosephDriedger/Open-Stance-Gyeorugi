@@ -185,23 +185,8 @@ namespace OpenStanceMenuContent
 		return Sex == EOpenStanceSex::Female ? TEXT("Female") : TEXT("Male");
 	}
 
-	const TArray<FLinearColor>& GetSkinPresets()
-	{
-		static const TArray<FLinearColor> Presets = { Hex(0xf1d3b8), Hex(0xd9a97f), Hex(0xb9825a), Hex(0x8a5a3a), Hex(0x5a3a26) };
-		return Presets;
-	}
 
-	const TArray<FLinearColor>& GetHairPresets()
-	{
-		static const TArray<FLinearColor> Presets = { Hex(0x1b1410), Hex(0x3a2618), Hex(0x6b4a2c), Hex(0xa8793c), Hex(0x8a8a8a) };
-		return Presets;
-	}
 
-	const TArray<FLinearColor>& GetEyePresets()
-	{
-		static const TArray<FLinearColor> Presets = { Hex(0x3a2618), Hex(0x5b4a2a), Hex(0x2f6b4a), Hex(0x3a6a9a), Hex(0x6a6a6a) };
-		return Presets;
-	}
 
 	const TArray<FHub>& GetHubs()
 	{

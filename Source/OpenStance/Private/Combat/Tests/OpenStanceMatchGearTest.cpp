@@ -38,8 +38,8 @@ namespace
  * shell had been left on a white yoke material by a re-import. The clips the match plays in its guards and kicks are
  * there for both leads.
  *
- * The creation suite's acceptance (save a new fighter, load it into a match, play these clips with the right gear on the
- * Chung and Hong sides) builds on this once a created fighter can be saved and chosen for a match.
+ * The creation suite's acceptance (save a new fighter, load it into a match with the right gear on the Chung and Hong
+ * sides) is OpenStance.Creator.SaveLoadMatch (OpenStanceCreatedFighterTest.cpp).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceMatchGearByBuildTest, "OpenStance.Gear.ByBuild", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 bool FOpenStanceMatchGearByBuildTest::RunTest(const FString& Parameters)

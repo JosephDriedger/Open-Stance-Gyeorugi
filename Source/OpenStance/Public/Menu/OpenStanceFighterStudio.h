@@ -7,6 +7,7 @@
 
 class AActor;
 class UAnimSequenceBase;
+class UGroomComponent;
 class UMaterialInstanceDynamic;
 class USceneCaptureComponent2D;
 class USkeletalMeshComponent;
@@ -33,6 +34,14 @@ public:
 	 * asset the plain build of this body type and sex; does nothing if it is already showing.
 	 */
 	void SetFighter(EOpenStanceBodyType BodyType, EOpenStanceSex Sex, const FString& PortraitKey = FString());
+
+	/**
+	 * Shows the created Career fighter (OpenStanceCreatedFighter): its build's premade MetaHuman body and face in pieces,
+	 * in the build's dobok, with the look's skin, eyes and hair. With Look.bGearOn it wears the build's sparring gear in
+	 * Side's colour and stands at charyeot (arms at its sides, clear of the protector, where a match starts them), and its
+	 * hair is under the helmet; without, it loops the guard. Does nothing if that is already showing.
+	 */
+	void SetCreatedFighter(const FOpenStanceFighterAppearance& Look, EOpenStanceSide Side);
 
 	/** Poses the stance at Seconds into its loop and renders both captures. */
 	void Update(float Seconds);
@@ -77,6 +86,33 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UAnimSequenceBase> Stance;
+
+	/** Charyeot, the gear-on stance (UOpenStanceArmPush needs the physics the studio does not run). */
+	UPROPERTY()
+	TObjectPtr<UAnimSequenceBase> Charyeot;
+
+	/** The clip posed now: Stance or Charyeot. */
+	UPROPERTY()
+	TObjectPtr<UAnimSequenceBase> Shown;
+
+	/** A fighter in pieces: the garments and gear following Body, and its grooms on Body's head. */
+	UPROPERTY()
+	TArray<TObjectPtr<USkeletalMeshComponent>> Parts;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UGroomComponent>> Grooms;
+
+	/** What a fighter in pieces shows, so it is rebuilt only when that changes. */
+	FString PiecesShown;
+
+	/** Removes the pieces and grooms (SetFighter shows one mesh). */
+	void ClearPieces();
+
+	/** Points both captures at Body and its pieces and grooms. */
+	void UpdateShowList();
+
+	/** Puts Clip on Body, posed by hand in Update. */
+	void ShowClip(UAnimSequenceBase* Clip);
 
 	EOpenStanceBodyType ShownBodyType = EOpenStanceBodyType::Compact;
 	EOpenStanceSex ShownSex = EOpenStanceSex::Male;

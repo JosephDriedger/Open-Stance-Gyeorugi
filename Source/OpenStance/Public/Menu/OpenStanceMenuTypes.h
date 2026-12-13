@@ -144,20 +144,31 @@ struct OPENSTANCE_API FOpenStanceFighterAppearance
 	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
 	EOpenStanceFightingStyle Style = EOpenStanceFightingStyle::Counter;
 
+	/** Which of the build's premade faces (OpenStanceCreatedFighter::GetFaceKeys). */
 	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
-	int32 SkinIndex = 1;
+	int32 FaceIndex = 0;
 
+	/** Index into OpenStanceCreatedFighter::GetSkins (real skins, lightest first). */
+	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
+	int32 SkinIndex = 2;
+
+	/** Index into OpenStanceCreatedFighter::GetHairStyles. */
+	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
+	int32 HairStyleIndex = 0;
+
+	/** Index into OpenStanceCreatedFighter::GetHairColours (natural pigments only). */
 	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
 	int32 HairIndex = 0;
 
+	/** Index into OpenStanceCreatedFighter::GetEyeColours (natural iris colours only). */
 	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
 	int32 EyeIndex = 0;
 
-	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
-	EOpenStanceSide ProtectorSide = EOpenStanceSide::Chung;
-
-	/** Preview with the protective gear on or the plain dobok. */
-	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
+	/**
+	 * Preview with the protective gear on or the plain dobok. Not part of the look: the gear's colour is the side the
+	 * match gives the fighter (Chung blue, Hong red), never a choice.
+	 */
+	UPROPERTY(Transient, BlueprintReadWrite, Category = "Open Stance|Menu")
 	bool bGearOn = true;
 };
 
@@ -238,4 +249,13 @@ struct FOpenStanceMenuSession
 
 	FString CareerName = TEXT("Jae-won Choi");
 	FOpenStanceFighterAppearance CareerAppearance;
+
+	/** The side the Fighter Creator previews the gear in (its colour is the match's to give, so this is only a preview). */
+	EOpenStanceSide CreatorPreviewSide = EOpenStanceSide::Chung;
+
+	/**
+	 * The side the created Career fighter fights on in the next match instead of the premade fighter picked there
+	 * (-1: none). Set by the creator's "Spar as This Fighter".
+	 */
+	int32 CreatedFighterSide = -1;
 };

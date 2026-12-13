@@ -118,8 +118,17 @@ public:
 	bool PlayShowcase(bool bQuitAfter, bool bFalls = false, bool bMatch = false);
 
 	/** Roster fighters (OpenStanceMenuContent::GetRoster indices) for Chung and Hong in place of the menu's, or -1: the
-	 * os.PlayShowcase chung=<n> hong=<n> arguments, to play the showcase across heights and builds. */
+	 * os.PlayShowcase chung=<n> hong=<n> arguments, to play the showcase across heights and builds. CreatedFighter
+	 * (chung=created) puts the saved Career fighter there. */
 	int32 RosterOverride[2] = { -1, -1 };
+	static constexpr int32 CreatedFighter = -2;
+
+	/**
+	 * The fighter on a side (0 Chung, 1 Hong): a RosterOverride, else the created Career fighter if the menu put it on this
+	 * side (FOpenStanceMenuSession::CreatedFighterSide), else the menu's pick. OutKey is the premade fighter whose body
+	 * and face it wears; OutLook the created fighter's look, null for a premade fighter. False if there is none.
+	 */
+	bool ResolveFighter(int32 Side, FOpenStanceFighterProfile& OutProfile, FString& OutKey, const FOpenStanceFighterAppearance*& OutLook);
 
 	/** The fighter an os.CameraPreset angle is placed from (0 Chung, 1 Hong), or -1 for the player's: os.PlayShowcase
 	 * from=chung|hong, to review a recording from either side. */
@@ -133,6 +142,10 @@ public:
 	bool bShowcaseSplit = false;
 
 private:
+	/** The created Career fighter as ResolveFighter last found it (the menu's, else the saved one). */
+	FString CreatedName;
+	FOpenStanceFighterAppearance CreatedLook;
+
 	void FinishProof();
 	void DrawProofCaption(UCanvas* Canvas) const;
 	void DrawOverlay(UCanvas* Canvas, APlayerController* Controller);

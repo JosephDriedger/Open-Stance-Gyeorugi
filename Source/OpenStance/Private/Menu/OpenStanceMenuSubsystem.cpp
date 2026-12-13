@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Menu/OpenStanceMatchModel.h"
+#include "Menu/OpenStanceCreatedFighter.h"
 #include "Menu/OpenStanceMenuContent.h"
 #include "Menu/OpenStanceUserSettings.h"
 #include "Menu/Screens/OpenStanceBracketScreen.h"
@@ -85,6 +86,56 @@ APlayerController* UOpenStanceMenuSubsystem::GetOwningController() const
 	return LocalPlayer ? LocalPlayer->GetPlayerController(GetWorld()) : nullptr;
 }
 
+void UOpenStanceMenuSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	if (OpenStanceCreatedFighter::Load(Session.CareerName, Session.CareerAppearance))
+	{
+		UE_LOG(LogOpenStanceMenu, Log, TEXT("Loaded the created fighter %s (face %s)"), *Session.CareerName,
+			*OpenStanceCreatedFighter::GetFaceKey(Session.CareerAppearance));
+	}
+	OpenStanceCreatedFighter::Clamp(Session.CareerAppearance);
+}
+
+FOpenStanceFighterProfile UOpenStanceMenuSubsystem::GetSideFighter(EOpenStanceSide Side) const
+{
+	if (Session.CreatedFighterSide == static_cast<int32>(Side))
+	{
+		return OpenStanceCreatedFighter::MakeProfile(Session.CareerName, Session.CareerAppearance);
+	}
+	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
+	const int32 Index = Side == EOpenStanceSide::Chung ? Session.ChungFighter : Session.HongFighter;
+	return Roster.IsValidIndex(Index) ? Roster[Index] : FOpenStanceFighterProfile();
+}
+
+void UOpenStanceMenuSubsystem::SparAsCreatedFighter()
+{
+	Session.Mode = EOpenStanceMatchMode::Sparring;
+	Session.CreatedFighterSide = static_cast<int32>(EOpenStanceSide::Chung);
+	Session.PlayerSide = EOpenStanceSide::Chung;
+	Session.bSideChosen = true;
+	Session.bPlayerTwoSideChosen = false;
+	// Not against the premade fighter whose face the created one wears.
+	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
+	const FString Face = OpenStanceCreatedFighter::GetFaceKey(Session.CareerAppearance);
+	if (!Roster.IsValidIndex(Session.HongFighter) || OpenStanceMenuContent::GetPortraitKey(Roster[Session.HongFighter]) == Face)
+	{
+		Session.HongFighter = Roster.IndexOfByPredicate([&Face](const FOpenStanceFighterProfile& Fighter)
+		{
+			return OpenStanceMenuContent::GetPortraitKey(Fighter) != Face;
+		});
+	}
+	UE_LOG(LogOpenStanceMenu, Log, TEXT("Sparring as the created fighter %s (face %s)"), *Session.CareerName, *Face);
+	StartMatch();
+}
+
+bool UOpenStanceMenuSubsystem::SaveCreatedFighter()
+{
+	const bool bSaved = OpenStanceCreatedFighter::Save(Session.CareerName, Session.CareerAppearance);
+	UE_LOG(LogOpenStanceMenu, Log, TEXT("Saving the created fighter %s: %s"), *Session.CareerName, bSaved ? TEXT("saved") : TEXT("FAILED"));
+	return bSaved;
+}
+
 void UOpenStanceMenuSubsystem::StartMenuFlow()
 {
 	BackStack.Reset();
@@ -114,6 +165,8 @@ void UOpenStanceMenuSubsystem::ReplaceScreen(EOpenStanceMenuScreen Screen)
 
 void UOpenStanceMenuSubsystem::ReturnToMain()
 {
+	// A match the created fighter sparred in is over: the next match is the roster's again.
+	Session.CreatedFighterSide = -1;
 	OnLeaveMatch.Broadcast();
 	BackStack.Reset();
 	Present(EOpenStanceMenuScreen::Main);
@@ -144,11 +197,7 @@ void UOpenStanceMenuSubsystem::ShowScreenFromMatch(EOpenStanceMenuScreen Screen)
 
 void UOpenStanceMenuSubsystem::StartMatch(bool bRememberCurrent)
 {
-	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
-	const FOpenStanceMenuSession& Current = Session;
-	const FString ChungName = Roster.IsValidIndex(Current.ChungFighter) ? Roster[Current.ChungFighter].Name : FString();
-	const FString HongName = Roster.IsValidIndex(Current.HongFighter) ? Roster[Current.HongFighter].Name : FString();
-	GetMatchModel()->Reset(ChungName, HongName);
+	GetMatchModel()->Reset(GetSideFighter(EOpenStanceSide::Chung).Name, GetSideFighter(EOpenStanceSide::Hong).Name);
 
 	OnMatchRequested.Broadcast(BuildMatchSetup());
 	if (bRememberCurrent)
@@ -373,19 +422,11 @@ void UOpenStanceMenuSubsystem::ShowQuitMatchDialog()
 
 FOpenStanceMatchSetup UOpenStanceMenuSubsystem::BuildMatchSetup() const
 {
-	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
-
 	FOpenStanceMatchSetup Setup;
 	Setup.Mode = Session.Mode;
 	Setup.PlayerSide = Session.PlayerSide;
-	if (Roster.IsValidIndex(Session.ChungFighter))
-	{
-		Setup.Chung = Roster[Session.ChungFighter];
-	}
-	if (Roster.IsValidIndex(Session.HongFighter))
-	{
-		Setup.Hong = Roster[Session.HongFighter];
-	}
+	Setup.Chung = GetSideFighter(EOpenStanceSide::Chung);
+	Setup.Hong = GetSideFighter(EOpenStanceSide::Hong);
 
 	const EOpenStanceMenuScreen SetupScreen = Session.Mode == EOpenStanceMatchMode::Tournament ? EOpenStanceMenuScreen::Tournament
 		: Session.Mode == EOpenStanceMatchMode::Referee ? EOpenStanceMenuScreen::RefereeSetup

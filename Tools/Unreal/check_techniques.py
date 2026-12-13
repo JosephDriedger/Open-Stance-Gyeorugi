@@ -46,6 +46,8 @@ EACH = os.environ.get("OS_EACH") == "1"
 # OS_BURST=<n>: n side-on frames spread over the whole move (from the throw to the end of recovery, <Row>_<Leg>_t<i>)
 # instead of the two at the strike, to see the motion through
 BURST = int(os.environ.get("OS_BURST", "0"))
+# OS_FIGHTERS="chung=created hong=3": who fights (os.Fighters: roster indices or the saved Career fighter); default the menu's
+FIGHTERS = os.environ.get("OS_FIGHTERS", "")
 W, H = 960, 540
 levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -189,6 +191,8 @@ class Check:
             self.state, self.until = "warm", now + WARM_S
         elif self.state == "warm":
             self.command(f"os.StartDistance {START_CM:.0f}")
+            if FIGHTERS:
+                self.command(f"os.Fighters {FIGHTERS}")
             self.restart()
             self.state = "throw"
         elif self.state == "throw":

@@ -42,6 +42,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Kismet/GameplayStatics.h"
 #include "Menu/OpenStanceMatchModel.h"
+#include "Menu/OpenStanceCreatedFighter.h"
 #include "Menu/OpenStanceMenuContent.h"
 #include "Menu/OpenStanceMenuSubsystem.h"
 #include "Menu/Screens/OpenStanceVersusScreen.h"
@@ -606,13 +607,12 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 	// Each fighter scores on its own build's chest protector and stands at that build's height (the match bodies'
 	// measured shells, OpenStanceProtectorProfiles), the same build BuildBodies shows.
 	{
-		const UOpenStanceMenuSubsystem* Menu = GetMenu();
-		const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
 		for (int32 Fighter = 0; Fighter < 2; ++Fighter)
 		{
-			const int32 RosterIndex = RosterOverride[Fighter] >= 0 ? RosterOverride[Fighter]
-			: Menu ? (Fighter == 0 ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter) : Fighter;
-			Sim.Fighters[Fighter].Protector = Roster.IsValidIndex(RosterIndex) ? OpenStanceProtectorProfiles::Find(MatchBuildKey(Roster[RosterIndex])) : nullptr;
+			FOpenStanceFighterProfile Profile;
+			FString Key;
+			const FOpenStanceFighterAppearance* Look = nullptr;
+			Sim.Fighters[Fighter].Protector = ResolveFighter(Fighter, Profile, Key, Look) ? OpenStanceProtectorProfiles::Find(MatchBuildKey(Profile)) : nullptr;
 		}
 	}
 	Sim.StartMatch(bShowcase ? 300.0f : bPlayingProof ? FOpenStanceGreyboxProof::StartDistanceCm
@@ -864,16 +864,17 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 	}
 	USkeletalMesh* HeadMesh = LoadObject<USkeletalMesh>(nullptr, FighterHeadPath);
 	// The fighters chosen on Fighter Select, as match fighters in their side's colour, when those are built
-	const UOpenStanceMenuSubsystem* Menu = GetMenu();
-	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
 	for (int32 Fighter = 0; Fighter < 2; ++Fighter)
 	{
-		const int32 RosterIndex = RosterOverride[Fighter] >= 0 ? RosterOverride[Fighter]
-			: Menu ? (Fighter == 0 ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter) : Fighter;
+		// The fighter: premade, or the created Career fighter in one of its build's premade bodies and faces with its own
+		// skin, eyes and hair colour (OpenStanceCreatedFighter).
+		FOpenStanceFighterProfile Profile;
+		FString Key;
+		const FOpenStanceFighterAppearance* FighterLook = nullptr;
+		const bool bHasFighter = ResolveFighter(Fighter, Profile, Key, FighterLook);
 		// The match fighter as separate assets when they are built: its body with the dobok, and its build's gear
 		// (Tools/Unreal/import_match_split.py). Otherwise the older single mesh with everything in the side's colour.
-		const FString Key = Roster.IsValidIndex(RosterIndex) ? OpenStanceMenuContent::GetPortraitKey(Roster[RosterIndex]) : FString();
-		const FString Build = Roster.IsValidIndex(RosterIndex) ? MatchBuildKey(Roster[RosterIndex]) : FString();
+		const FString Build = bHasFighter ? MatchBuildKey(Profile) : FString();
 		// The fighter as pieces (Tools/Unreal/import_fighter_pieces.py): the bare body the animation drives, and each
 		// garment and gear piece its own mesh worn over it.
 		USkeletalMesh* PiecesBody = Key.IsEmpty() || CVarFighterPieces.GetValueOnGameThread() == 0 ? nullptr
@@ -906,7 +907,7 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 			// in pieces: its clips play as captured and the protector, as cloth, is pushed by the arms instead.
 			if (MatchMesh && (!PiecesBody || CVarPiecesArmRest.GetValueOnGameThread() != 0))
 			{
-				Anim->SetProtectorProfile(OpenStanceProtectorProfiles::Find(MatchBuildKey(Roster[RosterIndex])));
+				Anim->SetProtectorProfile(OpenStanceProtectorProfiles::Find(Build));
 			}
 		}
 
@@ -959,45 +960,18 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 			{
 				bMetaHuman |= Material.MaterialInterface && Material.MaterialInterface->GetPathName().StartsWith(TEXT("/Game/Characters/Fighters/MetaHumans/"));
 			}
-			for (const TCHAR* Slot : { TEXT("Eyebrows"), TEXT("Eyelashes") })
+			if (bMetaHuman)
 			{
-				FString Fit;
-				if (!bMetaHuman || !GConfig || !GConfig->GetString(TEXT("OpenStance.FighterGrooms"), *FString::Printf(TEXT("%s_%s"), *Key, Slot), Fit, GGameIni))
+				for (const UGroomComponent* Groom : OpenStanceCreatedFighter::AddGrooms(Actor, Body, Key, false, FighterLook))
 				{
-					continue;
+					UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %s %s groom %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), *Key, *Groom->GetName());
 				}
-				TArray<FString> Parts;
-				Fit.ParseIntoArrayWS(Parts);
-				if (Parts.Num() != 8 && Parts.Num() != 10)
+				if (FighterLook)
 				{
-					continue;
+					OpenStanceCreatedFighter::ApplyLook(Body, *FighterLook);
+					UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %s created fighter %s: face %s, skin %d, eyes %d, hair colour %d"),
+						Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), *Profile.Name, *Key, FighterLook->SkinIndex, FighterLook->EyeIndex, FighterLook->HairIndex);
 				}
-				const FString Base = FString::Printf(TEXT("/Game/Characters/Fighters/MetaHumans/Grooms/%s/"), *Key);
-				const FString BindingName = FString::Printf(TEXT("GB_Fighter_%s_%s"), *Key, Slot);
-				UGroomBindingAsset* Binding = LoadObject<UGroomBindingAsset>(nullptr, *(Base + BindingName + TEXT(".") + BindingName), nullptr, LOAD_NoWarn | LOAD_Quiet);
-				if (!Binding || !Binding->GetGroom())
-				{
-					continue;
-				}
-				// one scale, or one per axis (the authoring skull mapped onto this one's)
-				const FVector Scale = Parts.Num() == 10 ? FVector(FCString::Atod(*Parts[7]), FCString::Atod(*Parts[8]), FCString::Atod(*Parts[9])) : FVector(FCString::Atod(*Parts[7]));
-				UGroomComponent* Groom = NewObject<UGroomComponent>(Actor, FName(*FString::Printf(TEXT("Fighter%s"), Slot)));
-				Groom->SetGroomAsset(Binding->GetGroom());
-				Groom->SetupAttachment(Body, TEXT("head"));
-				Groom->SetRelativeTransform(FTransform(
-					FQuat(FCString::Atod(*Parts[3]), FCString::Atod(*Parts[4]), FCString::Atod(*Parts[5]), FCString::Atod(*Parts[6])),
-					FVector(FCString::Atod(*Parts[0]), FCString::Atod(*Parts[1]), FCString::Atod(*Parts[2])), Scale));
-				Groom->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				for (int32 Index = 0; Index < 4; ++Index)
-				{
-					const FString MaterialName = FString::Printf(TEXT("MI_Fighter_%s_%s_%d"), *Key, Slot, Index);
-					if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *(Base + MaterialName + TEXT(".") + MaterialName), nullptr, LOAD_NoWarn | LOAD_Quiet))
-					{
-						Groom->SetMaterial(Index, Material);
-					}
-				}
-				Groom->RegisterComponent();
-				UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %s %s groom %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), *Key, Slot);
 			}
 			// The arms must start outside the protector's shell, so the fighter stands at charyeot (arms down at its sides)
 			// and the match's first clip blends in from there, the arms pushed off the shell on the way.
@@ -2806,15 +2780,62 @@ void UOpenStanceCombatDebugSubsystem::LinkMatchModel()
 		bModelLinked = false;
 		return;
 	}
-	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
-	const FOpenStanceMenuSession& Session = Menu->GetSession();
-	const FString ChungName = Roster.IsValidIndex(Session.ChungFighter) ? Roster[Session.ChungFighter].Name : FString(TEXT("Chung"));
-	const FString HongName = Roster.IsValidIndex(Session.HongFighter) ? Roster[Session.HongFighter].Name : FString(TEXT("Hong"));
+	FString Names[2] = { TEXT("Chung"), TEXT("Hong") };
+	for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+	{
+		FOpenStanceFighterProfile Profile;
+		FString Key;
+		const FOpenStanceFighterAppearance* Look = nullptr;
+		if (ResolveFighter(Fighter, Profile, Key, Look))
+		{
+			Names[Fighter] = Profile.Name;
+		}
+	}
+	const FString& ChungName = Names[0];
+	const FString& HongName = Names[1];
 	ModelSync.Begin(Sim, *Menu->GetMatchModel(), ChungName, HongName, GetMoveTable());
 	bModelLinked = true;
 
 	// The HUD is a widget of the level the menu was in; a new arena needs it built again.
 	Menu->ReplaceScreen(EOpenStanceMenuScreen::Match);
+}
+
+bool UOpenStanceCombatDebugSubsystem::ResolveFighter(int32 Side, FOpenStanceFighterProfile& OutProfile, FString& OutKey,
+	const FOpenStanceFighterAppearance*& OutLook)
+{
+	OutLook = nullptr;
+	const UOpenStanceMenuSubsystem* Menu = GetMenu();
+	const int32 Override = RosterOverride[Side];
+	if (Override == CreatedFighter || (Override < 0 && Menu && Menu->GetSession().CreatedFighterSide == Side))
+	{
+		// The menu's created fighter (loaded from its save when the menu starts), else the save itself (a match started
+		// with no menu, os.PlayShowcase chung=created), else the default look.
+		if (Menu)
+		{
+			CreatedName = Menu->GetSession().CareerName;
+			CreatedLook = Menu->GetSession().CareerAppearance;
+		}
+		else if (!OpenStanceCreatedFighter::Load(CreatedName, CreatedLook))
+		{
+			CreatedName = FOpenStanceMenuSession().CareerName;
+			CreatedLook = FOpenStanceFighterAppearance();
+		}
+		OpenStanceCreatedFighter::Clamp(CreatedLook);
+		OutProfile = OpenStanceCreatedFighter::MakeProfile(CreatedName, CreatedLook);
+		OutKey = OpenStanceCreatedFighter::GetFaceKey(CreatedLook);
+		OutLook = &CreatedLook;
+		return !OutKey.IsEmpty();
+	}
+	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
+	const int32 RosterIndex = Override >= 0 ? Override
+		: Menu ? (Side == 0 ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter) : Side;
+	if (!Roster.IsValidIndex(RosterIndex))
+	{
+		return false;
+	}
+	OutProfile = Roster[RosterIndex];
+	OutKey = OpenStanceMenuContent::GetPortraitKey(OutProfile);
+	return true;
 }
 
 void UOpenStanceCombatDebugSubsystem::HandleMatchRequested(const FOpenStanceMatchSetup& Setup)
@@ -4609,8 +4630,27 @@ namespace
 			}
 		}));
 
+	FAutoConsoleCommandWithWorldAndArgs FightersCommand(TEXT("os.Fighters"),
+		TEXT("os.Fighters [chung=<n>|created] [hong=<n>|created] - who fights from the next match start: roster fighters (OpenStanceMenuContent::GetRoster indices) or the saved Career fighter; no arguments goes back to the menu's picks"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
+			{
+				Subsystem->RosterOverride[0] = Subsystem->RosterOverride[1] = -1;
+				for (const FString& Arg : Args)
+				{
+					FString Side, Value;
+					if (Arg.Split(TEXT("="), &Side, &Value) && (Side == TEXT("chung") || Side == TEXT("hong")))
+					{
+						Subsystem->RosterOverride[Side == TEXT("chung") ? 0 : 1] = Value == TEXT("created") ? UOpenStanceCombatDebugSubsystem::CreatedFighter : FCString::Atoi(*Value);
+					}
+				}
+				UE_LOG(LogOpenStanceCombat, Display, TEXT("os.Fighters: Chung %d, Hong %d (-1 menu, -2 created)"), Subsystem->RosterOverride[0], Subsystem->RosterOverride[1]);
+			}
+		}));
+
 	FAutoConsoleCommandWithWorldAndArgs PlayShowcaseCommand(TEXT("os.PlayShowcase"),
-		TEXT("os.PlayShowcase [match|guards|blocks|regress|falls] [split] [chung=<n>] [hong=<n>] [from=chung|hong] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; split plays it as 1P vs 2P on a split screen; chung/hong pick roster fighters (to try heights and builds); quit exits when it ends"),
+		TEXT("os.PlayShowcase [match|guards|blocks|regress|falls] [split] [chung=<n>|created] [hong=<n>|created] [from=chung|hong] [quit] - plays the captured showcase in the live match; match is a two-fighter match through every technique; split plays it as 1P vs 2P on a split screen; chung/hong pick roster fighters (to try heights and builds) or the saved Career fighter; quit exits when it ends"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
@@ -4621,7 +4661,8 @@ namespace
 				{
 					if (Arg.StartsWith(TEXT("chung=")) || Arg.StartsWith(TEXT("hong=")))
 					{
-						Subsystem->RosterOverride[Arg.StartsWith(TEXT("chung=")) ? 0 : 1] = FCString::Atoi(*Arg.RightChop(Arg.Find(TEXT("=")) + 1));
+						const FString Value = Arg.RightChop(Arg.Find(TEXT("=")) + 1);
+						Subsystem->RosterOverride[Arg.StartsWith(TEXT("chung=")) ? 0 : 1] = Value == TEXT("created") ? UOpenStanceCombatDebugSubsystem::CreatedFighter : FCString::Atoi(*Value);
 					}
 				}
 				const FOpenStanceShowcaseMatch::EScript Script = Args.Contains(TEXT("guards")) ? FOpenStanceShowcaseMatch::EScript::Guards

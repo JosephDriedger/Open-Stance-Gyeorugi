@@ -22,7 +22,8 @@ public:
 	 *
 	 * State is a semicolon list of key=value pairs that sets up what the screen shows: hub, controls_tab and
 	 * options_tab (indices), category (men or women), mode (sparring or tournament), sex (male or female) and
-	 * gear (0 or 1) for the fighter creator, versus (sides, side, pick, opponent or ready: the Versus screen's step,
+	 * gear (0 or 1) for the fighter creator, with body (compact, leantall, stocky or tall), face, skin, hairstyle, hair
+	 * and eyes (indices into OpenStanceCreatedFighter's lists) and preview (chung or hong: the gear's side), versus (sides, side, pick, opponent or ready: the Versus screen's step,
 	 * side meaning Select Sides with the controller already on a side), side (chung or hong, the player's side),
 	 * p1, p2 and p3 (middle, chung or hong: where each controller sits on the Versus screen; mode also takes referee
 	 * and spectator), ready (1, 2 or 12: locked-in picks), sample (hud or results, filling in the match model), dialog (pause,
@@ -39,4 +40,14 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Menu")
 	static FString CaptureFighterStudio(EOpenStanceBodyType BodyType, EOpenStanceSex Sex, bool bFaceLeft, float Seconds, const FString& OutputPath);
+
+	/**
+	 * As CaptureFighterStudio, for a created Career fighter (UOpenStanceFighterStudio::SetCreatedFighter) whose look is
+	 * given by State's creator keys (sex, body, face, skin, hairstyle, hair, eyes, gear, preview; see CaptureScreen).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Menu")
+	static FString CaptureCreatedFighter(const FString& State, bool bFaceLeft, float Seconds, const FString& OutputPath);
+
+private:
+	static FString CaptureStudio(TFunctionRef<void(class UOpenStanceFighterStudio&)> Show, bool bFaceLeft, float Seconds, const FString& OutputPath);
 };

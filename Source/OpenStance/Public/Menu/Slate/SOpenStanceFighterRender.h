@@ -21,6 +21,7 @@ public:
 	SLATE_BEGIN_ARGS(SOpenStanceFighterRender)
 		: _BodyType(EOpenStanceBodyType::Compact)
 		, _Sex(EOpenStanceSex::Male)
+		, _Side(EOpenStanceSide::Chung)
 		, _FaceLeft(false)
 	{
 	}
@@ -28,6 +29,10 @@ public:
 		SLATE_ATTRIBUTE(EOpenStanceSex, Sex)
 		/** The premade fighter's portrait key (OpenStanceMenuContent::GetPortraitKey); empty shows the plain build. */
 		SLATE_ATTRIBUTE(FString, PortraitKey)
+		/** A created Career fighter's look (UOpenStanceFighterStudio::SetCreatedFighter); unset shows the premade or plain build. */
+		SLATE_ATTRIBUTE(TOptional<FOpenStanceFighterAppearance>, CreatedLook)
+		/** The side whose gear colour a created fighter previews in. */
+		SLATE_ATTRIBUTE(EOpenStanceSide, Side)
 		/** Turn toward the left of the screen (the right-hand, Hong, panel). */
 		SLATE_ARGUMENT(bool, FaceLeft)
 		/** The world the studio is built in (the screen's). */
@@ -44,6 +49,11 @@ private:
 	TAttribute<EOpenStanceBodyType> BodyType;
 	TAttribute<EOpenStanceSex> Sex;
 	TAttribute<FString> PortraitKey;
+	TAttribute<TOptional<FOpenStanceFighterAppearance>> CreatedLook;
+	TAttribute<EOpenStanceSide> Side;
+
+	/** Shows what the attributes say now. */
+	void ShowFighter();
 	TStrongObjectPtr<UOpenStanceFighterStudio> Studio;
 	FSlateBrush Brush;
 	float Seconds = 0.0f;

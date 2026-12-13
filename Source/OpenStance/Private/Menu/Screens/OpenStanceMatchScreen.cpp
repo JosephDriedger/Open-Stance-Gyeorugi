@@ -74,14 +74,8 @@ TSharedRef<SWidget> UOpenStanceMatchScreen::BuildBackground()
 
 EOpenStanceSex UOpenStanceMatchScreen::GetFighterSex(EOpenStanceSide Side) const
 {
-	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
 	const UOpenStanceMenuSubsystem* Menu = GetMenu();
-	if (!Menu)
-	{
-		return EOpenStanceSex::Male;
-	}
-	const int32 Index = Side == EOpenStanceSide::Chung ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter;
-	return Roster.IsValidIndex(Index) ? Roster[Index].Sex : EOpenStanceSex::Male;
+	return Menu ? Menu->GetSideFighter(Side).Sex : EOpenStanceSex::Male;
 }
 
 SConstraintCanvas::FSlot::FSlotArguments UOpenStanceMatchScreen::PlaceAt(float AnchorX, float OffsetX, float OffsetY, float AlignX, float AlignY, float AnchorY)

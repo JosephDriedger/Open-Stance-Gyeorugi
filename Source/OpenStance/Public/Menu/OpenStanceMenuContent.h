@@ -27,11 +27,6 @@ namespace OpenStanceMenuContent
 	OPENSTANCE_API FString GetStyleName(EOpenStanceFightingStyle Style);
 	OPENSTANCE_API FString GetSexName(EOpenStanceSex Sex);
 
-	/** Natural skin, hair and eye presets for the creator; the protector offers Chung blue or Hong red only. */
-	OPENSTANCE_API const TArray<FLinearColor>& GetSkinPresets();
-	OPENSTANCE_API const TArray<FLinearColor>& GetHairPresets();
-	OPENSTANCE_API const TArray<FLinearColor>& GetEyePresets();
-
 	// Main menu
 
 	struct FHubTile

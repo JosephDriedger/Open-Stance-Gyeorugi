@@ -1,9 +1,11 @@
 #include "Menu/Screens/OpenStanceCustomizeScreen.h"
 
+#include "Menu/OpenStanceCreatedFighter.h"
 #include "Menu/OpenStanceMenuContent.h"
 #include "Menu/OpenStanceMenuSubsystem.h"
 #include "Menu/OpenStanceMenuTheme.h"
 #include "Menu/Slate/SOpenStanceArt.h"
+#include "Menu/Slate/SOpenStanceFighterRender.h"
 #include "Menu/Slate/SOpenStanceFrame.h"
 #include "Menu/Slate/SOpenStanceItems.h"
 #include "Widgets/Layout/SBox.h"
@@ -73,85 +75,153 @@ TSharedRef<SWidget> UOpenStanceCustomizeScreen::BuildContent()
 		const UOpenStanceCustomizeScreen* Screen = WeakThis.Get();
 		return Screen ? Screen->GetAppearance() : Fallback;
 	};
+	const auto PreviewSide = [WeakThis]() -> EOpenStanceSide
+	{
+		const UOpenStanceCustomizeScreen* Screen = WeakThis.Get();
+		const UOpenStanceMenuSubsystem* Menu = Screen ? Screen->GetMenu() : nullptr;
+		return Menu ? Menu->GetSession().CreatorPreviewSide : EOpenStanceSide::Chung;
+	};
+	// "Saved" until the next change.
+	const TSharedRef<FString> Status = MakeShared<FString>();
+	const auto Change = [Appearance, Status](TFunction<void(FOpenStanceFighterAppearance&)> Edit)
+	{
+		Edit(Appearance());
+		OpenStanceCreatedFighter::Clamp(Appearance());
+		Status->Reset();
+	};
+	OpenStanceCreatedFighter::Clamp(Appearance());
 
-	// Preview: the same silhouette the menu uses, recoloured live from the chosen presets
-	const TSharedRef<SWidget> Preview = SNew(SOpenStanceFighterFigure)
-		.BodyColor_Lambda([Appearance]() { return Appearance().ProtectorSide == EOpenStanceSide::Hong ? Palette::Hong : Palette::Chung; })
-		.TrimColor_Lambda([Appearance]() { return Appearance().ProtectorSide == EOpenStanceSide::Hong ? Palette::HongDark : Palette::ChungDark; })
-		.SkinColor_Lambda([Appearance]()
-		{
-			const TArray<FLinearColor>& Presets = OpenStanceMenuContent::GetSkinPresets();
-			return Presets[FMath::Clamp(Appearance().SkinIndex, 0, Presets.Num() - 1)];
-		})
-		.HairColor_Lambda([Appearance]()
-		{
-			const TArray<FLinearColor>& Presets = OpenStanceMenuContent::GetHairPresets();
-			return Presets[FMath::Clamp(Appearance().HairIndex, 0, Presets.Num() - 1)];
-		})
+	// Preview: the fighter itself (UOpenStanceFighterStudio), the flat silhouette where it cannot be rendered.
+	const TArray<OpenStanceCreatedFighter::FSkin>& Skins = OpenStanceCreatedFighter::GetSkins();
+	const TArray<OpenStanceCreatedFighter::FHairColour>& HairColours = OpenStanceCreatedFighter::GetHairColours();
+	const TArray<OpenStanceCreatedFighter::FEyeColour>& EyeColours = OpenStanceCreatedFighter::GetEyeColours();
+	const auto Swatch = [](const auto& List, int32 Index, const FLinearColor& Default) { return List.IsValidIndex(Index) ? List[Index].Swatch : Default; };
+	const TSharedRef<SWidget> Silhouette = SNew(SOpenStanceFighterFigure)
+		.BodyColor_Lambda([PreviewSide]() { return PreviewSide() == EOpenStanceSide::Hong ? Palette::Hong : Palette::Chung; })
+		.TrimColor_Lambda([PreviewSide]() { return PreviewSide() == EOpenStanceSide::Hong ? Palette::HongDark : Palette::ChungDark; })
+		.SkinColor_Lambda([Appearance, &Skins, Swatch]() { return Swatch(Skins, Appearance().SkinIndex, FLinearColor::Gray); })
+		.HairColor_Lambda([Appearance, &HairColours, Swatch]() { return Swatch(HairColours, Appearance().HairIndex, FLinearColor::Black); })
 		.GearOn_Lambda([Appearance]() { return Appearance().bGearOn; })
 		.Sex_Lambda([Appearance]() { return Appearance().Sex; });
+	const TSharedRef<SWidget> Preview = SNew(SOpenStanceFighterRender)
+		.BodyType_Lambda([Appearance]() { return Appearance().BodyType; })
+		.Sex_Lambda([Appearance]() { return Appearance().Sex; })
+		.CreatedLook_Lambda([Appearance]() { return TOptional<FOpenStanceFighterAppearance>(Appearance()); })
+		.Side_Lambda(PreviewSide)
+		.World(GetWorld())
+		.Fallback()
+		[
+			Silhouette
+		];
 
-	const auto MakeGearButton = [this, Appearance](const FString& Label, bool bGear)
+	const auto MakeToggle = [this](const FString& Label, TFunction<bool()> IsCurrent, TFunction<void()> Pick)
 	{
 		return SNew(SOpenStanceOption)
 			.Label(Label)
 			.CenterLabel(true)
-			.Current_Lambda([Appearance, bGear]() { return Appearance().bGearOn == bGear; })
-			.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [Appearance, bGear]() { Appearance().bGearOn = bGear; }));
+			.FontSize(1.5f)
+			.Current_Lambda([IsCurrent]() { return IsCurrent(); })
+			.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [Pick]() { Pick(); }));
+	};
+	const auto SetSide = [WeakThis](EOpenStanceSide Side)
+	{
+		UOpenStanceCustomizeScreen* Screen = WeakThis.Get();
+		if (UOpenStanceMenuSubsystem* Menu = Screen ? Screen->GetMenu() : nullptr)
+		{
+			Menu->GetSession().CreatorPreviewSide = Side;
+		}
 	};
 
 	TSharedRef<SOpenStanceOption> SexRow = BuildChoiceRow(TEXT("Sex"), { TEXT("Male"), TEXT("Female") },
 		[Appearance]() { return static_cast<int32>(Appearance().Sex); },
-		[Appearance](int32 Index) { Appearance().Sex = static_cast<EOpenStanceSex>(Index); });
+		[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.Sex = static_cast<EOpenStanceSex>(Index); }); });
 	TSharedRef<SWidget> BodyRow = BuildChoiceRow(TEXT("Body Type"), { TEXT("Compact"), TEXT("Lean Tall"), TEXT("Stocky"), TEXT("Tall") },
 		[Appearance]() { return static_cast<int32>(Appearance().BodyType); },
-		[Appearance](int32 Index) { Appearance().BodyType = static_cast<EOpenStanceBodyType>(Index); });
+		[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.BodyType = static_cast<EOpenStanceBodyType>(Index); }); });
+	// The build's premade faces (MetaHuman faces are made in MetaHuman Creator, not blended in the game).
+	TSharedRef<SWidget> FaceRow = BuildChoiceRow(TEXT("Face"), { TEXT("Face 1"), TEXT("Face 2"), TEXT("Face 3") },
+		[Appearance]() { return Appearance().FaceIndex; },
+		[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.FaceIndex = Index; }); });
+	TArray<FString> StyleNames;
+	for (const OpenStanceCreatedFighter::FHairStyle& Style : OpenStanceCreatedFighter::GetHairStyles())
+	{
+		StyleNames.Add(Style.Name);
+	}
+	if (StyleNames.IsEmpty())
+	{
+		StyleNames.Add(TEXT("Own"));
+	}
+	TSharedRef<SWidget> HairRow = BuildChoiceRow(TEXT("Hairstyle"), StyleNames,
+		[Appearance]() { return Appearance().HairStyleIndex; },
+		[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.HairStyleIndex = Index; }); });
 	TSharedRef<SWidget> StyleRow = BuildChoiceRow(TEXT("Fighting Style"), { TEXT("Counter"), TEXT("Kicker"), TEXT("Pressure") },
 		[Appearance]() { return static_cast<int32>(Appearance().Style); },
-		[Appearance](int32 Index) { Appearance().Style = static_cast<EOpenStanceFightingStyle>(Index); });
+		[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.Style = static_cast<EOpenStanceFightingStyle>(Index); }); });
 	SetDefaultFocus(SexRow);
 
-	const TArray<FLinearColor> ProtectorColours = { Palette::Chung, Palette::Hong };
+	TArray<FLinearColor> SkinSwatches, HairSwatches, EyeSwatches;
+	for (const OpenStanceCreatedFighter::FSkin& Skin : Skins) { SkinSwatches.Add(Skin.Swatch); }
+	for (const OpenStanceCreatedFighter::FHairColour& Colour : HairColours) { HairSwatches.Add(Colour.Swatch); }
+	for (const OpenStanceCreatedFighter::FEyeColour& Colour : EyeColours) { EyeSwatches.Add(Colour.Swatch); }
 	const TSharedRef<SWidget> Palettes = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, U(1.5f), 0.0f)
-			[
-				BuildSwatchGroup(TEXT("Skin"), OpenStanceMenuContent::GetSkinPresets(),
-					[Appearance]() { return Appearance().SkinIndex; }, [Appearance](int32 Index) { Appearance().SkinIndex = Index; })
-			]
-			+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(U(1.5f), 0.0f, 0.0f, 0.0f)
-			[
-				BuildSwatchGroup(TEXT("Hair"), OpenStanceMenuContent::GetHairPresets(),
-					[Appearance]() { return Appearance().HairIndex; }, [Appearance](int32 Index) { Appearance().HairIndex = Index; })
-			]
+			BuildSwatchGroup(TEXT("Skin"), SkinSwatches,
+				[Appearance]() { return Appearance().SkinIndex; },
+				[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.SkinIndex = Index; }); })
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, U(1.0f), 0.0f, 0.0f)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, U(1.5f), 0.0f)
 			[
-				BuildSwatchGroup(TEXT("Eyes"), OpenStanceMenuContent::GetEyePresets(),
-					[Appearance]() { return Appearance().EyeIndex; }, [Appearance](int32 Index) { Appearance().EyeIndex = Index; })
+				BuildSwatchGroup(TEXT("Hair Colour"), HairSwatches,
+					[Appearance]() { return Appearance().HairIndex; },
+					[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.HairIndex = Index; }); })
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(U(1.5f), 0.0f, 0.0f, 0.0f)
 			[
-				BuildSwatchGroup(TEXT("Protector and Helmet"), ProtectorColours,
-					[Appearance]() { return static_cast<int32>(Appearance().ProtectorSide); },
-					[Appearance](int32 Index) { Appearance().ProtectorSide = static_cast<EOpenStanceSide>(Index); })
+				BuildSwatchGroup(TEXT("Eyes"), EyeSwatches,
+					[Appearance]() { return Appearance().EyeIndex; },
+					[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.EyeIndex = Index; }); })
 			]
 		];
 
+	const TSharedRef<SWidget> SaveButton = SNew(SOpenStanceOption)
+		.Label(TEXT("Save Fighter"))
+		.Value_Lambda([Status]() { return *Status; })
+		.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [WeakThis, Status]()
+		{
+			UOpenStanceCustomizeScreen* Screen = WeakThis.Get();
+			UOpenStanceMenuSubsystem* Menu = Screen ? Screen->GetMenu() : nullptr;
+			*Status = Menu && Menu->SaveCreatedFighter() ? TEXT("Saved") : TEXT("Not saved");
+		}));
+	const TSharedRef<SWidget> SparButton = SNew(SOpenStanceOption)
+		.Label(TEXT("Spar as This Fighter"))
+		.Small(TEXT("Sparring · Chung"))
+		.Look(EOpenStanceOptionLook::Primary)
+		.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [WeakThis]()
+		{
+			UOpenStanceCustomizeScreen* Screen = WeakThis.Get();
+			if (UOpenStanceMenuSubsystem* Menu = Screen ? Screen->GetMenu() : nullptr)
+			{
+				Menu->SaveCreatedFighter();
+				Menu->SparAsCreatedFighter();
+			}
+		}));
+
 	const UOpenStanceMenuSubsystem* Menu = GetMenu();
 	const FString Name = Menu ? Menu->GetSession().CareerName : FString(TEXT("Jae-won Choi"));
-
+	const auto Row = [](const TSharedRef<SWidget>& Widget, float Top = 0.6f) -> SVerticalBox::FSlot::FSlotArguments
+	{
+		return MoveTemp(SVerticalBox::Slot().AutoHeight().Padding(0.0f, U(Top), 0.0f, 0.0f)[Widget]);
+	};
 	TSharedRef<SWidget> Body = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			Head(TEXT("Career · Created Fighter"), TEXT("Fighter Creator"))
 		]
-		+ SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, U(1.6f), 0.0f, 0.0f)
+		+ SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, U(1.2f), 0.0f, 0.0f)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()
@@ -173,11 +243,23 @@ TSharedRef<SWidget> UOpenStanceCustomizeScreen::BuildContent()
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().FillWidth(1.0f)
 						[
-							MakeGearButton(TEXT("Gear On"), true)
+							MakeToggle(TEXT("Gear On"), [Appearance]() { return Appearance().bGearOn; }, [Appearance]() { Appearance().bGearOn = true; })
 						]
 						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(U(0.4f), 0.0f, 0.0f, 0.0f)
 						[
-							MakeGearButton(TEXT("Gear Off"), false)
+							MakeToggle(TEXT("Gear Off"), [Appearance]() { return !Appearance().bGearOn; }, [Appearance]() { Appearance().bGearOn = false; })
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, U(0.4f), 0.0f, 0.0f)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[
+							MakeToggle(TEXT("Chung"), [PreviewSide]() { return PreviewSide() == EOpenStanceSide::Chung; }, [SetSide]() { SetSide(EOpenStanceSide::Chung); })
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(U(0.4f), 0.0f, 0.0f, 0.0f)
+						[
+							MakeToggle(TEXT("Hong"), [PreviewSide]() { return PreviewSide() == EOpenStanceSide::Hong; }, [SetSide]() { SetSide(EOpenStanceSide::Hong); })
 						]
 					]
 				]
@@ -185,51 +267,28 @@ TSharedRef<SWidget> UOpenStanceCustomizeScreen::BuildContent()
 			+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(U(2.4f), 0.0f, 0.0f, 0.0f)
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SexRow
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, U(0.8f), 0.0f, 0.0f)
-				[
-					BodyRow
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, U(0.8f), 0.0f, 0.0f)
-				[
-					StyleRow
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, U(0.8f), 0.0f, 0.0f)
-				[
-					SNew(SOpenStanceFrame)
+				+ Row(SexRow, 0.0f)
+				+ Row(BodyRow)
+				+ Row(FaceRow)
+				+ Row(HairRow)
+				+ Row(StyleRow)
+				+ Row(SNew(SOpenStanceFrame)
 					.Fill(Palette::Panel)
-					.Padding(FMargin(U(1.4f)))
+					.Padding(FMargin(U(1.2f)))
 					[
 						Palettes
-					]
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, U(0.8f), 0.0f, 0.0f)
-				[
-					MakeText(TEXT("Appearance never changes attributes. Body type and style shift Career base ratings only."), { EFont::Body, 1.0f }, Palette::Mute)
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, U(0.8f), 0.0f, 0.0f)
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.0f, 0.0f, U(0.8f), 0.0f)
+					], 0.8f)
+				+ Row(MakeText(TEXT("Natural skin, hair and eye colours only. The protector and helmet take the side the match gives you. Appearance never changes attributes."),
+					{ EFont::Body, 1.0f }, Palette::Mute), 0.6f)
+				+ Row(SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.0f)
 					[
-						Kicker(TEXT("Later"))
+						SaveButton
 					]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, U(0.8f), 0.0f)
+					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(U(0.8f), 0.0f, 0.0f, 0.0f)
 					[
-						Tag(TEXT("Gear Styles · Future"), EOpenStanceTagLook::Future)
-					]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, U(0.8f), 0.0f)
-					[
-						Tag(TEXT("Dojang · Future"), EOpenStanceTagLook::Future)
-					]
-					+ SHorizontalBox::Slot().AutoWidth()
-					[
-						Tag(TEXT("Ceremony · Future"), EOpenStanceTagLook::Future)
-					]
-				]
+						SparButton
+					], 0.8f)
 			]
 		];
 

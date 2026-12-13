@@ -80,7 +80,7 @@ EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 ACTORS = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-LOG = open(f"{REPO}/Saved/Logs/make_fighter_grooms.txt", "w", encoding="utf-8")
+LOG = open(f"{REPO}/Saved/Logs/make_fighter_grooms{'_library' if os.environ.get('OS_GROOMS_LIBRARY') == '1' else ''}.txt", "w", encoding="utf-8")
 
 
 def log(*parts):
@@ -251,13 +251,19 @@ def fighter(key):
     return True
 
 
-try:
-    results = {k: fighter(k) for k in KEYS}
-    write_fits()
-    log("DONE", results)
-except Exception:
-    log("ERROR\n" + traceback.format_exc())
-finally:
-    LOG.close()
-    if "quit" in sys.argv[1:]:
-        unreal.SystemLibrary.quit_editor()
+def main():
+    try:
+        results = {k: fighter(k) for k in KEYS}
+        write_fits()
+        log("DONE", results)
+    except Exception:
+        log("ERROR\n" + traceback.format_exc())
+    finally:
+        LOG.close()
+        if "quit" in sys.argv[1:]:
+            unreal.SystemLibrary.quit_editor()
+
+
+# make_creator_options.py imports this file for its fits and measurements (OS_GROOMS_LIBRARY=1) without building grooms.
+if os.environ.get("OS_GROOMS_LIBRARY") != "1":
+    main()

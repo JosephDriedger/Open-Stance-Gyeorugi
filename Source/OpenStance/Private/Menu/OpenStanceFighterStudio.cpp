@@ -4,7 +4,10 @@
 #include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
+#include "Combat/OpenStanceMatchGear.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "GroomComponent.h"
+#include "Menu/OpenStanceCreatedFighter.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
@@ -14,10 +17,21 @@
 
 namespace
 {
+	/** The first hair-cards LOD of the MetaHuman hairstyles (LODs 0-1 are strands, 2-4 cards, 5-7 meshes). */
+	constexpr int32 StudioHairLOD = 2;
+
 	const TCHAR* PreviewMaterialPath = TEXT("/Game/Menu/FighterPreview/M_FighterPreview.M_FighterPreview");
 	// The captured Mixed guard (GDD 8.7: the starting guard) loops in the studio; the placeholder stance if it is not imported.
 	const TCHAR* GuardPath = TEXT("/Game/Animation/Mocap/AS_Mocap_Guard_Mixed.AS_Mocap_Guard_Mixed");
 	const TCHAR* StancePath = TEXT("/Game/Animation/Moves/Placeholder/AS_Placeholder_Stance.AS_Placeholder_Stance");
+	const TCHAR* CharyeotPath = TEXT("/Game/Animation/Mocap/AS_Mocap_Charyeot.AS_Mocap_Charyeot");
+	const TCHAR* PiecesFolder = TEXT("/Game/Characters/Fighters/Pieces");
+
+	template <typename T>
+	T* LoadQuiet(const FString& Path)
+	{
+		return LoadObject<T>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
 
 	const TCHAR* BodyTypeStem(EOpenStanceBodyType BodyType)
 	{
@@ -70,6 +84,8 @@ bool UOpenStanceFighterStudio::Init(UWorld* World, bool bFaceLeft)
 	{
 		Stance = LoadObject<UAnimSequenceBase>(nullptr, StancePath);
 	}
+	Charyeot = LoadQuiet<UAnimSequenceBase>(CharyeotPath);
+	Shown = Stance;
 	if (!World || !PreviewMaterial || !Stance)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Fighter studio unavailable (world %s, material %s, stance %s)"),
@@ -191,7 +207,7 @@ bool UOpenStanceFighterStudio::Init(UWorld* World, bool bFaceLeft)
 
 void UOpenStanceFighterStudio::SetFighter(EOpenStanceBodyType BodyType, EOpenStanceSex Sex, const FString& PortraitKey)
 {
-	if (!Body || (bHasBody && BodyType == ShownBodyType && Sex == ShownSex && PortraitKey == ShownKey))
+	if (!Body || (bHasBody && PiecesShown.IsEmpty() && BodyType == ShownBodyType && Sex == ShownSex && PortraitKey == ShownKey))
 	{
 		return;
 	}
@@ -216,14 +232,146 @@ void UOpenStanceFighterStudio::SetFighter(EOpenStanceBodyType BodyType, EOpenSta
 		UE_LOG(LogTemp, Warning, TEXT("Fighter studio: no body build at %s"), *BodyMeshPath(BodyType));
 		return;
 	}
+	ClearPieces();
 	ShownSex = Sex;
 	ShownKey = PortraitKey;
 	Body->SetSkeletalMesh(Mesh);
-	Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-	Body->SetAnimation(Stance);
-	Body->SetPlayRate(0.0f);
+	Body->EmptyOverrideMaterials();
+	ShowClip(Stance);
 	ShownBodyType = BodyType;
 	bHasBody = true;
+	UpdateShowList();
+}
+
+void UOpenStanceFighterStudio::SetCreatedFighter(const FOpenStanceFighterAppearance& InLook, EOpenStanceSide Side)
+{
+	if (!Body || !Actor)
+	{
+		return;
+	}
+	FOpenStanceFighterAppearance Look = InLook;
+	OpenStanceCreatedFighter::Clamp(Look);
+	const FString Key = OpenStanceCreatedFighter::GetFaceKey(Look);
+	const FString Signature = FString::Printf(TEXT("%s|%d|%d|%d|%d|%d|%d|%d"), *Key, Look.SkinIndex, Look.EyeIndex, Look.HairIndex,
+		Look.HairStyleIndex, Look.bGearOn ? 1 : 0, static_cast<int32>(Side), static_cast<int32>(Look.Style));
+	if (bHasBody && Signature == PiecesShown)
+	{
+		return;
+	}
+	USkeletalMesh* Mesh = Key.IsEmpty() ? nullptr : LoadQuiet<USkeletalMesh>(FString::Printf(TEXT("%s/%s/SK_Fighter_%s_Body.SK_Fighter_%s_Body"), PiecesFolder, *Key, *Key, *Key));
+	if (!Mesh)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Fighter studio: no fighter in pieces for face %s; showing the build"), *Key);
+		SetFighter(Look.BodyType, Look.Sex);
+		return;
+	}
+	ClearPieces();
+	Body->SetSkeletalMesh(Mesh);
+	Body->EmptyOverrideMaterials();
+	// The build's garments, then (with the gear on) its gear, each following the body's pose; Hong's protector and helmet
+	// are the red ones. Cloth stays off: the studio is posed by hand and never simulates.
+	const FString Build = OpenStanceMatchGear::BuildKey(Look.BodyType, Look.Sex);
+	const auto AddPart = [this](const FString& Path, const FString& Name)
+	{
+		USkeletalMesh* PartMesh = LoadQuiet<USkeletalMesh>(Path);
+		if (!PartMesh)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Fighter studio: no %s"), *Path);
+			return;
+		}
+		USkeletalMeshComponent* Part = NewObject<USkeletalMeshComponent>(Actor, FName(*Name));
+		Part->SetSkeletalMesh(PartMesh);
+		Part->SetupAttachment(Body);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCastShadow(false);
+		Part->bDisableClothSimulation = true;
+		Part->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		Part->RegisterComponent();
+		Part->SetLeaderPoseComponent(Body);
+		Parts.Add(Part);
+	};
+	for (const TCHAR* Garment : { TEXT("Trousers"), TEXT("Jacket"), TEXT("Belt") })
+	{
+		const FString Name = FString::Printf(TEXT("SK_Dobok_%s_%s"), *Build, Garment);
+		AddPart(FString::Printf(TEXT("%s/Dobok/%s/%s.%s"), PiecesFolder, *Build, *Name, *Name), FString(TEXT("Studio")) + Garment);
+	}
+	if (Look.bGearOn)
+	{
+		for (const TCHAR* Gear : { TEXT("Protector"), TEXT("Helmet"), TEXT("Gloves"), TEXT("FootGuards") })
+		{
+			const bool bHong = Side == EOpenStanceSide::Hong && (FCString::Strcmp(Gear, TEXT("Protector")) == 0 || FCString::Strcmp(Gear, TEXT("Helmet")) == 0);
+			const FString Name = FString::Printf(TEXT("SK_Gear_%s_%s%s"), *Build, Gear, bHong ? TEXT("_Hong") : TEXT(""));
+			AddPart(FString::Printf(TEXT("%s/Gear/%s/%s%s.%s"), PiecesFolder, *Build, bHong ? TEXT("Hong/") : TEXT(""), *Name, *Name), FString(TEXT("Studio")) + Gear);
+		}
+	}
+	OpenStanceCreatedFighter::ApplyLook(Body, Look);
+	for (UGroomComponent* Groom : OpenStanceCreatedFighter::AddGrooms(Actor, Body, Key, !Look.bGearOn, &Look))
+	{
+		// A scene capture composites hair strands without their coverage, so the scalp shows through and dark hair
+		// vanishes; the hair's cards (LOD 2 of the MetaHuman hairstyles) are plain geometry and draw as they should.
+		if (Groom->GetFName() == TEXT("FighterHair"))
+		{
+			Groom->SetForcedLOD(StudioHairLOD);
+		}
+		Grooms.Add(Groom);
+	}
+	ShowClip(Look.bGearOn && Charyeot ? Charyeot.Get() : Stance.Get());
+	ShownBodyType = Look.BodyType;
+	ShownSex = Look.Sex;
+	ShownKey.Reset();
+	PiecesShown = Signature;
+	bHasBody = true;
+	UpdateShowList();
+}
+
+void UOpenStanceFighterStudio::ShowClip(UAnimSequenceBase* Clip)
+{
+	Shown = Clip ? Clip : Stance.Get();
+	Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	Body->SetAnimation(Shown);
+	Body->SetPlayRate(0.0f);
+}
+
+void UOpenStanceFighterStudio::ClearPieces()
+{
+	for (USkeletalMeshComponent* Part : Parts)
+	{
+		if (IsValid(Part))
+		{
+			Part->DestroyComponent();
+		}
+	}
+	for (UGroomComponent* Groom : Grooms)
+	{
+		if (IsValid(Groom))
+		{
+			Groom->DestroyComponent();
+		}
+	}
+	Parts.Reset();
+	Grooms.Reset();
+	PiecesShown.Reset();
+}
+
+void UOpenStanceFighterStudio::UpdateShowList()
+{
+	for (USceneCaptureComponent2D* Capture : { ColorCapture.Get(), DepthCapture.Get() })
+	{
+		if (!Capture)
+		{
+			continue;
+		}
+		Capture->ShowOnlyComponents.Reset();
+		Capture->ShowOnlyComponents.Add(Body);
+		for (USkeletalMeshComponent* Part : Parts)
+		{
+			Capture->ShowOnlyComponents.Add(Part);
+		}
+		for (UGroomComponent* Groom : Grooms)
+		{
+			Capture->ShowOnlyComponents.Add(Groom);
+		}
+	}
 }
 
 void UOpenStanceFighterStudio::Update(float Seconds)
@@ -233,12 +381,31 @@ void UOpenStanceFighterStudio::Update(float Seconds)
 		return;
 	}
 	// Posed by hand: menu captures also run in editor worlds, which never tick actors.
-	const float Length = FMath::Max(Stance->GetPlayLength(), 0.01f);
+	const UAnimSequenceBase* Clip = Shown ? Shown.Get() : Stance.Get();
+	const float Length = FMath::Max(Clip->GetPlayLength(), 0.01f);
 	Body->SetPosition(FMath::Fmod(FMath::Max(Seconds, 0.0f), Length), false);
 	Body->TickAnimation(0.0f, false);
 	Body->RefreshBoneTransforms();
 	Body->UpdateBounds();
 	Body->MarkRenderDynamicDataDirty();
+	// The pieces follow Body's pose and the grooms ride its head bone.
+	Body->UpdateChildTransforms();
+	for (USkeletalMeshComponent* Part : Parts)
+	{
+		if (Part)
+		{
+			Part->RefreshBoneTransforms();
+			Part->UpdateBounds();
+			Part->MarkRenderDynamicDataDirty();
+		}
+	}
+	for (UGroomComponent* Groom : Grooms)
+	{
+		if (Groom)
+		{
+			Groom->MarkRenderTransformDirty();
+		}
+	}
 	ColorCapture->CaptureScene();
 	DepthCapture->CaptureScene();
 }
@@ -253,6 +420,9 @@ void UOpenStanceFighterStudio::Shutdown()
 	Body = nullptr;
 	ColorCapture = nullptr;
 	DepthCapture = nullptr;
+	Parts.Reset();
+	Grooms.Reset();
+	PiecesShown.Reset();
 }
 
 void UOpenStanceFighterStudio::BeginDestroy()
