@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/OpenStanceAI.h"
 #include "Combat/OpenStanceMatchModelSync.h"
 #include "Combat/OpenStanceGreyboxProof.h"
 #include "Combat/OpenStanceCameraDirector.h"
@@ -22,12 +23,18 @@ class USkeletalMeshComponent;
 class UAnimSequenceBase;
 class FOpenStanceShowcaseMatch;
 
-/** How the second fighter behaves while the AI does not exist yet (os.AIMode). */
+/** How the opponent in a one-player match behaves (os.AIMode, GDD 16.8). */
 UENUM()
 enum class EOpenStanceAIMode : uint8
 {
+	/** Stands still. */
 	Idle,
-	Block
+	/** Holds LT: the closed guard. */
+	Block,
+	/** Copies player 1's controls (debug). */
+	Mirror,
+	/** The AI opponent (FOpenStanceAIOpponent) at the setup's difficulty. */
+	Normal
 };
 
 /**
@@ -94,6 +101,16 @@ public:
 	/** Ends the break between rounds now (local play may skip it, GDD 8.2): A in the break, or os.SkipBreak. */
 	bool SkipBreak() { return Sim.SkipBreak(); }
 	bool SetAIMode(const FString& Mode, FString& OutMessage);
+
+	/**
+	 * os.AIDifficulty / os.AIStyle: the AI's level and style from the next match on, in place of the setup's difficulty
+	 * and the fighter's own style. An empty string goes back to those.
+	 */
+	bool SetAIDifficulty(const FString& Difficulty, FString& OutMessage);
+	bool SetAIStyle(const FString& Style, FString& OutMessage);
+
+	/** The AI playing fighter Index (0 Chung, 1 Hong), or null if a controller or script plays it. */
+	const FOpenStanceAIOpponent* GetAI(int32 Index) const { return Index >= 0 && Index < 2 && bAIFighter[Index] ? &AIFighters[Index] : nullptr; }
 	/** Switches the match camera to a named preset (OpenStanceCameraPresets); not a cheat, the match is unchanged. */
 	bool SetCameraPreset(FName Name, FString& OutMessage);
 
@@ -198,7 +215,7 @@ private:
 
 	/**
 	 * Referee Mode and Spectator Mode: a fighter's local player, on the controller chosen for it on the Versus screen
-	 * (FighterPadIds); null when no controller was, and the fighter stands (there is no AI yet).
+	 * (FighterPadIds); null when no controller was, and the AI plays the fighter.
 	 */
 	APlayerController* GetFighterPad(int32 FighterIndex, bool bCreate);
 
@@ -506,7 +523,19 @@ private:
 
 	FDelegateHandle DebugDrawHandle;
 	FVector Origin = FVector::ZeroVector;
-	EOpenStanceAIMode AIMode = EOpenStanceAIMode::Idle;
+	EOpenStanceAIMode AIMode = EOpenStanceAIMode::Normal;
+
+	/** The AI fighters (GDD 11.1): the opponent of a one-player match, and in Referee and Spectator Mode any fighter no
+	 *  controller plays, so two AI fighters can spar each other. */
+	FOpenStanceAIOpponent AIFighters[2];
+	bool bAIFighter[2] = { false, false };
+
+	/** os.AIDifficulty and os.AIStyle overrides, or unset. */
+	TOptional<EOpenStanceAIDifficulty> ForcedAIDifficulty;
+	TOptional<EOpenStanceAIStyle> ForcedAIStyle;
+
+	/** Sets up the AI fighters for the match about to start. */
+	void SetUpAIFighters();
 	FName CameraPreset = TEXT("Match");
 	float Accumulator = 0.0f;
 

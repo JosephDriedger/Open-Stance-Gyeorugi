@@ -682,8 +682,8 @@ FString UOpenStanceVersusScreen::GetRole(EOpenStanceSide Side) const
 	const int32 Holder = OpenStanceVersus::GetSideHolder(Session, Side);
 	if (OpenStanceVersus::IsOfficialMode(Session))
 	{
-		// A fighter with no controller stands: there is no AI in these modes yet
-		return Holder == INDEX_NONE ? FString(TEXT("Stands")) : FString::Printf(TEXT("P%d"), Holder + 1);
+		// A fighter with no controller is played by the AI (GDD 11.1)
+		return Holder == INDEX_NONE ? FString(TEXT("AI")) : FString::Printf(TEXT("P%d"), Holder + 1);
 	}
 	if (Holder != INDEX_NONE)
 	{
@@ -721,7 +721,7 @@ TArray<TPair<FString, FString>> UOpenStanceVersusScreen::GetSettingsSummary() co
 	{
 		// Who has which controller, then the settings
 		const OpenStanceVersus::FPadAssignment Pads = OpenStanceVersus::GetPadAssignment(Menu->GetSession());
-		const auto PadName = [](int32 Pad) { return Pad == INDEX_NONE ? FString(TEXT("Stands")) : FString::Printf(TEXT("P%d"), Pad + 1); };
+		const auto PadName = [](int32 Pad) { return Pad == INDEX_NONE ? FString(TEXT("AI")) : FString::Printf(TEXT("P%d"), Pad + 1); };
 		Summary.Add({ GetOfficialName(), PadName(Pads.Official) });
 		Summary.Add({ TEXT("Chung"), PadName(Pads.Chung) });
 		Summary.Add({ TEXT("Hong"), PadName(Pads.Hong) });

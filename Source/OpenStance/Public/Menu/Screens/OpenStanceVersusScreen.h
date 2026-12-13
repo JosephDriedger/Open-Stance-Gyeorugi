@@ -134,7 +134,7 @@ namespace OpenStanceVersus
  *    Other pads show up (P2, P3) when they are connected or pressed. There is no players setting:
  *    - Sparring: if P2 takes a side the match is 1P vs 2P; otherwise the AI plays the side player 1 does not take.
  *    - Referee and Spectator Mode: the pad left in the middle is the referee or spectator (any pad, not only the
- *      first); pads on the sides play those fighters, and a side with no pad stands (no AI yet).
+ *      first); pads on the sides play those fighters, and a side with no pad is played by the AI.
  *    - Tournament: player 1 alone.
  * 2. Fighters: up and down change fighter, LB and RB the roster (men or women), X picks at random, A locks in.
  *    Alone, you pick yours and then the opponent's; the official picks Chung then Hong; with two players each picks
@@ -192,7 +192,7 @@ private:
 	/** The fighter on a side, from the session. */
 	FOpenStanceFighterProfile GetFighter(EOpenStanceSide Side) const;
 
-	/** "You" and "AI", "P1" and "P2", or a pad and "Stands", once a controller has taken a side; empty before. */
+	/** "You" and "AI", "P1" and "P2", or a pad and "AI", once a controller has taken a side; empty before. */
 	FString GetRole(EOpenStanceSide Side) const;
 
 	bool IsTwoPlayer() const;
