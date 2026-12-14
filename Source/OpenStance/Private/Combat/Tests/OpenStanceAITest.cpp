@@ -391,51 +391,55 @@ bool FOpenStanceAIStyleTest::RunTest(const FString& Parameters)
 		int32 SideKicks = 0;
 	};
 	TArray<FStyleRun> Runs;
+	// Several matches a style, as one match is too chancy to tell a style by.
+	constexpr int32 MatchesEach = 6;
 	for (const EOpenStanceAIStyle Style : { EOpenStanceAIStyle::Pressure, EOpenStanceAIStyle::Counter, EOpenStanceAIStyle::HeadKicker, EOpenStanceAIStyle::CutKicker, EOpenStanceAIStyle::AllRounder })
 	{
-		FRig Rig;
-		Rig.Sim.RoundRules.CeremonySeconds = 0.0f;
-		Rig.Sim.RoundRules.RoundCount = 1;
-		Rig.Sim.RoundRules.RoundSeconds = 180.0f;
-		Rig.Sim.RoundRules.GapToEnd = 0;
-		Rig.Sim.StartMatch(200.0f);
-		FOpenStanceAIOpponent A(EOpenStanceAIDifficulty::Advanced, Style, 31);
-		FOpenStanceAIOpponent B(EOpenStanceAIDifficulty::Advanced, EOpenStanceAIStyle::AllRounder, 32);
-		A.SetMoveTable(Rig.Table);
-		B.SetMoveTable(Rig.Table);
 		FStyleRun& Run = Runs.AddDefaulted_GetRef();
 		Run.Style = Style;
-		// Count Chung's head and side kicks as they start.
-		int32 Serial = 0;
 		double GapSum = 0.0;
 		int32 GapSteps = 0;
-		for (int32 Step = 0; Step < FMath::RoundToInt(180.0f / Dt) && Rig.Sim.Match.State != EOpenStanceMatchState::Finished; ++Step)
+		for (int32 Match = 0; Match < MatchesEach; ++Match)
 		{
-			const FOpenStanceFighterControls C = A.Step(Rig.Sim, 0, Dt);
-			const FOpenStanceFighterControls H = B.Step(Rig.Sim, 1, Dt);
-			Rig.Sim.Step(Dt, C, H);
-			const FOpenStanceFighterSim& Me = Rig.Sim.Fighters[0];
-			if (const FOpenStanceAttackRequest* Attack = Me.Machine.GetCurrentAttack())
+			FRig Rig;
+			Rig.Sim.RoundRules.CeremonySeconds = 0.0f;
+			Rig.Sim.RoundRules.RoundCount = 1;
+			Rig.Sim.RoundRules.RoundSeconds = 180.0f;
+			Rig.Sim.RoundRules.GapToEnd = 0;
+			Rig.Sim.StartMatch(200.0f);
+			FOpenStanceAIOpponent A(EOpenStanceAIDifficulty::Advanced, Style, 31 + 2 * Match);
+			FOpenStanceAIOpponent B(EOpenStanceAIDifficulty::Advanced, EOpenStanceAIStyle::AllRounder, 32 + 2 * Match);
+			A.SetMoveTable(Rig.Table);
+			B.SetMoveTable(Rig.Table);
+			// Count Chung's head and side kicks as they start.
+			int32 Serial = 0;
+			for (int32 Step = 0; Step < FMath::RoundToInt(180.0f / Dt) && Rig.Sim.Match.State != EOpenStanceMatchState::Finished; ++Step)
 			{
-				if (Me.Machine.GetAttackSerial() != Serial)
+				const FOpenStanceFighterControls C = A.Step(Rig.Sim, 0, Dt);
+				const FOpenStanceFighterControls H = B.Step(Rig.Sim, 1, Dt);
+				Rig.Sim.Step(Dt, C, H);
+				const FOpenStanceFighterSim& Me = Rig.Sim.Fighters[0];
+				if (const FOpenStanceAttackRequest* Attack = Me.Machine.GetCurrentAttack())
 				{
-					Serial = Me.Machine.GetAttackSerial();
-					Run.HeadRows += Attack->Row.Target == EOpenStanceTarget::Head ? 1 : 0;
-					Run.SideKicks += Attack->Row.Technique == EOpenStanceTechnique::SideKick ? 1 : 0;
+					if (Me.Machine.GetAttackSerial() != Serial)
+					{
+						Serial = Me.Machine.GetAttackSerial();
+						Run.HeadRows += Attack->Row.Target == EOpenStanceTarget::Head ? 1 : 0;
+						Run.SideKicks += Attack->Row.Technique == EOpenStanceTechnique::SideKick ? 1 : 0;
+					}
+				}
+				if (Rig.Sim.Match.IsPlayLive())
+				{
+					GapSum += FVector2D::Distance(Rig.Sim.Fighters[0].Motion.Position, Rig.Sim.Fighters[1].Motion.Position);
+					++GapSteps;
 				}
 			}
-			if (Rig.Sim.Match.IsPlayLive())
-			{
-				GapSum += FVector2D::Distance(Rig.Sim.Fighters[0].Motion.Position, Rig.Sim.Fighters[1].Motion.Position);
-				++GapSteps;
-			}
+			Run.Result.Thrown[0] += A.GetTechniquesThrown();
+			Run.Counters += A.GetCountersThrown();
 		}
-		Run.Result.Thrown[0] = A.GetTechniquesThrown();
 		Run.Result.MeanGapCm = GapSteps ? static_cast<float>(GapSum / GapSteps) : 0.0f;
-		Run.Counters = A.GetCountersThrown();
-		AddInfo(FString::Printf(TEXT("%s: thrown %d, head %d, side kicks %d, counters %d, mean gap %.0f cm, score %d-%d"),
-			*FOpenStanceAIOpponent::StyleName(Style), Run.Result.Thrown[0], Run.HeadRows, Run.SideKicks, Run.Counters, Run.Result.MeanGapCm,
-			Rig.Sim.Fighters[0].State.Score, Rig.Sim.Fighters[1].State.Score));
+		AddInfo(FString::Printf(TEXT("%s over %d matches: thrown %d, head %d, side kicks %d, counters %d, mean gap %.0f cm"),
+			*FOpenStanceAIOpponent::StyleName(Style), MatchesEach, Run.Result.Thrown[0], Run.HeadRows, Run.SideKicks, Run.Counters, Run.Result.MeanGapCm));
 	}
 	const FStyleRun& Pressure = Runs[0];
 	const FStyleRun& Counter = Runs[1];

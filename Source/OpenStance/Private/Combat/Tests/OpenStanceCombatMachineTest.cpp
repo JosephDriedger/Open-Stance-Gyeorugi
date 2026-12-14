@@ -293,10 +293,10 @@ bool FOpenStanceCombatHitTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("a Heavy hit staggers"), Rig.State.CombatState, S::Staggered);
 		TestFalse(TEXT("the trace window is closed"), Rig.Machine.CanScore(Rig.State, Rig.Match));
 		TestEqual(TEXT("the active phase ended"), Rig.Count(EOpenStanceCombatEventType::ActiveEnded), 1);
-		Rig.Run(0.9f);
-		TestEqual(TEXT("still staggered at 0.9 s"), Rig.State.CombatState, S::Staggered);
+		Rig.Run(0.7f);
+		TestEqual(TEXT("still staggered at 0.7 s"), Rig.State.CombatState, S::Staggered);
 		Rig.Run(0.2f);
-		TestEqual(TEXT("free after 1.0 s"), Rig.State.CombatState, S::IdleMovement);
+		TestEqual(TEXT("free after 0.8 s"), Rig.State.CombatState, S::IdleMovement);
 	}
 	// Minor hits are additive and change nothing.
 	{

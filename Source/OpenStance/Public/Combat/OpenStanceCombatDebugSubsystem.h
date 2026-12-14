@@ -233,6 +233,8 @@ private:
 	FString BuildViewerPrompt() const;
 	/** The gam-jeom wheel while X is held (Referee Mode). */
 	void DrawViewerPrompts(UCanvas* Canvas) const;
+	/** A player knocked down under the count: tap A to get up, with the time left on the floor against the count. */
+	void DrawGetUpPrompt(UCanvas* Canvas) const;
 	/** The spectator's views, LB and RB through them. */
 	static const TArray<FString>& GetSpectatorCameraNames();
 	/** The referee player makes a call; LastRefereeCall says what it was, or that it does nothing now. */

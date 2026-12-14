@@ -66,10 +66,16 @@ struct OPENSTANCE_API FOpenStanceCombatTuning
 	/** Control lost on a Normal hit; the GDD's 0.3-0.5 s. */
 	float HitReactionSeconds = 0.4f;
 
-	/** Control lost on a Heavy hit; the GDD's 0.8-1.2 s. */
-	float StaggerSeconds = 1.0f;
+	/**
+	 * Control lost on a Heavy hit; the GDD's 0.8-1.2 s. At the low end: a head kick lands about 0.25 s after it starts, so
+	 * a longer stagger left time for a second one into it every time, a combo the GDD rules out.
+	 */
+	float StaggerSeconds = 0.8f;
 
-	/** Time on the floor after a Knockdown or a failed landing; the GDD's 2.5-4.0 s. */
+	/**
+	 * Time on the floor after a Knockdown or a failed landing; the GDD's 2.5-4.0 s. A hit that knocks the fighter down
+	 * sets its own, longer the harder it landed (FOpenStanceMatchSim, FOpenStanceKnockdownTuning).
+	 */
 	float KnockdownSeconds = 3.0f;
 
 	/** Time spent getting up. */
@@ -175,6 +181,19 @@ public:
 	/** Seconds spent in the current state. */
 	float GetStateElapsed() const { return Elapsed; }
 
+	/** While Knocked Down: sets how long this fall keeps the fighter on the floor, from when it went down. */
+	void SetKnockdownSeconds(float Seconds, const FOpenStanceFighterState& State);
+
+	/**
+	 * While Knocked Down: the fighter fights to get up sooner, cutting Seconds off the time left on the floor, but never
+	 * below FloorSeconds from when it went down. Returns the seconds actually cut.
+	 */
+	float CutKnockdown(float Seconds, float FloorSeconds, const FOpenStanceFighterState& State);
+
+	/** Seconds this fall keeps the fighter on the floor, and how many are left (0 when not Knocked Down). */
+	float GetKnockdownSeconds() const { return DownSeconds; }
+	float GetKnockdownLeft(const FOpenStanceFighterState& State) const;
+
 	bool IsCancelWindowOpen(const FOpenStanceFighterState& State) const;
 
 	/**
@@ -201,4 +220,6 @@ private:
 	float CooldownLeft = 0.0f;
 	EOpenStanceKnockdownCause Cause = EOpenStanceKnockdownCause::None;
 	bool bKnockdownAirborne = false;
+	/** This fall's time on the floor; the tuning's KnockdownSeconds until a hit sets its own. */
+	float DownSeconds = 3.0f;
 };

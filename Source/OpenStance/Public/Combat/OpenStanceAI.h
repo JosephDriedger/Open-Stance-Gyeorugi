@@ -67,7 +67,17 @@ struct OPENSTANCE_API FOpenStanceAIDifficultyTuning
 	/** Seconds between tactic choices, give or take a third. */
 	float DecisionSeconds = 1.0f;
 
+	/** Presses of A a second while knocked down, to beat the count (GDD 8.10). */
+	float GetUpPressesPerSecond = 6.0f;
+
+	/**
+	 * How much it learns this opponent during the match (0: not at all): which techniques and tactics have scored and
+	 * which have been punished, so it leans on what works against this fighter and drops what does not.
+	 */
+	float Adapt = 0.0f;
+
 	/** The passivity time (GDD 8.4) at which it attacks whatever its tactic, so it never waits for GONG-GYEOK. */
+
 	float PassivityAttackSeconds = 2.5f;
 
 	bool bHeadKicks = true;
@@ -143,6 +153,10 @@ public:
 
 	/** Overrides the level's numbers (tests and tuning). */
 	void SetTuning(const FOpenStanceAIDifficultyTuning& InTuning) { Tuning = InTuning; }
+
+	/** Overrides the style's leanings (tests and the tuning search). */
+	void SetStyleTuning(const FOpenStanceAIStyleTuning& InTuning) { StyleTuning = InTuning; }
+	const FOpenStanceAIStyleTuning& GetStyleTuning() const { return StyleTuning; }
 
 	/** One line for the debug overlay: difficulty, style, tactic and what it is doing. */
 	FString Describe() const;
@@ -220,6 +234,8 @@ private:
 	void QueueTechnique(const FOpenStanceMatchSim& Sim, int32 Self, const FPick& Pick);
 	FVector2D MoveStick(const FOpenStanceMatchSim& Sim, int32 Self, float WantGapCm) const;
 	float WantRange(const FOpenStanceMatchSim& Sim, int32 Self, const FPick& Pick) const;
+	/** How far the opponent can kick from: a back-leg roundhouse for their height, with a step's slack. */
+	float OpponentReach(const FOpenStanceMatchSim& Sim, int32 Self) const;
 
 	EOpenStanceAIDifficulty Difficulty;
 	EOpenStanceAIStyle Style;
@@ -260,6 +276,41 @@ private:
 	bool bGuardSet = false;
 	float GuardCooldown = 0.0f;
 	bool bPrevPunch = false;
+
+	/** What it has learned of this opponent (Tuning.Adapt): net points per use of each technique and per spell of each
+	 *  tactic, with how often each was tried. */
+	static constexpr int32 PickKeys = 128;
+	float PickValue[PickKeys] = {};
+	int32 PickTries[PickKeys] = {};
+	float TacticValue[5] = {};
+	int32 TacticTries[5] = {};
+	/** The technique queued last and the tactic it came from, read when it starts. */
+	int32 QueuedKey = -1;
+	/** Exchanges still being watched: what started them and the score when they did. */
+	struct FExchange
+	{
+		int32 Key = -1;
+		double EndClock = 0.0;
+		int32 Mine = 0;
+		int32 Theirs = 0;
+	};
+	TArray<FExchange> Exchanges;
+	/** The tactic in force since this score. */
+	int32 TacticMine = 0;
+	int32 TacticTheirs = 0;
+	int32 LearnRound = 0;
+	/** The opponent's techniques seen this match, and how many went to the head: the guard it stands in covers that. */
+	int32 SeenAttacks = 0;
+	int32 SeenHeadAttacks = 0;
+	/** Its fakes watched for a reaction, and how many the opponent bit on (raised a defence). */
+	int32 FakesWatched = 0;
+	int32 FakeBites = 0;
+	double FakeWatchUntil = -1.0;
+	bool bFakeBit = false;
+	static int32 PickKey(const FPick& Pick);
+	/** The learned net points for a key, pulled toward 0 until it has been tried a few times. */
+	static float Learned(float Value, int32 Tries) { return Value * Tries / (Tries + 3.0f); }
+	void Learn(const FOpenStanceMatchSim& Sim, int32 Self);
 
 	int32 TechniquesThrown = 0;
 	int32 FakesThrown = 0;

@@ -148,7 +148,12 @@ FVector2D FOpenStanceReferee::GetTarget(const FOpenStanceMatchSim& Sim, int32 Pl
 	const FVector2D Away = -Right;
 
 	FVector2D Target;
-	if (Sim.IsCounting())
+	if (Sim.IsCounting() && Sim.IsCountedFighter(0) && Sim.IsCountedFighter(1))
+	{
+		// Both down (WT Article 18.1.6): one count over both, from beside the middle of the two, where both can see it.
+		Target = Mid + Away * Tuning.CountOffCm;
+	}
+	else if (Sim.IsCounting())
 	{
 		// Over the fighter on the floor, on the far side, and clear of the one standing: the count's arms reached into
 		// the standing fighter's head.
@@ -268,7 +273,8 @@ void FOpenStanceReferee::Update(float DeltaSeconds, const FOpenStanceMatchSim& S
 
 		// Face the fighters, or the one being counted; gesture with the arm on the named fighter's side.
 		const FVector2D Mid = (Spot(Sim.Fighters[0]) + Spot(Sim.Fighters[1])) * 0.5;
-		const FVector2D Look = Sim.IsCounting() ? Spot(Sim.Fighters[Sim.GetCountedFighter()]) : Mid;
+		const bool bBothDown = Sim.IsCountedFighter(0) && Sim.IsCountedFighter(1);
+		const FVector2D Look = Sim.IsCounting() && !bBothDown ? Spot(Sim.Fighters[Sim.GetCountedFighter()]) : Mid;
 		const FVector2D ToLook = (Look - Position).GetSafeNormal();
 		if (!ToLook.IsNearlyZero())
 		{

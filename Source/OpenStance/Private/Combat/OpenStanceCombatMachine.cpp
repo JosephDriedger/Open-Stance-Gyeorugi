@@ -68,6 +68,10 @@ bool FOpenStanceCombatMachine::Enter(EOpenStanceCombatState To, FOpenStanceFight
 
 	State.CombatState = To;
 	Elapsed = 0.0f;
+	if (To == S::KnockedDown)
+	{
+		DownSeconds = Tuning.KnockdownSeconds;
+	}
 	if (To == S::IdleMovement)
 	{
 		Cause = EOpenStanceKnockdownCause::None;
@@ -142,12 +146,37 @@ float FOpenStanceCombatMachine::GetStateDuration(const FOpenStanceFighterState& 
 	case S::Staggered:
 		return Tuning.StaggerSeconds;
 	case S::KnockedDown:
-		return Tuning.KnockdownSeconds;
+		return DownSeconds;
 	case S::Recovering:
 		return Tuning.GetUpSeconds;
 	default:
 		return -1.0f;
 	}
+}
+
+void FOpenStanceCombatMachine::SetKnockdownSeconds(float Seconds, const FOpenStanceFighterState& State)
+{
+	if (State.CombatState == S::KnockedDown)
+	{
+		DownSeconds = FMath::Max(Seconds, 0.0f);
+	}
+}
+
+float FOpenStanceCombatMachine::CutKnockdown(float Seconds, float FloorSeconds, const FOpenStanceFighterState& State)
+{
+	if (State.CombatState != S::KnockedDown)
+	{
+		return 0.0f;
+	}
+	const float Before = DownSeconds;
+	DownSeconds = FMath::Max(DownSeconds - Seconds, FMath::Max(FloorSeconds, Elapsed));
+	DownSeconds = FMath::Min(DownSeconds, Before);
+	return Before - DownSeconds;
+}
+
+float FOpenStanceCombatMachine::GetKnockdownLeft(const FOpenStanceFighterState& State) const
+{
+	return State.CombatState == S::KnockedDown ? FMath::Max(0.0f, DownSeconds - Elapsed) : 0.0f;
 }
 
 bool FOpenStanceCombatMachine::RequestAttack(const FOpenStanceAttackRequest& Request, FOpenStanceFighterState& State, const FOpenStanceMatchStatus& Match,

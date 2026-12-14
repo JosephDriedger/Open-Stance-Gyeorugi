@@ -322,13 +322,26 @@ void FOpenStanceMatchSim::StopForPenalty()
 
 void FOpenStanceMatchSim::StartCount(int32 Index)
 {
-	if (bCounting || (Match.State != EOpenStanceMatchState::Running && Match.State != EOpenStanceMatchState::Stopped))
+	// Both knocked down: the count already running covers the second fighter too (WT Article 18.1.6).
+	if (bCounting)
+	{
+		bCountedFighter[Index] = true;
+		return;
+	}
+	if ((Match.State != EOpenStanceMatchState::Running && Match.State != EOpenStanceMatchState::Stopped))
 	{
 		return;
 	}
 	// The referee steps in: play stops, the clock holds, and any clinch or penalty stop gives way to the count.
 	bCounting = true;
 	CountFighter = Index;
+	bCountedFighter[0] = bCountedFighter[1] = false;
+	bCountedFighter[Index] = true;
+	for (int32 F = 0; F < 2; ++F)
+	{
+		BeforeDownTally[F] = StepStartTally[F];
+		BeforeDownRoundWins[F] = StepStartRoundWins[F];
+	}
 	CountSaid = 0;
 	CountElapsed = 0.0f;
 	PenaltyStopLeft = 0.0f;
@@ -350,13 +363,48 @@ void FOpenStanceMatchSim::StepCount(float DeltaSeconds)
 		CountElapsed += DeltaSeconds;
 	}
 	const FOpenStanceFighterSim& Down = Fighters[CountFighter];
+	const auto IsUp = [](const FOpenStanceFighterSim& F)
+	{
+		return F.State.CombatState != EOpenStanceCombatState::KnockedDown && F.State.CombatState != EOpenStanceCombatState::Recovering;
+	};
+	bool bStillDown[2] = { false, false };
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		bStillDown[Index] = bCountedFighter[Index] && !IsUp(Fighters[Index]);
+	}
+	const bool bUp = !bStillDown[0] && !bStillDown[1];
 	while (CountSaid < CountRules.CountTo && CountElapsed >= (CountSaid + 1) * CountRules.SecondsPerCount)
 	{
 		++CountSaid;
 		AddLog(Down.Side, FString::Printf(TEXT("count %d"), CountSaid));
+		// WT Article 18.1.4: a fighter not on its feet in a fighting stance by YEO-DUL cannot go on, and the referee stops
+		// the contest there (not in Referee Mode, where the referee player's count decides). Both still down (18.1.7):
+		// the score before the knockdown decides, rounds won first, then this round's tally.
+		if (CountSaid == CountRules.CountTo && !bUp && !bRefereeCalls)
+		{
+			if (bStillDown[0] && bStillDown[1])
+			{
+				EOpenStanceSide Winner;
+				if (BeforeDownRoundWins[0] != BeforeDownRoundWins[1])
+				{
+					Winner = BeforeDownRoundWins[0] > BeforeDownRoundWins[1] ? EOpenStanceSide::Chung : EOpenStanceSide::Hong;
+				}
+				else
+				{
+					EOpenStanceRoundEnd Ignored;
+					const EOpenStanceSide Coin = RefereeCoin.RandRange(0, 1) == 0 ? EOpenStanceSide::Chung : EOpenStanceSide::Hong;
+					FOpenStanceMatchRules::DecideAtTime(BeforeDownTally, Coin, Winner, Ignored);
+				}
+				EndRound(Winner, EOpenStanceRoundEnd::DoubleKnockdown);
+			}
+			else
+			{
+				EndRound(Fighters[bStillDown[0] ? 1 : 0].Side, EOpenStanceRoundEnd::RefereeStopsContest);
+			}
+			return;
+		}
 	}
 	// WT counts to eight even when the fighter is already up; play goes on once it has and the fighter is ready.
-	const bool bUp = Down.State.CombatState != EOpenStanceCombatState::KnockedDown && Down.State.CombatState != EOpenStanceCombatState::Recovering;
 	if (!bRefereeCalls && CountSaid >= CountRules.CountTo && CountElapsed >= CountRules.CountTo * CountRules.SecondsPerCount + CountRules.ResumeAfterSeconds && bUp)
 	{
 		bCounting = false;
@@ -690,6 +738,13 @@ void FOpenStanceMatchSim::ApplyContact(const FOpenStanceContact& Contact)
 		AddLog(D.Side, FString::Printf(TEXT("%s %s"), bEvaded ? TEXT("evaded") : TEXT("blocked"), *Contact.Move.ToString()));
 		return;
 	}
+	// A reeling fighter is not scored on again (bProtectReeling): the follow-up registers nothing.
+	if (bProtectReeling && Contact.Type == EOpenStanceContactType::Score
+		&& (D.State.CombatState == EOpenStanceCombatState::HitReaction || D.State.CombatState == EOpenStanceCombatState::Staggered))
+	{
+		A.LastResult = TEXT("no score: opponent reeling");
+		return;
+	}
 	Contacts.Add(Contact);
 
 	switch (Contact.Type)
@@ -700,8 +755,7 @@ void FOpenStanceMatchSim::ApplyContact(const FOpenStanceContact& Contact)
 		SyncFighterNumbers();
 		// The reaction: the technique's, weighed against the defender's Composure and stamina (GDD 8.10).
 		{
-			const FOpenStanceAttackRequest* Attack = A.Machine.GetCurrentAttack();
-			const float TechniqueImpact = Attack ? Attack->Row.Impact : Contact.Impact;
+			const float TechniqueImpact = Contact.TechniqueImpact > 0.0f ? Contact.TechniqueImpact : Contact.Impact;
 			Contacts.Last().Reaction = ResolveSeverity(Contact.Reaction, Contact.Impact, TechniqueImpact, bEqualTerms ? 70 : D.ComposureAttribute,
 				D.State.IsLowStamina(), SeverityRules);
 		}
@@ -715,6 +769,12 @@ void FOpenStanceMatchSim::ApplyContact(const FOpenStanceContact& Contact)
 		D.Machine.ApplyHit(Reaction, D.State, Events);
 		if (D.State.CombatState == EOpenStanceCombatState::KnockedDown)
 		{
+			// How long it stays down: how hard the hit landed, against the technique's own force (GDD 8.10).
+			const float TechniqueImpact = Contact.TechniqueImpact > 0.0f ? Contact.TechniqueImpact : Contact.Impact;
+			const float Force = HitForce(Contact.Impact, TechniqueImpact, bEqualTerms ? 70 : D.ComposureAttribute, D.State.IsLowStamina(), SeverityRules);
+			D.Machine.SetKnockdownSeconds(KnockdownRules.GetSeconds(Force, Contact.Zone == EOpenStanceBodyZone::Head, D.Machine.WasKnockedDownAirborne()), D.State);
+			D.GetUpPresses = 0;
+			D.bGetUpHeld = true;   // an A already down when the hit landed counts only once released
 			StartCount(Defender);
 		}
 		A.LastResult = FString::Printf(TEXT("HIT +%d (%s)"), Contact.Points, *ZoneName(Contact.Zone));
@@ -738,8 +798,7 @@ void FOpenStanceMatchSim::ApplyContact(const FOpenStanceContact& Contact)
 	}
 }
 
-EOpenStanceReactionSeverity FOpenStanceMatchSim::ResolveSeverity(EOpenStanceReactionSeverity Authored, float Impact, float TechniqueImpact, int32 Composure,
-	bool bDefenderLowStamina, const FOpenStanceSeverityTuning& Tuning)
+float FOpenStanceMatchSim::HitForce(float Impact, float TechniqueImpact, int32 Composure, bool bDefenderLowStamina, const FOpenStanceSeverityTuning& Tuning)
 {
 	// Composure works like any attribute, a third of a percent per point from 70, here against the impact (GDD 5.4).
 	float Effective = Impact / FOpenStanceStaminaTuning::AttributeScale(Composure);
@@ -747,7 +806,13 @@ EOpenStanceReactionSeverity FOpenStanceMatchSim::ResolveSeverity(EOpenStanceReac
 	{
 		Effective *= Tuning.TiredDefenderScale;
 	}
-	const float Ratio = Effective / FMath::Max(TechniqueImpact, 1.0f);
+	return Effective / FMath::Max(TechniqueImpact, 1.0f);
+}
+
+EOpenStanceReactionSeverity FOpenStanceMatchSim::ResolveSeverity(EOpenStanceReactionSeverity Authored, float Impact, float TechniqueImpact, int32 Composure,
+	bool bDefenderLowStamina, const FOpenStanceSeverityTuning& Tuning)
+{
+	const float Ratio = HitForce(Impact, TechniqueImpact, Composure, bDefenderLowStamina, Tuning);
 	int32 Step = static_cast<int32>(Authored);
 	if (Ratio < Tuning.StepDownBelow)
 	{
@@ -876,7 +941,7 @@ FVector2D FOpenStanceMatchSim::MoveFighterWithTechnique(int32 Index, const FVect
 	return Moved;
 }
 
-void FOpenStanceMatchSim::RunTraces(int32 Index)
+void FOpenStanceMatchSim::RunTraces(int32 Index, TArray<FOpenStanceContact>& OutFound)
 {
 	FOpenStanceFighterSim& F = Fighters[Index];
 	FOpenStanceFighterSim& D = Fighters[1 - Index];
@@ -931,7 +996,8 @@ void FOpenStanceMatchSim::RunTraces(int32 Index)
 	Context.Attack = Attack;
 	Context.bCanScore = F.Machine.CanScore(F.State, Match);
 	Context.AttackSerial = F.Machine.GetAttackSerial();
-	Context.ImpactScale = F.Machine.GetImpactScale(F.State);
+	// Power works like any attribute, a third of a percent per point from 70 (GDD 5.4).
+	Context.ImpactScale = F.Machine.GetImpactScale(F.State) * FOpenStanceStaminaTuning::AttributeScale(bEqualTerms ? 70 : F.PowerAttribute);
 	Context.Attacker = Body;
 	Context.Defender = D.GetBody();
 	Context.Trace.Start = F.PreviousTip;
@@ -939,11 +1005,11 @@ void FOpenStanceMatchSim::RunTraces(int32 Index)
 	Context.Trace.Limb = Attack->Row.Limb;
 	F.PreviousTip = Tip;
 
-	TArray<FOpenStanceContact> Found;
-	F.Registry.Trace(Context, Found);
-	for (const FOpenStanceContact& Contact : Found)
+	const int32 First = OutFound.Num();
+	F.Registry.Trace(Context, OutFound);
+	for (int32 Found = First; Found < OutFound.Num(); ++Found)
 	{
-		ApplyContact(Contact);
+		OutFound[Found].TechniqueImpact = Attack->Row.Impact;
 	}
 }
 
@@ -1211,14 +1277,43 @@ void FOpenStanceMatchSim::Step(float DeltaSeconds, const FOpenStanceFighterContr
 	const FOpenStanceFighterControls Chung = GateControls(0, ChungRaw);
 	const FOpenStanceFighterControls Hong = GateControls(1, HongRaw);
 	Time += DeltaSeconds;
+	StepGetUp(0, ChungRaw.bA);
+	StepGetUp(1, HongRaw.bA);
 	StepFighter(0, DeltaSeconds, Chung);
 	StepFighter(1, DeltaSeconds, Hong);
 	FOpenStanceFootwork::SeparateFighters(Fighters[0].Motion.Position, Fighters[1].Motion.Position, Movement.CapsuleRadiusCm);
 	StepClinch(DeltaSeconds, Chung, Hong);
-	RunTraces(0);
-	RunTraces(1);
+	// Both strikes are traced before either lands, so a trade in the same step hits both ways and can put both down.
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		StepStartTally[Index] = Fighters[Index].Round;
+		StepStartRoundWins[Index] = Fighters[Index].RoundWins;
+	}
+	TArray<FOpenStanceContact> Found;
+	RunTraces(0, Found);
+	RunTraces(1, Found);
+	for (const FOpenStanceContact& Contact : Found)
+	{
+		ApplyContact(Contact);
+	}
 	StepPenalties(DeltaSeconds);
 	StepRules(DeltaSeconds);
+}
+
+void FOpenStanceMatchSim::StepGetUp(int32 Index, bool bA)
+{
+	// Down on the mat, each new press of A fights to get up sooner (GDD 8.10); the play-time gating does not apply, as
+	// play is stopped for the count.
+	FOpenStanceFighterSim& F = Fighters[Index];
+	const bool bPressed = bA && !F.bGetUpHeld;
+	F.bGetUpHeld = bA;
+	if (bPressed && F.State.CombatState == EOpenStanceCombatState::KnockedDown)
+	{
+		if (F.Machine.CutKnockdown(KnockdownRules.SecondsPerPress, KnockdownRules.FloorSeconds, F.State) > 0.0f)
+		{
+			++F.GetUpPresses;
+		}
+	}
 }
 
 void FOpenStanceMatchSim::StepRules(float DeltaSeconds)
@@ -1333,9 +1428,11 @@ void FOpenStanceMatchSim::EndRound(EOpenStanceSide Winner, EOpenStanceRoundEnd R
 	AddLog(Winner, FString::Printf(TEXT("round %d: %s"), Match.Round, *FOpenStanceMatchRules::Describe(Reason).ToLower()));
 
 	// Two round wins take a best of three; a match gam-jeom limit ends it now; the last round always ends it.
-	if (Reason == EOpenStanceRoundEnd::MatchPenaltyLimit || Fighters[WinnerIndex].RoundWins >= RoundRules.GetRoundsToWin() || Match.Round >= RoundRules.RoundCount)
+	const bool bEndsMatch = Reason == EOpenStanceRoundEnd::MatchPenaltyLimit || Reason == EOpenStanceRoundEnd::RefereeStopsContest
+		|| Reason == EOpenStanceRoundEnd::DoubleKnockdown;
+	if (bEndsMatch || Fighters[WinnerIndex].RoundWins >= RoundRules.GetRoundsToWin() || Match.Round >= RoundRules.RoundCount)
 	{
-		const EOpenStanceSide MatchSide = Reason == EOpenStanceRoundEnd::MatchPenaltyLimit || Fighters[0].RoundWins == Fighters[1].RoundWins
+		const EOpenStanceSide MatchSide = bEndsMatch || Fighters[0].RoundWins == Fighters[1].RoundWins
 			? Winner
 			: (Fighters[0].RoundWins > Fighters[1].RoundWins ? EOpenStanceSide::Chung : EOpenStanceSide::Hong);
 		FinishMatch(MatchSide, Reason);

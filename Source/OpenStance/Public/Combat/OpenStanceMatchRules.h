@@ -46,7 +46,17 @@ enum class EOpenStanceRoundEnd : uint8
 	TieBreakGamJeom,
 	TieBreakProtectorHits,
 	RefereeDecision,
-	MatchPenaltyLimit
+	MatchPenaltyLimit,
+	/**
+	 * Referee Stops Contest (RSC, WT Article 16, 18.1.4): knocked down by a scoring technique and not up in a fighting
+	 * stance by YEO-DUL; the referee stops the contest at that count and the opponent wins the match.
+	 */
+	RefereeStopsContest,
+	/**
+	 * Both fighters knocked down and neither up by YEO-DUL (WT Article 18.1.7): the match goes to the score before the
+	 * knockdown, rounds won first, then this round's tally with its tie-breaks.
+	 */
+	DoubleKnockdown
 };
 
 /** One fighter's round, everything the tie-break needs (WT Article 15, GDD 8.3). */

@@ -59,7 +59,9 @@ namespace
 
 FOpenStanceAIDifficultyTuning FOpenStanceAIDifficultyTuning::Get(EOpenStanceAIDifficulty Difficulty)
 {
-	// GDD 16.7: reaction 450 / 360 / 270 / 180 ms, and each level adds tactics and techniques. Starting values.
+	// GDD 16.7: reaction 450 / 360 / 270 / 180 ms, and each level adds tactics and techniques. Novice holds its starting
+	// values; Normal, Advanced and Master come from the tuning search (OpenStanceAITune -Goal=Ladder), each against the level
+	// below. Retune in playtests.
 	FOpenStanceAIDifficultyTuning Tn;
 	switch (Difficulty)
 	{
@@ -73,30 +75,34 @@ FOpenStanceAIDifficultyTuning FOpenStanceAIDifficultyTuning::Get(EOpenStanceAIDi
 		Tn.RangeErrorCm = 28.0f;
 		Tn.DecisionSeconds = 1.4f;
 		Tn.PassivityAttackSeconds = 4.0f;
+		Tn.GetUpPressesPerSecond = 4.0f;
 		Tn.bHeadKicks = false;
 		Tn.bDash = false;
 		break;
 	case EOpenStanceAIDifficulty::Normal:
 		// Adds counters and head kicks.
 		Tn.ReactionSeconds = 0.36f;
-		Tn.ReadAccuracy = 0.6f;
-		Tn.StaminaReserve = 12.0f;
-		Tn.Variety = 0.5f;
-		Tn.CounterChance = 0.4f;
-		Tn.RangeErrorCm = 18.0f;
-		Tn.DecisionSeconds = 1.1f;
-		Tn.PassivityAttackSeconds = 3.0f;
+		Tn.ReadAccuracy = 0.5f;
+		Tn.StaminaReserve = 12.89f;
+		Tn.Variety = 0.47f;
+		Tn.CounterChance = 0.38f;
+		Tn.RangeErrorCm = 13.0f;
+		Tn.DecisionSeconds = 1.09f;
+		Tn.PassivityAttackSeconds = 2.84f;
+		Tn.GetUpPressesPerSecond = 6.0f;
 		break;
 	case EOpenStanceAIDifficulty::Advanced:
 		// Adds fakes, spinning and jump kicks, Active Defense, and guard changes.
 		Tn.ReactionSeconds = 0.27f;
-		Tn.ReadAccuracy = 0.78f;
-		Tn.StaminaReserve = 22.0f;
-		Tn.Variety = 0.75f;
-		Tn.CounterChance = 0.6f;
-		Tn.RangeErrorCm = 10.0f;
-		Tn.DecisionSeconds = 0.9f;
-		Tn.PassivityAttackSeconds = 2.5f;
+		Tn.ReadAccuracy = 0.7f;
+		Tn.StaminaReserve = 12.0f;
+		Tn.Variety = 0.56f;
+		Tn.CounterChance = 0.63f;
+		Tn.RangeErrorCm = 8.0f;
+		Tn.DecisionSeconds = 0.98f;
+		Tn.PassivityAttackSeconds = 2.63f;
+		Tn.GetUpPressesPerSecond = 8.0f;
+		Tn.Adapt = 0.7f;
 		Tn.bFakes = true;
 		Tn.bSpinAndJump = true;
 		Tn.bActiveDefense = true;
@@ -105,13 +111,15 @@ FOpenStanceAIDifficultyTuning FOpenStanceAIDifficultyTuning::Get(EOpenStanceAIDi
 	case EOpenStanceAIDifficulty::Master:
 		// The full move list, and it plays the score and the clock.
 		Tn.ReactionSeconds = 0.18f;
-		Tn.ReadAccuracy = 0.9f;
-		Tn.StaminaReserve = 28.0f;
-		Tn.Variety = 1.0f;
-		Tn.CounterChance = 0.8f;
-		Tn.RangeErrorCm = 5.0f;
-		Tn.DecisionSeconds = 0.75f;
-		Tn.PassivityAttackSeconds = 2.2f;
+		Tn.ReadAccuracy = 0.97f;
+		Tn.StaminaReserve = 28.07f;
+		Tn.Variety = 0.75f;
+		Tn.CounterChance = 0.68f;
+		Tn.RangeErrorCm = 7.0f;
+		Tn.DecisionSeconds = 0.63f;
+		Tn.PassivityAttackSeconds = 1.88f;
+		Tn.GetUpPressesPerSecond = 10.0f;
+		Tn.Adapt = 1.0f;
 		Tn.bFakes = true;
 		Tn.bSpinAndJump = true;
 		Tn.bActiveDefense = true;
@@ -125,16 +133,22 @@ FOpenStanceAIDifficultyTuning FOpenStanceAIDifficultyTuning::Get(EOpenStanceAIDi
 
 FOpenStanceAIStyleTuning FOpenStanceAIStyleTuning::Get(EOpenStanceAIStyle Style)
 {
-	// GDD 5.4.3. Starting values.
+	// GDD 5.4.3. The counter, head-kick and cut-kick styles come from the tuning search (OpenStanceAITune -Goal=Style), for an
+	// even match with the all-rounder at Advanced; the pressure fighter's starting values already were. Retune in playtests.
 	FOpenStanceAIStyleTuning S;
 	switch (Style)
 	{
 	case EOpenStanceAIStyle::Counter:
 		// Waits just outside reach and answers in the opponent's recovery.
 		S.PreferredGapCm = 150.0f;
-		S.PressureWeight = 0.5f;
-		S.CounterWeight = 2.5f;
-		S.KeepDistanceWeight = 1.2f;
+		S.PressureWeight = 0.39f;
+		S.CounterWeight = 1.94f;
+		S.KeepDistanceWeight = 1.72f;
+		S.FakeWeight = 0.89f;
+		S.HeadWeight = 0.96f;
+		S.CutKickWeight = 1.16f;
+		S.SpinWeight = 0.78f;
+		S.PunchWeight = 1.43f;
 		S.Guard = EOpenStanceGuard::Cross;
 		break;
 	case EOpenStanceAIStyle::Pressure:
@@ -148,17 +162,28 @@ FOpenStanceAIStyleTuning FOpenStanceAIStyleTuning::Get(EOpenStanceAIStyle Style)
 		S.Guard = EOpenStanceGuard::Low;
 		break;
 	case EOpenStanceAIStyle::HeadKicker:
-		S.PreferredGapCm = 165.0f;
-		S.HeadWeight = 2.6f;
-		S.PunchWeight = 0.5f;
+		S.PreferredGapCm = 173.0f;
+		S.HeadWeight = 1.98f;
+		S.PunchWeight = 0.69f;
+		S.PressureWeight = 1.88f;
+		S.CounterWeight = 0.3f;
+		S.KeepDistanceWeight = 0.71f;
+		S.FakeWeight = 1.54f;
+		S.CutKickWeight = 1.28f;
+		S.SpinWeight = 1.35f;
 		S.Guard = EOpenStanceGuard::High;
 		break;
 	case EOpenStanceAIStyle::CutKicker:
 		// Blocks the opponent's way in with the front-leg side kick.
-		S.PreferredGapCm = 155.0f;
-		S.PressureWeight = 0.8f;
-		S.CounterWeight = 1.4f;
-		S.CutKickWeight = 2.5f;
+		S.PreferredGapCm = 156.0f;
+		S.PressureWeight = 0.97f;
+		S.CounterWeight = 0.99f;
+		S.CutKickWeight = 2.54f;
+		S.KeepDistanceWeight = 1.28f;
+		S.FakeWeight = 1.37f;
+		S.HeadWeight = 1.34f;
+		S.SpinWeight = 1.06f;
+		S.PunchWeight = 1.26f;
 		S.Guard = EOpenStanceGuard::Mixed;
 		break;
 	default:
@@ -181,6 +206,18 @@ FOpenStanceAIOpponent::FOpenStanceAIOpponent(EOpenStanceAIDifficulty InDifficult
 void FOpenStanceAIOpponent::Reset()
 {
 	Random.Initialize(InitialSeed);
+	FMemory::Memzero(PickValue);
+	FMemory::Memzero(PickTries);
+	FMemory::Memzero(TacticValue);
+	FMemory::Memzero(TacticTries);
+	QueuedKey = -1;
+	SeenAttacks = SeenHeadAttacks = 0;
+	FakesWatched = FakeBites = 0;
+	FakeWatchUntil = -1.0;
+	bFakeBit = false;
+	Exchanges.Reset();
+	TacticMine = TacticTheirs = 0;
+	LearnRound = 0;
 	Clock = 0.0;
 	History.Reset();
 	Tactic = EOpenStanceAITactic::KeepDistance;
@@ -326,6 +363,17 @@ float FOpenStanceAIOpponent::RangeCm(const FPick& Pick)
 	case T::Tornado: return 105.0f;
 	default: return Pick.bJump ? 105.0f : (Pick.bBackLeg ? 125.0f : 100.0f);
 	}
+}
+
+float FOpenStanceAIOpponent::OpponentReach(const FOpenStanceMatchSim& Sim, int32 Self) const
+{
+	const FOpenStanceFighterSim& Me = Sim.Fighters[Self];
+	const FOpenStanceFighterSim& Opp = Sim.Fighters[1 - Self];
+	FPick Reach;
+	Reach.Technique = T::Roundhouse;
+	Reach.bBackLeg = true;
+	const float Reference = FOpenStanceMovementTuning().ReferenceHeightCm;
+	return RangeCm(Reach) * Opp.Motion.HeightCm / Reference + Sim.Hits.TrunkRadiusFraction * (Me.Motion.HeightCm - Reference) + 20.0f;
 }
 
 float FOpenStanceAIOpponent::WantRange(const FOpenStanceMatchSim& Sim, int32 Self, const FPick& Pick) const
@@ -540,6 +588,12 @@ void FOpenStanceAIOpponent::ChooseTactic(const FOpenStanceMatchSim& Sim, int32 S
 	W(EOpenStanceAITactic::Pressure) = 1.0f * StyleTuning.PressureWeight;
 	W(EOpenStanceAITactic::Counter) = Tuning.CounterChance * 1.2f * StyleTuning.CounterWeight;
 	W(EOpenStanceAITactic::Fake) = Tuning.bFakes ? 0.6f * StyleTuning.FakeWeight : 0.0f;
+	// A fake only pays against an opponent who reacts to it: as often as this one has bitten (Advanced and Master).
+	if (Tuning.Adapt > 0.0f)
+	{
+		const float BiteRate = (FakeBites + 1.0f) / (FakesWatched + 2.0f);
+		W(EOpenStanceAITactic::Fake) *= FMath::Lerp(1.0f, FMath::Clamp(BiteRate * 2.0f, 0.1f, 1.5f), Tuning.Adapt);
+	}
 
 	// Stamina management: below the reserve (and a margin) it backs off to recover. Novice keeps no reserve.
 	if (Tuning.StaminaReserve > 0.0f && Me.State.Stamina < Tuning.StaminaReserve + 10.0f)
@@ -572,6 +626,25 @@ void FOpenStanceAIOpponent::ChooseTactic(const FOpenStanceMatchSim& Sim, int32 S
 			W(EOpenStanceAITactic::Fake) *= 1.5f;
 			W(EOpenStanceAITactic::KeepDistance) *= 0.2f;
 			W(EOpenStanceAITactic::Counter) *= 0.5f;
+		}
+	}
+
+	// What it has learned: the spell of the tactic in force ends here, and tactics that have paid off against this
+	// opponent weigh more, those that cost points less (Advanced and Master).
+	if (Tuning.Adapt > 0.0f)
+	{
+		const int32 Was = static_cast<int32>(Tactic);
+		const int32 Net = (Me.State.Score - TacticMine) - (Opp.State.Score - TacticTheirs);
+		TacticValue[Was] += (static_cast<float>(Net) - TacticValue[Was]) * 0.2f;
+		++TacticTries[Was];
+		TacticMine = Me.State.Score;
+		TacticTheirs = Opp.State.Score;
+		for (int32 Index = 0; Index < 5; ++Index)
+		{
+			if (Index != static_cast<int32>(EOpenStanceAITactic::Recover))
+			{
+				Weights[Index] *= FMath::Exp(FMath::Clamp(Tuning.Adapt * Learned(TacticValue[Index], TacticTries[Index]) * 0.6f, -2.0f, 1.5f));
+			}
 		}
 	}
 
@@ -644,6 +717,17 @@ bool FOpenStanceAIOpponent::ChooseTechnique(const FOpenStanceMatchSim& Sim, int3
 						continue;
 					}
 					const bool bSpinning = FOpenStanceMoveData::IsSpinning(Technique);
+					// A spinning or jumping kick is slow to start and long to recover: a fighter who reads the match keeps
+					// it for an opening, an opponent recovering, reeling or caught mid-technique, or as a counter.
+					if (Tuning.Adapt > 0.0f && (bSpinning || Pick.bJump) && !bCounter)
+					{
+						const bool bOpening = Seen && (Seen->State == EOpenStanceCombatState::AttackRecovery || Seen->State == EOpenStanceCombatState::HitReaction
+							|| Seen->State == EOpenStanceCombatState::Staggered || Seen->State == EOpenStanceCombatState::AttackStartup);
+						if (!bOpening)
+						{
+							continue;
+						}
+					}
 					const float Points = static_cast<float>(FOpenStanceMoveData::PointsFor(Technique, Pick.bHead ? EOpenStanceTarget::Head : EOpenStanceTarget::Trunk, bSpinning));
 					// Quick techniques land more often; slow ones are read and blocked.
 					float Land = FMath::Clamp(1.0f - Row->StartupSeconds * 1.3f, 0.15f, 1.0f) * (1.0f - Row->SelfFallChance * 2.0f);
@@ -680,6 +764,12 @@ bool FOpenStanceAIOpponent::ChooseTechnique(const FOpenStanceMatchSim& Sim, int3
 
 					const float PointExp = bRisky ? 1.4f : (bSafe ? 0.5f : 0.85f);
 					float Utility = FMath::Pow(Points, PointExp) * Land * StyleScale;
+					// What has scored against this opponent, and what has been punished (Advanced and Master).
+					if (Tuning.Adapt > 0.0f)
+					{
+						const int32 Key = PickKey(Pick);
+						Utility *= FMath::Exp(FMath::Clamp(Tuning.Adapt * Learned(PickValue[Key], PickTries[Key]) * 0.5f, -2.0f, 1.5f));
+					}
 					if (bCounter)
 					{
 						// A counter has to land before the opponent recovers: quick first.
@@ -701,12 +791,19 @@ bool FOpenStanceAIOpponent::ChooseTechnique(const FOpenStanceMatchSim& Sim, int3
 		return false;
 	}
 	Options.Sort([](const FOption& A, const FOption& B) { return A.Utility > B.Utility; });
-	// Variety: how many of the best options it considers, and how flat the weighting between them is.
-	const int32 Considered = FMath::Clamp(1 + FMath::RoundToInt(Tuning.Variety * 8.0f), 1, Options.Num());
+	// Variety: it chooses among the options nearly as good as the best, a wider band and a flatter weighting the higher
+	// the variety. Variety makes it hard to read, not careless: it never reaches for a clearly worse technique.
+	const float Band = Options[0].Utility * (1.0f - (0.1f + 0.3f * Tuning.Variety));
+	int32 Considered = 1;
+	while (Considered < Options.Num() && Options[Considered].Utility >= Band)
+	{
+		++Considered;
+	}
+	const float Sharpness = 1.0f + 3.0f * (1.0f - Tuning.Variety);
 	float Total = 0.0f;
 	for (int32 Index = 0; Index < Considered; ++Index)
 	{
-		Options[Index].Utility = FMath::Pow(Options[Index].Utility, 2.0f - Tuning.Variety);
+		Options[Index].Utility = FMath::Pow(Options[Index].Utility, Sharpness);
 		Total += Options[Index].Utility;
 	}
 	float Roll = Random.FRand() * Total;
@@ -720,6 +817,43 @@ bool FOpenStanceAIOpponent::ChooseTechnique(const FOpenStanceMatchSim& Sim, int3
 		Roll -= Options[Index].Utility;
 	}
 	return false;
+}
+
+int32 FOpenStanceAIOpponent::PickKey(const FPick& Pick)
+{
+	const int32 Technique = FMath::Clamp(static_cast<int32>(Pick.Technique), 0, 15);
+	return Technique * 8 + (Pick.bHead ? 4 : 0) + (Pick.bBackLeg ? 2 : 0) + (Pick.bJump ? 1 : 0);
+}
+
+void FOpenStanceAIOpponent::Learn(const FOpenStanceMatchSim& Sim, int32 Self)
+{
+	if (Tuning.Adapt <= 0.0f)
+	{
+		return;
+	}
+	const FOpenStanceFighterSim& Me = Sim.Fighters[Self];
+	const FOpenStanceFighterSim& Opp = Sim.Fighters[1 - Self];
+	// The score starts again each round: what was being watched is dropped, what was learned is kept.
+	if (Sim.Match.Round != LearnRound)
+	{
+		LearnRound = Sim.Match.Round;
+		Exchanges.Reset();
+		TacticMine = Me.State.Score;
+		TacticTheirs = Opp.State.Score;
+		return;
+	}
+	for (int32 Index = Exchanges.Num() - 1; Index >= 0; --Index)
+	{
+		const FExchange& Exchange = Exchanges[Index];
+		if (Clock < Exchange.EndClock)
+		{
+			continue;
+		}
+		const float Net = static_cast<float>((Me.State.Score - Exchange.Mine) - (Opp.State.Score - Exchange.Theirs));
+		PickValue[Exchange.Key] += (Net - PickValue[Exchange.Key]) * 0.25f;
+		++PickTries[Exchange.Key];
+		Exchanges.RemoveAtSwap(Index);
+	}
 }
 
 FVector2D FOpenStanceAIOpponent::MoveStick(const FOpenStanceMatchSim& Sim, int32 Self, float WantGapCm) const
@@ -769,6 +903,7 @@ void FOpenStanceAIOpponent::QueueTechnique(const FOpenStanceMatchSim& Sim, int32
 {
 	Queue = GestureFrames(Pick, Sim.Fighters[Self].State);
 	QueueIndex = 0;
+	QueuedKey = Pick.bFake ? -1 : PickKey(Pick);
 	CountersThrown += bPlannedCounter && !Pick.bFake ? 1 : 0;
 	bPlannedCounter = false;
 	Action = EAction::Technique;
@@ -780,6 +915,8 @@ void FOpenStanceAIOpponent::QueueTechnique(const FOpenStanceMatchSim& Sim, int32
 void FOpenStanceAIOpponent::React(const FOpenStanceMatchSim& Sim, int32 Self, const FSeen& Seen)
 {
 	AnsweredSerial = Seen.AttackSerial;
+	++SeenAttacks;
+	SeenHeadAttacks += Seen.Target == EOpenStanceTarget::Head ? 1 : 0;
 	const FOpenStanceFighterSim& Me = Sim.Fighters[Self];
 	const float Distance = static_cast<float>(FVector2D::Distance(Me.Motion.Position, Seen.Position));
 	if (Distance > ThreatRangeCm)
@@ -885,13 +1022,47 @@ FOpenStanceFighterControls FOpenStanceAIOpponent::Step(const FOpenStanceMatchSim
 			LastOwnSerial = Me.Machine.GetAttackSerial();
 			++TechniquesThrown;
 			FakesThrown += Attack->bFake ? 1 : 0;
+			if (Tuning.Adapt > 0.0f && Attack->bFake)
+			{
+				FakeWatchUntil = Clock + 0.6;
+				bFakeBit = false;
+			}
+			if (Tuning.Adapt > 0.0f && QueuedKey >= 0 && !Attack->bFake)
+			{
+				// Watch this exchange: what it scores, and what comes back, until its recovery is well over.
+				FExchange& Exchange = Exchanges.AddDefaulted_GetRef();
+				Exchange.Key = QueuedKey;
+				Exchange.EndClock = Clock + Attack->Row.StartupSeconds + Attack->Row.ActiveSeconds + Attack->Row.RecoverySeconds + 0.4;
+				Exchange.Mine = Me.State.Score;
+				Exchange.Theirs = Opp.State.Score;
+			}
+			QueuedKey = -1;
 		}
 	}
+	// Did the opponent bite on the fake: a defence raised against it, which leaves the opening the real kick goes into?
+	if (FakeWatchUntil >= 0.0)
+	{
+		bFakeBit |= Opp.State.CombatState == EOpenStanceCombatState::ActiveDefense;
+		if (Clock >= FakeWatchUntil)
+		{
+			++FakesWatched;
+			FakeBites += bFakeBit ? 1 : 0;
+			FakeWatchUntil = -1.0;
+		}
+	}
+	Learn(Sim, Self);
 
 	// Outside play every control is ignored, and one held over kye-sok waits for its release: let everything go, and
 	// start each round fresh (its guard again, no plan).
 	if (!Sim.Match.IsPlayLive())
 	{
+		// Knocked down under the count: tap A to get up before YEODEOL, faster at higher levels (GDD 8.10).
+		if (Sim.IsCountedFighter(Self) && Me.State.CombatState == EOpenStanceCombatState::KnockedDown)
+		{
+			Out.bA = FMath::Frac(Clock * Tuning.GetUpPressesPerSecond) < 0.5f;
+			Doing = TEXT("fights to get up");
+			return Out;
+		}
 		if (Sim.Match.Round != LastRound || Sim.Match.State == EOpenStanceMatchState::RoundBreak)
 		{
 			bGuardSet = false;
@@ -1059,10 +1230,22 @@ FOpenStanceFighterControls FOpenStanceAIOpponent::Step(const FOpenStanceMatchSim
 			ActionElapsed = 0.0f;
 			RangeError = Random.FRandRange(-Tuning.RangeErrorCm, Tuning.RangeErrorCm);
 		}
-		// The guard that starts this technique quickest (GDD 8.7), if it has time to change.
-		if (Tuning.bGuardChanges && GuardCooldown <= 0.0f && Distance > WantRange(Sim, Self, Planned) + 40.0f)
+		// The guard that starts this technique quickest (GDD 8.7), if it has time to change: only well out of the opponent's
+		// reach, since hands moving between guards cover nothing.
+		if (Tuning.bGuardChanges && GuardCooldown <= 0.0f && Distance > FMath::Max(WantRange(Sim, Self, Planned) + 40.0f, OpponentReach(Sim, Self) + 50.0f))
 		{
-			const EOpenStanceGuard Want = Planned.bHead ? EOpenStanceGuard::High : StyleTuning.Guard == EOpenStanceGuard::High ? EOpenStanceGuard::Mixed : StyleTuning.Guard;
+			// The guard also has to cover what this opponent throws: against a head kicker it keeps the hands up, and only
+			// against one who goes to the body does it drop to the guard its body kicks start quickest from.
+			const float HeadShare = (SeenHeadAttacks + 1.0f) / (SeenAttacks + 2.0f);
+			EOpenStanceGuard Want = Planned.bHead ? EOpenStanceGuard::High : StyleTuning.Guard == EOpenStanceGuard::High ? EOpenStanceGuard::Mixed : StyleTuning.Guard;
+			if (HeadShare > 0.6f)
+			{
+				Want = EOpenStanceGuard::High;
+			}
+			else if (HeadShare > 0.4f && Want == EOpenStanceGuard::Low)
+			{
+				Want = EOpenStanceGuard::Mixed;
+			}
 			GuardCooldown = 3.0f;
 			if (Me.State.Guard != Want)
 			{
@@ -1145,8 +1328,9 @@ FOpenStanceFighterControls FOpenStanceAIOpponent::Step(const FOpenStanceMatchSim
 	{
 		Out.LeftStick = MoveStick(Sim, Self, StyleTuning.PreferredGapCm);
 		Doing = TEXT("keeps distance");
-		// Advanced and Master switch stance now and then, so their lead leg is not one the opponent can learn.
-		if (Tuning.bGuardChanges && IsFree(Me) && Random.FRand() < 0.002f)
+		// Advanced and Master switch stance now and then, so their lead leg is not one the opponent can learn; out of
+		// reach, as the switch is an opening.
+		if (Tuning.bGuardChanges && IsFree(Me) && Distance > OpponentReach(Sim, Self) + 50.0f && Random.FRand() < 0.002f)
 		{
 			Out.bA = true;
 		}

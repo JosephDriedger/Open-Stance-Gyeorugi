@@ -4527,6 +4527,57 @@ void UOpenStanceCombatDebugSubsystem::DrawInputPanel(UCanvas* Canvas, APlayerCon
 	}
 }
 
+void UOpenStanceCombatDebugSubsystem::DrawGetUpPrompt(UCanvas* Canvas) const
+{
+	// A player knocked down under the count: tap A to get up before YEODEOL (GDD 8.10). A bar shows the time left on the
+	// floor against the time left to the eighth count; each press shortens the first.
+	// Both down (WT Article 18.1.6): the one count covers both, and each player has a prompt.
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		const FOpenStanceFighterSim& Down = Sim.Fighters[Index];
+		if (!Sim.IsCountedFighter(Index) || bAIFighter[Index] || Down.State.CombatState != EOpenStanceCombatState::KnockedDown)
+		{
+			continue;
+		}
+		UFont* Font = GEngine->GetLargeFont();
+		const float Deadline = Sim.CountRules.CountTo * Sim.CountRules.SecondsPerCount;
+		const float Counted = Sim.GetCount() * Sim.CountRules.SecondsPerCount;
+		const float Left = Down.Machine.GetKnockdownLeft(Down.State) + Down.Machine.Tuning.GetUpSeconds;
+		const FString Line = TEXT("TAP  A  TO GET UP");
+		// Both players human: each prompt sits over its own half of the split screen.
+		const bool bSplit = !bAIFighter[0] && !bAIFighter[1];
+		const float CentreX = bSplit ? Canvas->SizeX * (Index == 0 ? 0.25f : 0.75f) : Canvas->SizeX * 0.5f;
+		const float Y = Canvas->SizeY * 0.62f;
+		float Width = 0.0f, Height = 0.0f;
+		Canvas->StrLen(Font, Line, Width, Height);
+		const float Scale = 1.6f;
+		FCanvasTextItem Item(FVector2D(CentreX - Width * Scale * 0.5f, Y), FText::FromString(Line), Font, FColor::White);
+		Item.Scale = FVector2D(Scale, Scale);
+		Item.EnableShadow(FLinearColor::Black);
+		Canvas->DrawItem(Item);
+		// The bar: full width is the time to YEODEOL from the fall; white is the time left down, the marker the count now.
+		const float BarWidth = FMath::Min(Canvas->SizeX * (bSplit ? 0.3f : 0.4f), 640.0f);
+		const float BarX = CentreX - BarWidth * 0.5f;
+		const float BarY = Y + Height * Scale + 10.0f;
+		const float Span = FMath::Max(Deadline, 0.1f);
+		const float Elapsed = Down.Machine.GetStateElapsed();
+		const float UpAt = FMath::Clamp((Elapsed + Left) / Span, 0.0f, 1.0f);
+		const float NowAt = FMath::Clamp(Elapsed / Span, 0.0f, 1.0f);
+		const bool bMakesIt = Elapsed + Left < Span;
+		FCanvasTileItem Back(FVector2D(BarX, BarY), FVector2D(BarWidth, 14.0f), FLinearColor(0.0f, 0.0f, 0.0f, 0.6f));
+		Back.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Back);
+		FCanvasTileItem Need(FVector2D(BarX + BarWidth * NowAt, BarY), FVector2D(BarWidth * FMath::Max(UpAt - NowAt, 0.0f), 14.0f),
+			bMakesIt ? FLinearColor(0.4f, 0.9f, 0.4f, 0.9f) : FLinearColor(0.95f, 0.35f, 0.3f, 0.9f));
+		Need.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Need);
+		const FString Count = FString::Printf(TEXT("Count %d of %d"), FMath::RoundToInt(Counted / FMath::Max(Sim.CountRules.SecondsPerCount, 0.01f)), Sim.CountRules.CountTo);
+		FCanvasTextItem CountItem(FVector2D(BarX, BarY + 18.0f), FText::FromString(Count), GEngine->GetSmallFont(), FColor::White);
+		CountItem.EnableShadow(FLinearColor::Black);
+		Canvas->DrawItem(CountItem);
+	}
+}
+
 void UOpenStanceCombatDebugSubsystem::DrawOverlay(UCanvas* Canvas, APlayerController* Controller)
 {
 	if (bShowInput && Canvas && GEngine)
@@ -4540,6 +4591,10 @@ void UOpenStanceCombatDebugSubsystem::DrawOverlay(UCanvas* Canvas, APlayerContro
 	if (bGreybox && Canvas)
 	{
 		DrawProofCaption(Canvas);
+	}
+	if (bGreybox && Canvas && GEngine && !bRefereeMode && !bSpectatorMode)
+	{
+		DrawGetUpPrompt(Canvas);
 	}
 	// Once the match is over the Results page is up; the bars would sit on top of it.
 	const bool bMatchOver = Sim.Fighters[0].State.CombatState == EOpenStanceCombatState::MatchFinished;

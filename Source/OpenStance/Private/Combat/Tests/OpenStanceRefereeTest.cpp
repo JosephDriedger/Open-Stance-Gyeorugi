@@ -202,6 +202,8 @@ bool FOpenStanceRefereeStopsTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(TEXT("the knockdown starts a count"), Rig.Sim.IsCounting());
 		TestEqual(TEXT("over Hong"), Rig.Sim.GetCountedFighter(), 1);
+		// A fall short enough to get up from without tapping A (OpenStanceKnockdownTest covers the get-up).
+		Rig.Sim.Fighters[1].Machine.SetKnockdownSeconds(3.0f, Rig.Sim.Fighters[1].State);
 		const float Clock = Rig.Sim.Match.ClockSeconds;
 		const int32 Score = Rig.Sim.Fighters[0].State.Score;
 		Rig.Run(4.0f);

@@ -20,7 +20,7 @@ namespace
 	const TCHAR* Pieces = TEXT("/Game/Characters/Fighters/Pieces");
 
 	template <typename T>
-	T* LoadQuiet(const FString& Path)
+	T* LoadQuietForTest(const FString& Path)
 	{
 		return LoadObject<T>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
@@ -115,12 +115,12 @@ bool FOpenStanceCreatedFighterTest::RunTest(const FString& Parameters)
 
 			// The face's body and dobok, the look's skin on it, the hairstyle's fit on the face
 			const FString Key = GetFaceKey(Look);
-			USkeletalMesh* Body = LoadQuiet<USkeletalMesh>(FString::Printf(TEXT("%s/%s/SK_Fighter_%s_Body.SK_Fighter_%s_Body"), Pieces, *Key, *Key, *Key));
+			USkeletalMesh* Body = LoadQuietForTest<USkeletalMesh>(FString::Printf(TEXT("%s/%s/SK_Fighter_%s_Body.SK_Fighter_%s_Body"), Pieces, *Key, *Key, *Key));
 			TestNotNull(*FString::Printf(TEXT("%s body"), *Key), Body);
 			for (const TCHAR* Garment : { TEXT("Trousers"), TEXT("Jacket"), TEXT("Belt") })
 			{
 				const FString Dobok = FString::Printf(TEXT("SK_Dobok_%s_%s"), *Build, Garment);
-				TestNotNull(*FString::Printf(TEXT("%s"), *Dobok), LoadQuiet<USkeletalMesh>(FString::Printf(TEXT("%s/Dobok/%s/%s.%s"), Pieces, *Build, *Dobok, *Dobok)));
+				TestNotNull(*FString::Printf(TEXT("%s"), *Dobok), LoadQuietForTest<USkeletalMesh>(FString::Printf(TEXT("%s/Dobok/%s/%s.%s"), Pieces, *Build, *Dobok, *Dobok)));
 			}
 			if (Body)
 			{
@@ -140,7 +140,7 @@ bool FOpenStanceCreatedFighterTest::RunTest(const FString& Parameters)
 				}
 			}
 			const FHairStyle& Style = GetHairStyles()[Look.HairStyleIndex];
-			TestNotNull(*FString::Printf(TEXT("%s groom"), *Style.Name), LoadQuiet<UGroomAsset>(Style.GroomPath));
+			TestNotNull(*FString::Printf(TEXT("%s groom"), *Style.Name), LoadQuietForTest<UGroomAsset>(Style.GroomPath));
 			FString Fit;
 			TestTrue(*FString::Printf(TEXT("%s fits %s"), *Style.Name, *Key), GConfig->GetString(TEXT("OpenStance.CreatorHairFits"), *(Key + TEXT("_") + Style.Space), Fit, GGameIni));
 		}
@@ -156,7 +156,7 @@ bool FOpenStanceCreatedFighterTest::RunTest(const FString& Parameters)
 	for (const TCHAR* Clip : { TEXT("Charyeot"), TEXT("Guard_High"), TEXT("Roundhouse_Trunk"), TEXT("Roundhouse_Trunk_Mirror") })
 	{
 		const FString Name = FString::Printf(TEXT("AS_Mocap_%s"), Clip);
-		TestNotNull(*FString::Printf(TEXT("%s is there"), *Name), LoadQuiet<UAnimSequenceBase>(FString::Printf(TEXT("/Game/Animation/Mocap/%s.%s"), *Name, *Name)));
+		TestNotNull(*FString::Printf(TEXT("%s is there"), *Name), LoadQuietForTest<UAnimSequenceBase>(FString::Printf(TEXT("/Game/Animation/Mocap/%s.%s"), *Name, *Name)));
 	}
 	return true;
 }
