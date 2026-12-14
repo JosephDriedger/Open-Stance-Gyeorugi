@@ -69,7 +69,7 @@ namespace OpenStanceMenuContent
 
 		TArray<FString> DifficultyValues()
 		{
-			return { TEXT("Easy"), TEXT("Normal"), TEXT("Hard"), TEXT("Master") };
+			return { TEXT("Novice"), TEXT("Normal"), TEXT("Advanced"), TEXT("Master") };
 		}
 
 		TArray<FInfoCard> RulesCards(const TCHAR* Title, const TCHAR* Summary, const TCHAR* Detail)
@@ -286,7 +286,7 @@ namespace OpenStanceMenuContent
 			Referee.Cards =
 			{
 				{ TEXT("Calls Decide the Match"), { TEXT("Only the penalties you declare are applied. Automatic detection runs only as the answer key for your grade.") } },
-				{ TEXT("Players"), { TEXT("Up to three controllers, chosen on the Versus screen: the one left in the middle referees, the ones on the sides fight, and a fighter with no controller stands (no AI yet). The referee has its own layout (Controls, Referee Mode).") } }
+				{ TEXT("Players"), { TEXT("Up to three controllers, chosen on the Versus screen: the one left in the middle referees, the ones on the sides fight, and the AI plays a fighter with no controller. The referee has its own layout (Controls, Referee Mode).") } }
 			};
 			Result.Add(Referee);
 
@@ -305,7 +305,7 @@ namespace OpenStanceMenuContent
 			Spectator.Cards =
 			{
 				{ TEXT("Watch the Match"), { TEXT("The controller left in the middle on the Versus screen runs the cameras: LB and RB change the view, LT and RT zoom. Layout: Controls, Spectator Mode.") } },
-				{ TEXT("Players"), { TEXT("Controllers on the sides play Chung and Hong; a fighter with no controller stands until the AI arrives.") } }
+				{ TEXT("Players"), { TEXT("Controllers on the sides play Chung and Hong; the AI plays a fighter with no controller.") } }
 			};
 			Result.Add(Spectator);
 			return Result;

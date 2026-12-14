@@ -195,6 +195,10 @@ struct OPENSTANCE_API FOpenStanceContact
 	/** Impact after the stamina penalty. */
 	float Impact = 0.0f;
 
+	/** The technique's own impact (MoveData), kept with the contact: in a trade the attacker's technique may already be
+	 *  cut by the other hit when this one is applied. 0: not known. */
+	float TechniqueImpact = 0.0f;
+
 	EOpenStanceReactionSeverity Reaction = EOpenStanceReactionSeverity::Normal;
 	FVector Point = FVector::ZeroVector;
 };

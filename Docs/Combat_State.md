@@ -34,8 +34,16 @@ freeze a fighter. A technique's `CancelWindowSeconds` is the only way to start a
   scores. Its stamina cost is the technique's times `FakeCostScale` (1.0: the GDD gives no discount).
 - Stamina is spent when a technique starts and never blocks it. Below 25, recovery is 30% longer and `GetImpactScale`
   is 0.8.
-- Hits: Minor is additive and changes no state; Normal is Hit Reaction (0.4 s), Heavy is Staggered (1.0 s),
-  Knockdown is Knocked Down (3.0 s) then Recovering (0.6 s). A hit cuts the technique in progress. Nothing hits a
+- Hits: Minor is additive and changes no state; Normal is Hit Reaction (0.4 s), Heavy is Staggered (0.8 s),
+  Knockdown is Knocked Down then Recovering (0.6 s). A failed landing keeps the fighter down 3.0 s; a hit sets its own
+  time from how hard it landed (`FOpenStanceKnockdownTuning`): 3.0 s at the technique's own force, 12 s more per unit of
+  force over it, 3 s more for the head and 1 s for a hit in the air, at most 14 s. Force is the impact (raised by the
+  attacker's Power) over the defender's Composure, 1.2 times on a tired defender. Each new press of A while down cuts
+  0.2 s, never below 1.5 s from the fall. A fighter not up by YEODEOL loses the match there by
+  Referee Stops Contest (RSC, WT Article 18.1.4; not in Referee Mode). Both fighters' strikes are traced before either
+  lands, so a trade in the same step hits both ways; if it puts both down, one count covers both (18.1.6). One up by
+  YEODEOL wins by RSC; neither up, the match goes to the score before the knockdown, rounds won first, then that round's
+  tally and tie-breaks (18.1.7). A hit cuts the technique in progress. Nothing hits a
   fighter who is down or getting up.
 - `CanScore` is true only in a real technique's active phase with play live: startup, recovery, fakes, stopped and
   finished matches never score.

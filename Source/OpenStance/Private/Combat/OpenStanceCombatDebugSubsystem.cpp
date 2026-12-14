@@ -511,7 +511,6 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 	if (bPlayingProof)
 	{
 		PlayerIndex = 0;
-		AIMode = EOpenStanceAIMode::Idle;
 		ProofFrame = 0;
 		ProofCaption.Reset();
 	}
@@ -554,7 +553,7 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 		RemovePlayerTwo();
 	}
 	// Referee Mode and Spectator Mode (GDD 3.5): the first controller officiates or watches with a full-screen camera; the
-	// fighters are played on the controllers chosen on the Versus screen, or stand, as there is no AI yet.
+	// fighters are played on the controllers chosen on the Versus screen, or by the AI (SetUpAIFighters).
 	{
 		const UOpenStanceMenuSubsystem* ModeMenu = bPlayingProof ? nullptr : GetMenu();
 		const EOpenStanceMatchMode Mode = ModeMenu ? ModeMenu->GetSession().Mode : EOpenStanceMatchMode::Sparring;
@@ -615,6 +614,7 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 			Sim.Fighters[Fighter].Protector = ResolveFighter(Fighter, Profile, Key, Look) ? OpenStanceProtectorProfiles::Find(MatchBuildKey(Profile)) : nullptr;
 		}
 	}
+	SetUpAIFighters();
 	Sim.StartMatch(bShowcase ? 300.0f : bPlayingProof ? FOpenStanceGreyboxProof::StartDistanceCm
 		: CVarStartDistance.GetValueOnGameThread() > 0.0f ? CVarStartDistance.GetValueOnGameThread() : 200.0f);
 	UE_CLOG(bShowcase, LogOpenStanceCombat, Display, TEXT("Showcase fighters: Chung %s %.0f cm, Hong %s %.0f cm"),
@@ -3232,10 +3232,13 @@ bool UOpenStanceCombatDebugSubsystem::SetAIMode(const FString& Mode, FString& Ou
 	{
 		AIMode = EOpenStanceAIMode::Block;
 	}
-	else if (Mode.Equals(TEXT("mirror"), ESearchCase::IgnoreCase) || Mode.Equals(TEXT("normal"), ESearchCase::IgnoreCase))
+	else if (Mode.Equals(TEXT("mirror"), ESearchCase::IgnoreCase))
 	{
-		OutMessage = TEXT("The AI opponent does not exist yet, so only idle and block are available.");
-		return false;
+		AIMode = EOpenStanceAIMode::Mirror;
+	}
+	else if (Mode.Equals(TEXT("normal"), ESearchCase::IgnoreCase))
+	{
+		AIMode = EOpenStanceAIMode::Normal;
 	}
 	else
 	{
@@ -3243,8 +3246,133 @@ bool UOpenStanceCombatDebugSubsystem::SetAIMode(const FString& Mode, FString& Ou
 		return false;
 	}
 	bCheatsUsed = true;
+	if (bGreybox && !bTwoPlayers && !bRefereeMode && !bSpectatorMode && !bPlayingProof)
+	{
+		const int32 Opponent = 1 - PlayerIndex;
+		const bool bWasAI = bAIFighter[Opponent];
+		bAIFighter[Opponent] = AIMode == EOpenStanceAIMode::Normal;
+		if (bAIFighter[Opponent] && !bWasAI)
+		{
+			AIFighters[Opponent].Reset();
+		}
+	}
 	OutMessage = FString::Printf(TEXT("AI mode: %s"), *Mode.ToLower());
 	return true;
+}
+
+bool UOpenStanceCombatDebugSubsystem::SetAIDifficulty(const FString& Difficulty, FString& OutMessage)
+{
+	if (Difficulty.IsEmpty())
+	{
+		ForcedAIDifficulty.Reset();
+		OutMessage = TEXT("AI difficulty: the setup's, from the next match");
+		return true;
+	}
+	EOpenStanceAIDifficulty Value;
+	if (!FOpenStanceAIOpponent::ParseDifficulty(Difficulty, Value))
+	{
+		OutMessage = TEXT("Usage: os.AIDifficulty novice|normal|advanced|master (none: the setup's)");
+		return false;
+	}
+	ForcedAIDifficulty = Value;
+	bCheatsUsed = true;
+	// The match running now changes level at once, keeping its style.
+	for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+	{
+		if (bAIFighter[Fighter])
+		{
+			AIFighters[Fighter] = FOpenStanceAIOpponent(Value, AIFighters[Fighter].GetStyle(), FMath::Rand());
+			AIFighters[Fighter].SetMoveTable(GetMoveTable());
+		}
+	}
+	OutMessage = FString::Printf(TEXT("AI difficulty: %s"), *FOpenStanceAIOpponent::DifficultyName(Value));
+	return true;
+}
+
+bool UOpenStanceCombatDebugSubsystem::SetAIStyle(const FString& Style, FString& OutMessage)
+{
+	if (Style.IsEmpty())
+	{
+		ForcedAIStyle.Reset();
+		OutMessage = TEXT("AI style: each fighter's own, from the next match");
+		return true;
+	}
+	EOpenStanceAIStyle Value;
+	if (!FOpenStanceAIOpponent::ParseStyle(Style, Value))
+	{
+		OutMessage = TEXT("Usage: os.AIStyle allrounder|counter|pressure|headkick|cutkick (none: the fighter's own)");
+		return false;
+	}
+	ForcedAIStyle = Value;
+	bCheatsUsed = true;
+	for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+	{
+		if (bAIFighter[Fighter])
+		{
+			AIFighters[Fighter] = FOpenStanceAIOpponent(AIFighters[Fighter].GetDifficulty(), Value, FMath::Rand());
+			AIFighters[Fighter].SetMoveTable(GetMoveTable());
+		}
+	}
+	OutMessage = FString::Printf(TEXT("AI style: %s"), *FOpenStanceAIOpponent::StyleName(Value));
+	return true;
+}
+
+void UOpenStanceCombatDebugSubsystem::SetUpAIFighters()
+{
+	// Who the AI plays (GDD 3.1, 11.1): the other side of a one-player match (os.AIMode normal), and in Referee and
+	// Spectator Mode each fighter no controller was chosen for. Never the scripted proof or showcase, or a player.
+	bAIFighter[0] = bAIFighter[1] = false;
+	if (bPlayingProof)
+	{
+		return;
+	}
+	if (bRefereeMode || bSpectatorMode)
+	{
+		for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+		{
+			bAIFighter[Fighter] = FighterPadIds[Fighter] == INDEX_NONE;
+		}
+	}
+	else if (!bTwoPlayers)
+	{
+		bAIFighter[1 - PlayerIndex] = AIMode == EOpenStanceAIMode::Normal;
+	}
+	// The level from the setup screen's AI Difficulty row (Normal if there is none), the style from each fighter's own.
+	EOpenStanceAIDifficulty Difficulty = EOpenStanceAIDifficulty::Normal;
+	if (const UOpenStanceMenuSubsystem* Menu = GetMenu())
+	{
+		if (const FString* Choice = Menu->BuildMatchSetup().Choices.Find(TEXT("Difficulty")))
+		{
+			FOpenStanceAIOpponent::ParseDifficulty(*Choice, Difficulty);
+		}
+	}
+	if (ForcedAIDifficulty.IsSet())
+	{
+		Difficulty = ForcedAIDifficulty.GetValue();
+	}
+	for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+	{
+		if (!bAIFighter[Fighter])
+		{
+			continue;
+		}
+		EOpenStanceAIStyle Style = EOpenStanceAIStyle::AllRounder;
+		FOpenStanceFighterProfile Profile;
+		FString Key;
+		const FOpenStanceFighterAppearance* Look = nullptr;
+		if (ResolveFighter(Fighter, Profile, Key, Look))
+		{
+			Style = FOpenStanceAIOpponent::FromFightingStyle(Look ? Look->Style : Profile.Style);
+		}
+		if (ForcedAIStyle.IsSet())
+		{
+			Style = ForcedAIStyle.GetValue();
+		}
+		AIFighters[Fighter] = FOpenStanceAIOpponent(Difficulty, Style, FMath::Rand());
+		AIFighters[Fighter].SetMoveTable(GetMoveTable());
+		UE_LOG(LogOpenStanceCombat, Display, TEXT("AI fighter: %s plays %s, %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"),
+			*FOpenStanceAIOpponent::DifficultyName(Difficulty), *FOpenStanceAIOpponent::StyleName(Style));
+	}
 }
 
 bool UOpenStanceCombatDebugSubsystem::RunProof()
@@ -3857,7 +3985,7 @@ FString UOpenStanceCombatDebugSubsystem::BuildViewerPrompt() const
 				: TEXT("RS orbit   LT / RT zoom   X other side   Y hide   A skip break"));
 		if (!bFighterPads)
 		{
-			Text += TEXT("\nNo controller on the fighters: they stand (no AI yet)");
+			Text += TEXT("\nNo controller on the fighters: the AI plays them");
 		}
 		return Text;
 	}
@@ -4139,6 +4267,10 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 		}
 		bPrevPlayerTwoMenu = bTwoMenu;
 	}
+	else if (AIMode == EOpenStanceAIMode::Mirror)
+	{
+		OpponentControls = PlayerControls;   // os.AIMode mirror: the opponent copies the player's controls
+	}
 	else
 	{
 		OpponentControls.bLT = AIMode == EOpenStanceAIMode::Block;
@@ -4264,6 +4396,14 @@ void UOpenStanceCombatDebugSubsystem::Tick(float DeltaTime)
 				OpponentControls = FOpenStanceFighterControls();
 			}
 		}
+		// The AI fighters press their own controls each step, from what they can see of the match (GDD 16.7).
+		for (int32 Fighter = 0; Fighter < 2; ++Fighter)
+		{
+			if (bAIFighter[Fighter] && !bPlayingProof && !bHeld)
+			{
+				(Fighter == PlayerIndex ? PlayerControls : OpponentControls) = AIFighters[Fighter].Step(Sim, Fighter, CombatDebugFixedStepSeconds);
+			}
+		}
 		const FOpenStanceFighterControls& Chung = PlayerIndex == 0 ? PlayerControls : OpponentControls;
 		const FOpenStanceFighterControls& Hong = PlayerIndex == 0 ? OpponentControls : PlayerControls;
 		Sim.Step(CombatDebugFixedStepSeconds, Chung, Hong);
@@ -4387,6 +4527,57 @@ void UOpenStanceCombatDebugSubsystem::DrawInputPanel(UCanvas* Canvas, APlayerCon
 	}
 }
 
+void UOpenStanceCombatDebugSubsystem::DrawGetUpPrompt(UCanvas* Canvas) const
+{
+	// A player knocked down under the count: tap A to get up before YEODEOL (GDD 8.10). A bar shows the time left on the
+	// floor against the time left to the eighth count; each press shortens the first.
+	// Both down (WT Article 18.1.6): the one count covers both, and each player has a prompt.
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		const FOpenStanceFighterSim& Down = Sim.Fighters[Index];
+		if (!Sim.IsCountedFighter(Index) || bAIFighter[Index] || Down.State.CombatState != EOpenStanceCombatState::KnockedDown)
+		{
+			continue;
+		}
+		UFont* Font = GEngine->GetLargeFont();
+		const float Deadline = Sim.CountRules.CountTo * Sim.CountRules.SecondsPerCount;
+		const float Counted = Sim.GetCount() * Sim.CountRules.SecondsPerCount;
+		const float Left = Down.Machine.GetKnockdownLeft(Down.State) + Down.Machine.Tuning.GetUpSeconds;
+		const FString Line = TEXT("TAP  A  TO GET UP");
+		// Both players human: each prompt sits over its own half of the split screen.
+		const bool bSplit = !bAIFighter[0] && !bAIFighter[1];
+		const float CentreX = bSplit ? Canvas->SizeX * (Index == 0 ? 0.25f : 0.75f) : Canvas->SizeX * 0.5f;
+		const float Y = Canvas->SizeY * 0.62f;
+		float Width = 0.0f, Height = 0.0f;
+		Canvas->StrLen(Font, Line, Width, Height);
+		const float Scale = 1.6f;
+		FCanvasTextItem Item(FVector2D(CentreX - Width * Scale * 0.5f, Y), FText::FromString(Line), Font, FColor::White);
+		Item.Scale = FVector2D(Scale, Scale);
+		Item.EnableShadow(FLinearColor::Black);
+		Canvas->DrawItem(Item);
+		// The bar: full width is the time to YEODEOL from the fall; white is the time left down, the marker the count now.
+		const float BarWidth = FMath::Min(Canvas->SizeX * (bSplit ? 0.3f : 0.4f), 640.0f);
+		const float BarX = CentreX - BarWidth * 0.5f;
+		const float BarY = Y + Height * Scale + 10.0f;
+		const float Span = FMath::Max(Deadline, 0.1f);
+		const float Elapsed = Down.Machine.GetStateElapsed();
+		const float UpAt = FMath::Clamp((Elapsed + Left) / Span, 0.0f, 1.0f);
+		const float NowAt = FMath::Clamp(Elapsed / Span, 0.0f, 1.0f);
+		const bool bMakesIt = Elapsed + Left < Span;
+		FCanvasTileItem Back(FVector2D(BarX, BarY), FVector2D(BarWidth, 14.0f), FLinearColor(0.0f, 0.0f, 0.0f, 0.6f));
+		Back.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Back);
+		FCanvasTileItem Need(FVector2D(BarX + BarWidth * NowAt, BarY), FVector2D(BarWidth * FMath::Max(UpAt - NowAt, 0.0f), 14.0f),
+			bMakesIt ? FLinearColor(0.4f, 0.9f, 0.4f, 0.9f) : FLinearColor(0.95f, 0.35f, 0.3f, 0.9f));
+		Need.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Need);
+		const FString Count = FString::Printf(TEXT("Count %d of %d"), FMath::RoundToInt(Counted / FMath::Max(Sim.CountRules.SecondsPerCount, 0.01f)), Sim.CountRules.CountTo);
+		FCanvasTextItem CountItem(FVector2D(BarX, BarY + 18.0f), FText::FromString(Count), GEngine->GetSmallFont(), FColor::White);
+		CountItem.EnableShadow(FLinearColor::Black);
+		Canvas->DrawItem(CountItem);
+	}
+}
+
 void UOpenStanceCombatDebugSubsystem::DrawOverlay(UCanvas* Canvas, APlayerController* Controller)
 {
 	if (bShowInput && Canvas && GEngine)
@@ -4400,6 +4591,10 @@ void UOpenStanceCombatDebugSubsystem::DrawOverlay(UCanvas* Canvas, APlayerContro
 	if (bGreybox && Canvas)
 	{
 		DrawProofCaption(Canvas);
+	}
+	if (bGreybox && Canvas && GEngine && !bRefereeMode && !bSpectatorMode)
+	{
+		DrawGetUpPrompt(Canvas);
 	}
 	// Once the match is over the Results page is up; the bars would sit on top of it.
 	const bool bMatchOver = Sim.Fighters[0].State.CombatState == EOpenStanceCombatState::MatchFinished;
@@ -4415,7 +4610,11 @@ void UOpenStanceCombatDebugSubsystem::DrawOverlay(UCanvas* Canvas, APlayerContro
 	// One bar per fighter at its own edge of the screen: Chung on the left, Hong on the right (GDD 7.6).
 	for (int32 Index = 0; Index < 2; ++Index)
 	{
-		const TArray<FString> Lines = FOpenStanceCombatOverlay::BuildLines(Sim, Index, !bCombatDebug);
+		TArray<FString> Lines = FOpenStanceCombatOverlay::BuildLines(Sim, Index, !bCombatDebug);
+		if (bCombatDebug && bAIFighter[Index])
+		{
+			Lines.Add(AIFighters[Index].Describe());
+		}
 		const FColor Colour = Index == 0 ? FColor(150, 190, 255) : FColor(255, 150, 150);
 		float Y = Canvas->SizeY * (bModelLinked ? 0.38f : 0.15f);
 		for (const FString& Line : Lines)
@@ -4549,7 +4748,31 @@ namespace
 			}
 		}));
 
-	FAutoConsoleCommandWithWorldAndArgs AIModeCommand(TEXT("os.AIMode"), TEXT("os.AIMode idle|block|mirror|normal - freezes or scripts the opponent (idle and block until the AI exists)"),
+	FAutoConsoleCommandWithWorldAndArgs AIDifficultyCommand(TEXT("os.AIDifficulty"),
+		TEXT("os.AIDifficulty novice|normal|advanced|master - the AI's level now and in later matches (no argument: the setup's)"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
+			{
+				FString Message;
+				Subsystem->SetAIDifficulty(Args.Num() ? Args[0] : FString(), Message);
+				UE_LOG(LogOpenStanceCombat, Display, TEXT("%s"), *Message);
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs AIStyleCommand(TEXT("os.AIStyle"),
+		TEXT("os.AIStyle allrounder|counter|pressure|headkick|cutkick - the AI's fighting style (no argument: each fighter's own)"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))
+			{
+				FString Message;
+				Subsystem->SetAIStyle(Args.Num() ? Args[0] : FString(), Message);
+				UE_LOG(LogOpenStanceCombat, Display, TEXT("%s"), *Message);
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs AIModeCommand(TEXT("os.AIMode"), TEXT("os.AIMode idle|block|mirror|normal - the opponent stands, holds the closed guard, copies player 1, or is the AI (the default)"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UOpenStanceCombatDebugSubsystem* Subsystem = Find(World))

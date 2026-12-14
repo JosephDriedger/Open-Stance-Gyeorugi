@@ -129,6 +129,8 @@ FString FOpenStanceMatchRules::Describe(EOpenStanceRoundEnd Reason)
 	case EOpenStanceRoundEnd::TieBreakProtectorHits: return TEXT("Tie-break: protector hits");
 	case EOpenStanceRoundEnd::RefereeDecision: return TEXT("Superiority");
 	case EOpenStanceRoundEnd::MatchPenaltyLimit: return TEXT("Match gam-jeom limit");
+	case EOpenStanceRoundEnd::RefereeStopsContest: return TEXT("Referee Stops Contest");
+	case EOpenStanceRoundEnd::DoubleKnockdown: return TEXT("Both down: score before the knockdown");
 	default: return TEXT("-");
 	}
 }

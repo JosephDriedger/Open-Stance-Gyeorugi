@@ -134,6 +134,35 @@ struct OPENSTANCE_API FOpenStanceCountTuning
 	float ResumeAfterSeconds = 0.5f;
 };
 
+/**
+ * How long a hit keeps a fighter down, and getting up against the count (GDD 8.5, 8.10): the harder the hit landed (its
+ * impact with the attacker's Power, over the defender's Composure, against the technique's own), the longer the fall,
+ * and a head knockdown longest. Tapping A while down cuts the time; a fighter not up by YEODEOL loses by RSC. Starting
+ * values, tuned in playtests.
+ */
+struct OPENSTANCE_API FOpenStanceKnockdownTuning
+{
+	/** A knockdown at the technique's own force. */
+	float BaseSeconds = 3.0f;
+	/** Added for each whole technique's worth of force over its own (1.15 times its force: 1.8 s more). */
+	float SecondsPerForce = 12.0f;
+	/** Added when the hit was to the head, or caught the fighter in the air. */
+	float HeadSeconds = 3.0f;
+	float AirborneSeconds = 1.0f;
+	float MaxSeconds = 14.0f;
+
+	/** Each press of A while down cuts this much, to no less than FloorSeconds from the fall. */
+	float SecondsPerPress = 0.2f;
+	float FloorSeconds = 1.5f;
+
+	/** Seconds on the floor for a knockdown: Force is the effective impact over the technique's own. */
+	float GetSeconds(float Force, bool bHead, bool bAirborne) const
+	{
+		const float Seconds = BaseSeconds + SecondsPerForce * FMath::Max(Force - 1.0f, 0.0f) + (bHead ? HeadSeconds : 0.0f) + (bAirborne ? AirborneSeconds : 0.0f);
+		return FMath::Min(Seconds, MaxSeconds);
+	}
+};
+
 /** Where a clinch is: none, held while the referee is on the way, or the referee separating the fighters. */
 enum class EOpenStanceClinchPhase : uint8
 {
@@ -230,6 +259,14 @@ struct OPENSTANCE_API FOpenStanceFighterSim
 	/** Career attribute that weighs against a hit's impact (GDD 5.4, 8.10); Equal Terms holds it at 70. */
 	int32 ComposureAttribute = 70;
 
+	/** Career attribute for how hard this fighter's techniques land (GDD 5.4): the impact margin over the trunk threshold
+	 * and the reaction it causes, and so how long a knockdown keeps the opponent down. Equal Terms holds it at 70. */
+	int32 PowerAttribute = 70;
+
+	/** A was down last step, so each new press while knocked down counts once. Presses this fall, for the HUD and tests. */
+	bool bGetUpHeld = false;
+	int32 GetUpPresses = 0;
+
 	/** The skeleton's pose this frame (SetFighterPose): when valid, strikes and zones are where the body really is. */
 	FOpenStanceFighterPose Pose;
 
@@ -310,13 +347,21 @@ public:
 	FOpenStanceGuardTuning GuardRules;
 	FOpenStanceSeverityTuning SeverityRules;
 	FOpenStanceCountTuning CountRules;
+	FOpenStanceKnockdownTuning KnockdownRules;
 
 	/** The referee is counting over a knocked-down fighter: play is stopped and the clock holds. */
 	bool IsCounting() const { return bCounting; }
 
-	/** The count reached so far (0 before HANA), and over which fighter. */
+	/** The count reached so far (0 before HANA), and over which fighter: the first one down when both are. */
 	int32 GetCount() const { return CountSaid; }
 	int32 GetCountedFighter() const { return CountFighter; }
+
+	/** Whether the count is over this fighter: one count covers both when both are knocked down (WT Article 18.1.6). */
+	bool IsCountedFighter(int32 Index) const { return bCounting && Index >= 0 && Index < 2 && bCountedFighter[Index]; }
+
+	/** How hard a hit landed against the technique's own force: its impact over the defender's Composure, heavier on a
+	 *  tired defender. 1 is the technique as authored; the reaction steps up from StepUpFrom, a knockdown lasts longer. */
+	static float HitForce(float Impact, float TechniqueImpact, int32 Composure, bool bDefenderLowStamina, const FOpenStanceSeverityTuning& Tuning);
 
 	/**
 	 * The reaction a landed hit causes (GDD 8.10): the authored one, a step lighter when the effective impact is well
@@ -334,6 +379,13 @@ public:
 
 	/** The Casual ruleset: fouls are noted but give no gam-jeom and never stop play. */
 	bool bNoGamJeom = false;
+
+	/**
+	 * A fighter reeling from a hit (Hit Reaction or Staggered) cannot be scored on again until it recovers, as a referee
+	 * would step in; the follow-up lands but registers nothing. Off by default: under trial in the AI tuning (a stagger
+	 * outlasts a head kick's startup, so a hit that staggers otherwise guarantees the next one).
+	 */
+	bool bProtectReeling = false;
 
 	/**
 	 * Referee Mode (GDD 3.5): the player is the referee and their calls run the match. Nothing starts, stops or resumes
@@ -466,7 +518,9 @@ public:
 
 private:
 	void StepFighter(int32 Index, float DeltaSeconds, const FOpenStanceFighterControls& Controls);
-	void RunTraces(int32 Index);
+	/** Fighter Index's strike this step: the contacts it makes, applied after both fighters' traces so a trade in the
+	 *  same step lands both ways. */
+	void RunTraces(int32 Index, TArray<FOpenStanceContact>& OutFound);
 	void Start(int32 Index, const FOpenStanceInputEvent& Event);
 	void ApplyContact(const FOpenStanceContact& Contact);
 	void StepClinch(float DeltaSeconds, const FOpenStanceFighterControls& Chung, const FOpenStanceFighterControls& Hong);
@@ -491,6 +545,8 @@ private:
 	/** A landed hit knocked fighter Index down: kal-yeo, the clock stops, and the count runs to YEODEOL. */
 	void StartCount(int32 Index);
 	void StepCount(float DeltaSeconds);
+	/** Presses of A while fighter Index is knocked down cut its time on the floor. */
+	void StepGetUp(int32 Index, bool bA);
 
 	/** Reads the right stick under LT into a guard, and steps a sway sideways. */
 	void StepGuard(int32 Index, float DeltaSeconds, const FOpenStanceFighterControls& Controls);
@@ -521,6 +577,13 @@ private:
 	void ApplyGamJeom(int32 Index, const FString& Reason);
 	bool bCounting = false;
 	int32 CountFighter = 0;
+	bool bCountedFighter[2] = { false, false };
+	/** Each fighter's round tally and round wins at the start of the step, and as they stood when the count began: a
+	 *  double knockdown goes to the score before it (WT Article 18.1.7). */
+	FOpenStanceRoundTally StepStartTally[2];
+	int32 StepStartRoundWins[2] = { 0, 0 };
+	FOpenStanceRoundTally BeforeDownTally[2];
+	int32 BeforeDownRoundWins[2] = { 0, 0 };
 	int32 CountSaid = 0;
 	float CountElapsed = 0.0f;
 	bool bPassivityCalled = false;

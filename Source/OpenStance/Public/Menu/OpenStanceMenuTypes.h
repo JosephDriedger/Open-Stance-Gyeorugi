@@ -46,7 +46,7 @@ enum class EOpenStanceMatchMode : uint8
 	Tournament,
 	Career,
 	Referee,
-	/** Watch a match with the spectator's cameras; the fighters on controllers 2 and 3, or standing (no AI yet). */
+	/** Watch a match with the spectator's cameras; the fighters on controllers 2 and 3, or the AI. */
 	Spectator
 };
 
