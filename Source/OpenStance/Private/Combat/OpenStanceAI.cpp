@@ -215,6 +215,7 @@ void FOpenStanceAIOpponent::Reset()
 	FakesWatched = FakeBites = 0;
 	FakeWatchUntil = -1.0;
 	bFakeBit = false;
+	bOpponentDefends = false;
 	Exchanges.Reset();
 	TacticMine = TacticTheirs = 0;
 	LearnRound = 0;
@@ -591,8 +592,10 @@ void FOpenStanceAIOpponent::ChooseTactic(const FOpenStanceMatchSim& Sim, int32 S
 	// A fake only pays against an opponent who reacts to it: as often as this one has bitten (Advanced and Master).
 	if (Tuning.Adapt > 0.0f)
 	{
+		// An opponent who never reacts makes every fake a free look at a fighter who has spent the stamina of a real kick and
+		// is recovering: after a few ignored fakes it all but stops faking.
 		const float BiteRate = (FakeBites + 1.0f) / (FakesWatched + 2.0f);
-		W(EOpenStanceAITactic::Fake) *= FMath::Lerp(1.0f, FMath::Clamp(BiteRate * 2.0f, 0.1f, 1.5f), Tuning.Adapt);
+		W(EOpenStanceAITactic::Fake) *= bOpponentDefends ? FMath::Clamp(FMath::Square(BiteRate * 2.0f), 0.02f, 1.5f) : 0.0f;
 	}
 
 	// Stamina management: below the reserve (and a margin) it backs off to recover. Novice keeps no reserve.
@@ -1040,6 +1043,7 @@ FOpenStanceFighterControls FOpenStanceAIOpponent::Step(const FOpenStanceMatchSim
 		}
 	}
 	// Did the opponent bite on the fake: a defence raised against it, which leaves the opening the real kick goes into?
+	bOpponentDefends |= Opp.State.CombatState == EOpenStanceCombatState::ActiveDefense;
 	if (FakeWatchUntil >= 0.0)
 	{
 		bFakeBit |= Opp.State.CombatState == EOpenStanceCombatState::ActiveDefense;
@@ -1186,7 +1190,27 @@ FOpenStanceFighterControls FOpenStanceAIOpponent::Step(const FOpenStanceMatchSim
 	if (bPlannedFollowUp && IsFree(Me))
 	{
 		bPlannedFollowUp = false;
-		if (Distance < WantRange(Sim, Self, FollowUp) + 40.0f)
+		bool bFollow = true;
+		// A fighter who reads the match throws the real kick at what the reaction left open: a high block leaves the body,
+		// a closed guard the head. If the opponent attacked into the fake instead, it defends rather than trading.
+		if (Tuning.Adapt > 0.0f && Seen)
+		{
+			if (Seen->bAttack && (Seen->State == EOpenStanceCombatState::AttackStartup || Seen->State == EOpenStanceCombatState::AttackActive))
+			{
+				bFollow = false;
+			}
+			else if (Seen->State == EOpenStanceCombatState::ActiveDefense)
+			{
+				FPick Open = FollowUp;
+				Open.bHead = Seen->Guarding == EOpenStanceGuarding::HighBlock ? false
+					: Seen->Guarding == EOpenStanceGuarding::ClosedGuard ? true : FollowUp.bHead;
+				if (Open.bHead != FollowUp.bHead && IsAllowed(Open))
+				{
+					FollowUp = Open;
+				}
+			}
+		}
+		if (bFollow && Distance < WantRange(Sim, Self, FollowUp) + 40.0f)
 		{
 			QueueTechnique(Sim, Self, FollowUp);
 			Out = Queue[QueueIndex++];

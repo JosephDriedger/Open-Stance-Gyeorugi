@@ -307,6 +307,8 @@ private:
 	int32 FakeBites = 0;
 	double FakeWatchUntil = -1.0;
 	bool bFakeBit = false;
+	/** The opponent has raised a defence at least once this match: until then a fake has nothing to draw. */
+	bool bOpponentDefends = false;
 	static int32 PickKey(const FPick& Pick);
 	/** The learned net points for a key, pulled toward 0 until it has been tried a few times. */
 	static float Learned(float Value, int32 Tries) { return Value * Tries / (Tries + 3.0f); }

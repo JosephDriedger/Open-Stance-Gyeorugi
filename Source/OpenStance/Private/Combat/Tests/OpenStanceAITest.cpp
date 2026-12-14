@@ -7,7 +7,7 @@
 
 namespace OpenStanceAITest
 {
-	constexpr float Dt = 1.0f / 60.0f;
+	constexpr float AIStepSeconds = 1.0f / 60.0f;
 
 	/** A match between two controllers in the seed move table: a sim with the WT rules unless the caller changes them. */
 	struct FRig
@@ -43,17 +43,17 @@ namespace OpenStanceAITest
 		int32 GapSteps = 0;
 		int32 RoundPoints[2] = { 0, 0 };
 		int32 LastRound = Sim.Match.Round;
-		const int32 Steps = FMath::RoundToInt(MaxSeconds / Dt);
+		const int32 Steps = FMath::RoundToInt(MaxSeconds / AIStepSeconds);
 		for (int32 Step = 0; Step < Steps; ++Step)
 		{
-			const FOpenStanceFighterControls C = Chung.Step(Sim, 0, Dt);
-			const FOpenStanceFighterControls H = Hong.Step(Sim, 1, Dt);
+			const FOpenStanceFighterControls C = Chung.Step(Sim, 0, AIStepSeconds);
+			const FOpenStanceFighterControls H = Hong.Step(Sim, 1, AIStepSeconds);
 			// Each round's points before the round resets them.
 			for (int32 F = 0; F < 2; ++F)
 			{
 				RoundPoints[F] = Sim.Fighters[F].State.Score;
 			}
-			Sim.Step(Dt, C, H);
+			Sim.Step(AIStepSeconds, C, H);
 			if (Sim.Match.Round != LastRound || Sim.Match.State == EOpenStanceMatchState::Finished)
 			{
 				if (Sim.Match.Round != LastRound)
@@ -97,7 +97,9 @@ namespace OpenStanceAITest
 	}
 
 	/** Runs the AI as Self against a fighter that only stands, and returns every move row it started. */
-	TSet<FName> RowsAgainstDummy(EOpenStanceAIDifficulty Difficulty, EOpenStanceAIStyle Style, int32 Seed, float Seconds, FOpenStanceAIOpponent* OutAI = nullptr)
+	// The dummy only stands; a defending dummy also holds LT while the AI starts a technique (or a fake), as a player would.
+	TSet<FName> RowsAgainstDummy(EOpenStanceAIDifficulty Difficulty, EOpenStanceAIStyle Style, int32 Seed, float Seconds, FOpenStanceAIOpponent* OutAI = nullptr,
+		bool bDefendingDummy = false)
 	{
 		FRig Rig;
 		Rig.Sim.RoundRules.CeremonySeconds = 0.0f;
@@ -110,9 +112,11 @@ namespace OpenStanceAITest
 		AI.SetMoveTable(Rig.Table);
 		TSet<FName> Rows;
 		int32 Serial = 0;
-		for (int32 Step = 0; Step < FMath::RoundToInt(Seconds / Dt); ++Step)
+		for (int32 Step = 0; Step < FMath::RoundToInt(Seconds / AIStepSeconds); ++Step)
 		{
-			Rig.Sim.Step(Dt, AI.Step(Rig.Sim, 0, Dt), FOpenStanceFighterControls());
+			FOpenStanceFighterControls Dummy;
+			Dummy.bLT = bDefendingDummy && Rig.Sim.Fighters[0].State.CombatState == EOpenStanceCombatState::AttackStartup;
+			Rig.Sim.Step(AIStepSeconds, AI.Step(Rig.Sim, 0, AIStepSeconds), Dummy);
 			const FOpenStanceFighterSim& Me = Rig.Sim.Fighters[0];
 			if (const FOpenStanceAttackRequest* Attack = Me.Machine.GetCurrentAttack())
 			{
@@ -178,7 +182,7 @@ bool FOpenStanceAIGestureTest::RunTest(const FString& Parameters)
 			FName Thrown;
 			for (int32 Step = 0; Step < Frames.Num() + 30 && Thrown.IsNone(); ++Step)
 			{
-				Rig.Sim.Step(Dt, Frames.IsValidIndex(Step) ? Frames[Step] : FOpenStanceFighterControls(), FOpenStanceFighterControls());
+				Rig.Sim.Step(AIStepSeconds, Frames.IsValidIndex(Step) ? Frames[Step] : FOpenStanceFighterControls(), FOpenStanceFighterControls());
 				if (const FOpenStanceAttackRequest* Attack = Rig.Sim.Fighters[0].Machine.GetCurrentAttack())
 				{
 					Thrown = Attack->MoveName;
@@ -216,7 +220,7 @@ bool FOpenStanceAIReactionTest::RunTest(const FString& Parameters)
 		// Settle a moment (the AI takes its guard), then Chung throws a head kick.
 		for (int32 Step = 0; Step < 30; ++Step)
 		{
-			Rig.Sim.Step(Dt, FOpenStanceFighterControls(), AI.Step(Rig.Sim, 1, Dt));
+			Rig.Sim.Step(AIStepSeconds, FOpenStanceFighterControls(), AI.Step(Rig.Sim, 1, AIStepSeconds));
 		}
 		FOpenStanceFighterControls Kick;
 		Kick.bRB = true;
@@ -226,7 +230,7 @@ bool FOpenStanceAIReactionTest::RunTest(const FString& Parameters)
 		bool bHighBlock = false;
 		for (int32 Step = 0; Step < 60; ++Step)
 		{
-			Rig.Sim.Step(Dt, Step < 3 ? Kick : FOpenStanceFighterControls(), AI.Step(Rig.Sim, 1, Dt));
+			Rig.Sim.Step(AIStepSeconds, Step < 3 ? Kick : FOpenStanceFighterControls(), AI.Step(Rig.Sim, 1, AIStepSeconds));
 			if (AttackStep < 0 && Rig.Sim.Fighters[0].Machine.GetCurrentAttack())
 			{
 				AttackStep = Step;   // the kick shows from here on
@@ -237,15 +241,15 @@ bool FOpenStanceAIReactionTest::RunTest(const FString& Parameters)
 				bHighBlock = Rig.Sim.Fighters[1].Guarding == EOpenStanceGuarding::HighBlock;
 			}
 		}
-		const float Seconds = (DefendStep - AttackStep) * Dt;
+		const float Seconds = (DefendStep - AttackStep) * AIStepSeconds;
 		TestTrue(TEXT("the kick started"), AttackStep >= 0);
 		const FString Name = FOpenStanceAIOpponent::DifficultyName(Difficulty);
 		TestTrue(*FString::Printf(TEXT("%s defended"), *Name), DefendStep >= 0);
 		TestTrue(*FString::Printf(TEXT("%s: the high block for a head kick"), *Name), bHighBlock);
 		TestTrue(*FString::Printf(TEXT("%s reacted after %.2f s, not before its reaction time %.2f s"), *Name, Seconds, Tuning.ReactionSeconds),
-			Seconds >= Tuning.ReactionSeconds - Dt);
+			Seconds >= Tuning.ReactionSeconds - AIStepSeconds);
 		TestTrue(*FString::Printf(TEXT("%s reacted within 3 frames of its reaction time (%.2f s)"), *Name, Seconds),
-			Seconds <= Tuning.ReactionSeconds + 3.0f * Dt);
+			Seconds <= Tuning.ReactionSeconds + 3.0f * AIStepSeconds);
 	}
 
 	// A fake (LB) is answered as if it were real: the AI does not see the button.
@@ -266,7 +270,7 @@ bool FOpenStanceAIReactionTest::RunTest(const FString& Parameters)
 		AI.SetTuning(Tuning);
 		for (int32 Step = 0; Step < 30; ++Step)
 		{
-			Rig.Sim.Step(Dt, FOpenStanceFighterControls(), AI.Step(Rig.Sim, 1, Dt));
+			Rig.Sim.Step(AIStepSeconds, FOpenStanceFighterControls(), AI.Step(Rig.Sim, 1, AIStepSeconds));
 		}
 		FOpenStanceAIOpponent::FPick Fake;
 		Fake.Technique = EOpenStanceTechnique::Roundhouse;
@@ -275,7 +279,7 @@ bool FOpenStanceAIReactionTest::RunTest(const FString& Parameters)
 		const TArray<FOpenStanceFighterControls> Frames = FOpenStanceAIOpponent::GestureFrames(Fake, Rig.Sim.Fighters[0].State);
 		for (int32 Step = 0; Step < 60; ++Step)
 		{
-			Rig.Sim.Step(Dt, Frames.IsValidIndex(Step) ? Frames[Step] : FOpenStanceFighterControls(), AI.Step(Rig.Sim, 1, Dt));
+			Rig.Sim.Step(AIStepSeconds, Frames.IsValidIndex(Step) ? Frames[Step] : FOpenStanceFighterControls(), AI.Step(Rig.Sim, 1, AIStepSeconds));
 		}
 		TestEqual(TEXT("the fake drew a defense"), AI.GetDefensesRaised(), 1);
 	}
@@ -286,7 +290,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceAILevelsTest, "OpenStance.AI.LevelsA
 bool FOpenStanceAILevelsTest::RunTest(const FString& Parameters)
 {
 	// GDD 16.7: Novice pressures with grounded kicks to the body; Normal adds head kicks; Advanced adds fakes, spinning and
-	// jump kicks; Master the full move list. Each level against a fighter that only stands, for two minutes.
+	// jump kicks; Master the full move list. Each level against a fighter that only stands, for three minutes; Advanced and
+	// Master against one that also raises a defence, since a fake is only thrown at an opponent who reacts.
 	const auto Has = [](const TSet<FName>& Rows, const TCHAR* Part)
 	{
 		for (const FName& Row : Rows)
@@ -320,7 +325,7 @@ bool FOpenStanceAILevelsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Normal never fakes"), Normal.GetFakesThrown(), 0);
 
 	FOpenStanceAIOpponent Advanced;
-	const TSet<FName> AdvancedRows = RowsAgainstDummy(EOpenStanceAIDifficulty::Advanced, EOpenStanceAIStyle::AllRounder, 13, Seconds, &Advanced);
+	const TSet<FName> AdvancedRows = RowsAgainstDummy(EOpenStanceAIDifficulty::Advanced, EOpenStanceAIStyle::AllRounder, 13, Seconds, &Advanced, true);
 	AddInfo(FString::Printf(TEXT("Advanced threw: %s; fakes %d; tactics keep %d pressure %d fake %d counter %d recover %d"),
 		*FString::JoinBy(AdvancedRows, TEXT(", "), [](const FName& N) { return N.ToString(); }), Advanced.GetFakesThrown(),
 		Advanced.GetTacticCount(EOpenStanceAITactic::KeepDistance), Advanced.GetTacticCount(EOpenStanceAITactic::Pressure),
@@ -332,7 +337,7 @@ bool FOpenStanceAILevelsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Advanced: no tornado kick"), Has(AdvancedRows, TEXT("Tornado")));
 
 	FOpenStanceAIOpponent Master;
-	const TSet<FName> MasterRows = RowsAgainstDummy(EOpenStanceAIDifficulty::Master, EOpenStanceAIStyle::AllRounder, 14, Seconds, &Master);
+	const TSet<FName> MasterRows = RowsAgainstDummy(EOpenStanceAIDifficulty::Master, EOpenStanceAIStyle::AllRounder, 14, Seconds, &Master, true);
 	AddInfo(FString::Printf(TEXT("Master threw: %s"), *FString::JoinBy(MasterRows, TEXT(", "), [](const FName& N) { return N.ToString(); })));
 	TestTrue(TEXT("Master uses more of the move list than Novice"), MasterRows.Num() > NoviceRows.Num());
 	TestTrue(TEXT("Master fakes"), Master.GetFakesThrown() > 0);
@@ -413,11 +418,11 @@ bool FOpenStanceAIStyleTest::RunTest(const FString& Parameters)
 			B.SetMoveTable(Rig.Table);
 			// Count Chung's head and side kicks as they start.
 			int32 Serial = 0;
-			for (int32 Step = 0; Step < FMath::RoundToInt(180.0f / Dt) && Rig.Sim.Match.State != EOpenStanceMatchState::Finished; ++Step)
+			for (int32 Step = 0; Step < FMath::RoundToInt(180.0f / AIStepSeconds) && Rig.Sim.Match.State != EOpenStanceMatchState::Finished; ++Step)
 			{
-				const FOpenStanceFighterControls C = A.Step(Rig.Sim, 0, Dt);
-				const FOpenStanceFighterControls H = B.Step(Rig.Sim, 1, Dt);
-				Rig.Sim.Step(Dt, C, H);
+				const FOpenStanceFighterControls C = A.Step(Rig.Sim, 0, AIStepSeconds);
+				const FOpenStanceFighterControls H = B.Step(Rig.Sim, 1, AIStepSeconds);
+				Rig.Sim.Step(AIStepSeconds, C, H);
 				const FOpenStanceFighterSim& Me = Rig.Sim.Fighters[0];
 				if (const FOpenStanceAttackRequest* Attack = Me.Machine.GetCurrentAttack())
 				{

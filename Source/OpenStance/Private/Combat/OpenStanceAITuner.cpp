@@ -7,7 +7,7 @@
 
 namespace OpenStanceAITunerPrivate
 {
-	constexpr float Dt = 1.0f / 60.0f;
+	constexpr float TuneStepSeconds = 1.0f / 60.0f;
 
 	/** A style value the search can move, and the range every style may use. */
 	struct FStyleField
@@ -155,7 +155,7 @@ void FOpenStanceAITuneStats::Finish()
 	// An unfinished match counts as half a win each way.
 	WinShare = Matches > 0 ? (Wins + 0.5f * Unfinished) / Matches : 0.5f;
 	const double Minutes = FMath::Max(LiveSeconds / 60.0, 1e-3);
-	MeanGapCm = LiveSeconds > 0.0 ? static_cast<float>(GapSum / (LiveSeconds / Dt)) : 0.0f;
+	MeanGapCm = LiveSeconds > 0.0 ? static_cast<float>(GapSum / (LiveSeconds / TuneStepSeconds)) : 0.0f;
 	HeadShare = Thrown > 0 ? static_cast<float>(Head) / Thrown : 0.0f;
 	ThrownPerMinute = static_cast<float>(Thrown / Minutes);
 	CountersPerMinute = static_cast<float>(Counters / Minutes);
@@ -491,12 +491,12 @@ void FOpenStanceAITuner::PlayOne(const FOpenStanceAITuneSettings& Settings, FJob
 	bool bFinished = false;
 	// Every round, a golden round and the breaks, with room to spare.
 	const float MaxSeconds = (Sim.RoundRules.RoundCount + 1) * (Sim.RoundRules.RoundSeconds + 30.0f) + 60.0f;
-	const int32 Steps = FMath::RoundToInt(MaxSeconds / Dt);
+	const int32 Steps = FMath::RoundToInt(MaxSeconds / TuneStepSeconds);
 	int32 Step = 0;
 	for (; Step < Steps; ++Step)
 	{
-		const FOpenStanceFighterControls C = Chung.Step(Sim, 0, Dt);
-		const FOpenStanceFighterControls H = Hong.Step(Sim, 1, Dt);
+		const FOpenStanceFighterControls C = Chung.Step(Sim, 0, TuneStepSeconds);
+		const FOpenStanceFighterControls H = Hong.Step(Sim, 1, TuneStepSeconds);
 		RoundPoints[0] = Sim.Fighters[0].State.Score;
 		RoundPoints[1] = Sim.Fighters[1].State.Score;
 		// What the tuned side is doing as this step starts, in case the other side scores on it.
@@ -508,7 +508,7 @@ void FOpenStanceAITuner::PlayOne(const FOpenStanceAITuneSettings& Settings, FJob
 			While += Names[FMath::Clamp(static_cast<int32>(Before.Guarding), 0, 3)];
 		}
 		While = FOpenStanceAIOpponent::TacticName(Tuned.GetTactic()) + TEXT(", ") + While;
-		Sim.Step(Dt, C, H);
+		Sim.Step(TuneStepSeconds, C, H);
 		const int32 OtherNow = Sim.Fighters[1 - Me].State.Score;
 		if (Sim.Match.Round == LastRound && OtherNow > RoundPoints[1 - Me])
 		{
@@ -536,7 +536,7 @@ void FOpenStanceAITuner::PlayOne(const FOpenStanceAITuneSettings& Settings, FJob
 		if (Sim.Match.IsPlayLive())
 		{
 			S.GapSum += FVector2D::Distance(Sim.Fighters[0].Motion.Position, Sim.Fighters[1].Motion.Position);
-			S.LiveSeconds += Dt;
+			S.LiveSeconds += TuneStepSeconds;
 		}
 		if (Sim.Match.State == EOpenStanceMatchState::Finished)
 		{
@@ -555,7 +555,7 @@ void FOpenStanceAITuner::PlayOne(const FOpenStanceAITuneSettings& Settings, FJob
 	{
 		S.Boundary += Reason.Contains(TEXT("oundar")) ? 1 : 0;
 	}
-	Job.Simulated = (Step + 1) * Dt;
+	Job.Simulated = (Step + 1) * TuneStepSeconds;
 	S.MatchSeconds = Job.Simulated;
 }
 
