@@ -33,8 +33,9 @@ sys.path.insert(0, "D:/Open-Stance-Gyeorugi/Tools/Unreal")
 import env_common
 
 importlib.reload(env_common)
-from env_common import (ENV, EAL, MESH_SRC, TEX_SRC, M, Placer, actors, crowd_overrides, face_yaw, grey, import_task,
-                        instance, is_locked, levels, light, new_level, post_process, set_light, srgb, vec)
+from env_common import (ENV, EAL, MESH_SRC, OCTAGON_T, TEX_SRC, M, Placer, actors, crowd_overrides, face_yaw, grey,
+                        import_task, instance, is_locked, levels, light, new_level, post_process, set_light, srgb,
+                        start_marks, vec)
 
 log = env_common.open_log("build_venues")
 LU = unreal.LightUnits.LUMENS
@@ -298,6 +299,7 @@ def coach_corners(p, cx=0.0, x=8.2, y=5.8, folder="ContestArea/CoachCorner"):
 def contest_area(p, z=0.0, cx=0.0, officials="full", folder="ContestArea"):
     p.prop("SM_MatOctagon", cx, 0, z, folder=f"{folder}/Mat", label=f"MatOctagon_{cx:g}")
     p.prop("SM_MatSquareBorder", cx, 0, z, folder=f"{folder}/Mat", label=f"MatBorder_{cx:g}")
+    start_marks(p, cx, 0, z + OCTAGON_T, f"{folder}/Mat")
     if officials == "full":
         table_group(p, "FarLeft", cx - 7.0, 9.5, 2, folder)
         table_group(p, "FarCentre", cx, 9.5, 1, folder)
@@ -584,6 +586,7 @@ def build_provincial(p):
         f = f"Court{n}"
         p.prop("SM_MatOctagon", cx, 0, 0, folder=f"{f}/Mat", label=f"{f}_MatOctagon")
         p.prop("SM_MatSquareBorder", cx, 0, 0, folder=f"{f}/Mat", label=f"{f}_MatBorder")
+        start_marks(p, cx, 0, OCTAGON_T, f"{f}/Mat", prefix=f"{f}_StartMark")
         table_group(p, f"{f}_Far", cx, 9.0, 2, f)
         table_group(p, f"{f}_Near", cx, -9.0, 1, f)
         coach_corners(p, cx, x=7.4, y=5.6, folder=f"{f}/CoachCorner")

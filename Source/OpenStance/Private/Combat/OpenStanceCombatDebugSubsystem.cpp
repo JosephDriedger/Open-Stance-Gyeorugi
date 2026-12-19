@@ -2,6 +2,7 @@
 
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Combat/OpenStanceArenaMat.h"
 #include "Combat/OpenStanceFighterAnimInstance.h"
 #include "Combat/OpenStanceMatchGear.h"
 #include "Combat/OpenStanceProtectorProfiles.h"
@@ -2912,23 +2913,7 @@ FVector UOpenStanceCombatDebugSubsystem::FindArenaOrigin() const
 		return FVector::ZeroVector;
 	}
 
-	// The centre of the ring: the levels name the four lines of the fighting square Mat_Square_N, _S, _E and _W. The PlayerStart
-	// is at one end of the ring and the world origin is not always inside the room.
-	FBox Ring(ForceInit);
-	for (TActorIterator<AActor> Candidate(World); Candidate; ++Candidate)
-	{
-		if (Candidate->GetActorNameOrLabel().StartsWith(TEXT("Mat_Square")))
-		{
-			Ring += Candidate->GetComponentsBoundingBox(true);
-		}
-	}
-	if (Ring.IsValid)
-	{
-		return FVector(Ring.GetCenter().X, Ring.GetCenter().Y, Ring.Max.Z);
-	}
-
-	// No named ring: start where the player is, the pawn the level spawned, else the level's PlayerStart, else the world
-	// origin. A trace from high above the origin would land on the roof.
+	// Where the player is: the pawn the level spawned, else the level's PlayerStart, else the world origin.
 	FVector Start = FVector::ZeroVector;
 	AActor* Pawn = nullptr;
 	if (const APlayerController* Controller = World->GetFirstPlayerController())
@@ -2948,7 +2933,16 @@ FVector UOpenStanceCombatDebugSubsystem::FindArenaOrigin() const
 		}
 	}
 
-	// The floor: the first surface below that point. Starting a little above it keeps the trace inside the room.
+	// The centre of the painted mat at its surface (GDD 6.3): the PlayerStart is 3 m off it, at one end of the ring, and the
+	// world origin is not always inside the room. A hall with several mats plays on the one nearest the player.
+	FVector Mat;
+	if (OpenStanceArenaMat::Find(World, Start, Mat))
+	{
+		return Mat;
+	}
+
+	// No mat: the first surface below the player. Starting a little above it keeps the trace inside the room; a trace from
+	// high above would land on the roof.
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(OpenStanceArenaFloor), false);
 	if (Pawn)
 	{

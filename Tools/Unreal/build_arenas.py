@@ -27,9 +27,9 @@ sys.path.insert(0, "D:/Open-Stance-Gyeorugi/Tools/Unreal")
 import env_common
 
 importlib.reload(env_common)
-from env_common import (ENV, EAL, MEL, MESH_SRC, TEX_SRC, M, Placer, actors, asset_file, crowd_overrides, expr,
-                        finish_material, grey, import_task, instance, is_locked, levels, light, new_level, new_material,
-                        post_process, set_light, srgb, vec)
+from env_common import (ENV, EAL, MEL, MESH_SRC, OCTAGON_T, TEX_SRC, M, Placer, actors, asset_file, crowd_overrides,
+                        expr, finish_material, grey, import_task, instance, is_locked, levels, light, new_level,
+                        new_material, post_process, set_light, srgb, start_marks, vec)
 
 log = env_common.open_log("build_arenas")
 
@@ -280,6 +280,7 @@ def build_arena(p):
     p.box("Floor", 2 * HX, 2 * HY, 0.2, 0, 0, -0.1, "MI_ArenaFloor")
     p.prop("SM_MatOctagon", 0, 0, 0, folder="Mat")
     p.prop("SM_MatSquareBorder", 0, 0, 0, folder="Mat")
+    start_marks(p, 0, 0, OCTAGON_T, "Mat")
 
     # stands on all four sides: stepped risers with seat blocks, black barrier wall in front
     rows, step_d, step_h = 18, 0.85, 0.42
@@ -434,10 +435,14 @@ def build_dojang(p):
     p.box("Mat_Red_S", 2 * FX + 2, 1, MT, 0, 0.3 - FY - 0.5, MT / 2, "MI_MatRed", "Mat")
     p.box("Mat_Red_E", 1, 2 * FY, MT, FX + 0.5, 0.3, MT / 2, "MI_MatRed", "Mat")
     p.box("Mat_Red_W", 1, 2 * FY, MT, -FX - 0.5, 0.3, MT / 2, "MI_MatRed", "Mat")
+    # The training square's lines. The match centres itself on the box around the actors tagged OpenStance.Ring
+    # (OpenStanceArenaMat::RingTag) when a level has no octagon; a tag, since labels don't survive cooking.
     L, W_ = 8.0, 0.25
     for label, sx, sy, cx, cy in (("N", L, W_, 0, 0.3 + L / 2 - W_ / 2), ("S", L, W_, 0, 0.3 - L / 2 + W_ / 2),
                                   ("E", W_, L, L / 2 - W_ / 2, 0.3), ("W", W_, L, -L / 2 + W_ / 2, 0.3)):
-        p.box(f"Mat_Square_{label}", sx, sy, MT + 0.002, cx, cy, (MT + 0.002) / 2, "MI_MatRed", "Mat")
+        line = p.box(f"Mat_Square_{label}", sx, sy, MT + 0.002, cx, cy, (MT + 0.002) / 2, "MI_MatRed", "Mat")
+        line.set_editor_property("tags", [unreal.Name("OpenStance.Ring")])
+    start_marks(p, 0, 0.3, MT, "Mat")          # 1 m either side of the ring's centre, on the blue field
 
     # walls
     WT = 0.2

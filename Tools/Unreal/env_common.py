@@ -185,6 +185,33 @@ class Placer:
         return self._finish(a, label, folder)
 
 
+# ------------------------------------------------------------------ start marks
+OCTAGON_T = 0.04                  # SM_MatOctagon's thickness (build_environment_meshes.py): its top is 4 cm over its base
+START_MARK_OFFSET = 1.0           # WT Article 3, 2.3 and GDD 6.3: the contestants start 1 m either side of the centre point
+START_MARK_TAGS = {"Chung": "OpenStance.StartMark.Chung", "Hong": "OpenStance.StartMark.Hong"}
+START_MARK_FILL = {"Chung": "MI_PadBlue", "Hong": "MI_MatRed"}
+# (part, width along the centre line, length across it, height over the mat, material); metres
+START_MARK_PARTS = (("Border", 0.10, 0.60, 0.002, "MI_TowelWhite"), ("Fill", 0.05, 0.54, 0.004, None))
+
+
+def start_marks(p, cx, cy, top, folder, prefix="StartMark"):
+    """Chung's (-X) and Hong's (+X) start marks on the centre line of a mat centred on (cx, cy) whose surface is at top
+    (metres): a 60 cm line across the centre line, white with the side's colour down the middle, where the match puts
+    the fighters (OpenStanceMatchSim, os.StartDistance 200). No collision and no shadow, so the floor is still the mat;
+    tagged OpenStance.StartMark.Chung / .Hong so the venue tests find them in a cooked level."""
+    marks = []
+    for side, sx in (("Chung", -1), ("Hong", 1)):
+        for part, w, length, h, mat in START_MARK_PARTS:
+            a = p.box(f"{prefix}_{side}_{part}", w, length, h, cx + sx * START_MARK_OFFSET, cy, top + h / 2,
+                      mat or START_MARK_FILL[side], folder)
+            comp = a.static_mesh_component
+            comp.set_collision_profile_name("NoCollision")
+            comp.set_editor_property("cast_shadow", False)
+            a.set_editor_property("tags", [unreal.Name(START_MARK_TAGS[side])])
+            marks.append(a)
+    return marks
+
+
 def light(cls, label, x, y, z, pitch=0.0, yaw=0.0, folder="Lighting"):
     a = actors.spawn_actor_from_class(cls, vec(x, y, z), unreal.Rotator(0, pitch, yaw))
     a.set_actor_label(label)
@@ -226,8 +253,11 @@ def new_level(path):
     can fail (references, headless editor), and new_level refuses a path that still holds an asset."""
     if EAL.does_asset_exist(path):
         levels.load_level(path)
+        # keep the world settings and the level's builder brush only: volumes (post-process, audio...) are brushes too,
+        # and keeping them stacked a new post-process volume on the old ones at every rebuild
         actors.destroy_actors([a for a in actors.get_all_level_actors()
-                               if not isinstance(a, (unreal.WorldSettings, unreal.Brush))])
+                               if not isinstance(a, unreal.WorldSettings)
+                               and not (isinstance(a, unreal.Brush) and not isinstance(a, unreal.Volume))])
         log("cleared level", path)
     else:
         levels.new_level(path)
