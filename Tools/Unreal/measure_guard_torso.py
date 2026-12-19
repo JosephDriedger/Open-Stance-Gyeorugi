@@ -29,6 +29,9 @@ LOG = "D:/Open-Stance-Gyeorugi/Saved/Logs/measure_guard_torso.txt"
 OUT = "D:/Open-Stance-Gyeorugi/Saved/Logs/guard_torso.json"
 LEVEL = "/Game/Maps/L_TrainingDojang"
 MATCH = "/Game/Characters/Fighters/Match"
+# A bare pieces body's bounds read this much lower than the split body's (dobok and hair) on every build that has both
+# (2.1-2.2 cm, 2026-12-14), so a build with only pieces is put on the same scale: every scoring zone scales from it.
+PIECES_EXTRA_CM = 2.15
 MOCAP = "/Game/Animation/Mocap"
 GUARDS = ("Low", "High", "Mixed", "Cross")
 SAMPLES = 8
@@ -102,10 +105,17 @@ class Measure:
         for build, fighter in BUILDS.items():
             mesh = EAL.load_asset(f"{MATCH}/{fighter}/SK_Match_{fighter}")
             if not mesh:
+                # Builds made after the split bodies (Medium) have only the separate pieces, on the same skeleton.
+                key = fighter.rsplit("_", 1)[0]
+                mesh = EAL.load_asset(f"/Game/Characters/Fighters/Pieces/{key}/SK_Fighter_{key}_Body")
+                extra = PIECES_EXTRA_CM
+            else:
+                extra = 0.0
+            if not mesh:
                 self.log(f"missing {fighter}")
                 continue
             b = mesh.get_bounds()
-            self.heights[build] = b.origin.z + b.box_extent.z
+            self.heights[build] = b.origin.z + b.box_extent.z + extra
             for g in GUARDS:
                 anim = EAL.load_asset(f"{MOCAP}/AS_Mocap_Guard_{g}")
                 label = f"{build}_{g}"

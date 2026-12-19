@@ -105,6 +105,9 @@ private:
 	/** What a fighter in pieces shows, so it is rebuilt only when that changes. */
 	FString PiecesShown;
 
+	/** A premade fighter in pieces (body, the build's dobok, its own grooms), for one with no portrait mesh. */
+	void ShowPiecesFighter(USkeletalMesh* Mesh, const FString& Key, EOpenStanceBodyType BodyType, EOpenStanceSex Sex);
+
 	/** Removes the pieces and grooms (SetFighter shows one mesh). */
 	void ClearPieces();
 

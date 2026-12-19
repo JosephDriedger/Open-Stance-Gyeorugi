@@ -14,6 +14,8 @@ public class OpenStanceEditorTools : ModuleRules
 			"ClothingSystemRuntimeInterface",
 			"ClothingSystemEditorInterface",
 			"SkeletalMeshEditor",
+			"SkeletalMeshUtilitiesCommon",
+			"TargetPlatform",
 			"OpenStance",
 			"Slate",
 			"SlateCore",

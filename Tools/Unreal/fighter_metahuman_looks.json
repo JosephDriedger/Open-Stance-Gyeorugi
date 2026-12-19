@@ -8,7 +8,9 @@
   "Compact_Female": {"preset": "Celeste", "height": 165, "weight": 55},
   "Stocky_Female": {"preset": "Celeste", "height": 172, "weight": 72},
   "LeanTall_Female": {"preset": "Celeste", "height": 185, "weight": 65},
-  "Tall_Female": {"preset": "Celeste", "height": 192, "weight": 76}
+  "Tall_Female": {"preset": "Celeste", "height": 192, "weight": 76},
+  "Medium_Male": {"preset": "Victor", "height": 175, "weight": 68},
+  "Medium_Female": {"preset": "Celeste", "height": 175, "weight": 62}
  },
  "fighters": {
   "MinjunPark": {"kind": "Compact", "sex": "Male", "blend": [["Kelvin", 0.6], ["Aoi", 0.4]], "skin": "Kelvin"},
@@ -34,6 +36,12 @@
   "MilicaJovanovic": {"kind": "Tall", "sex": "Female", "blend": [["Celeste", 0.5], ["Vivian", 0.5]], "skin": "Celeste"},
   "NattayaSrisuk": {"kind": "Compact", "sex": "Female", "blend": [["Aera", 0.6], ["Grace", 0.4]], "skin": "Aera"},
   "EmmaTremblay": {"kind": "LeanTall", "sex": "Female", "blend": [["Celeste", 0.5], ["Jelena", 0.5]], "skin": "Celeste"},
-  "YasmineElAmrani": {"kind": "Stocky", "sex": "Female", "blend": [["Sunita", 0.5], ["Jelena", 0.5]], "skin": "Sunita"}
+  "YasmineElAmrani": {"kind": "Stocky", "sex": "Female", "blend": [["Sunita", 0.5], ["Jelena", 0.5]], "skin": "Sunita"},
+  "MateoRossi": {"kind": "Medium", "sex": "Male", "blend": [["Lorenzo", 0.6], ["Bruce", 0.4]], "skin": "Lorenzo"},
+  "YoussefMansour": {"kind": "Medium", "sex": "Male", "blend": [["Orlando", 0.5], ["Mikel", 0.5]], "skin": "Orlando"},
+  "DucNguyen": {"kind": "Medium", "sex": "Male", "blend": [["Aoi", 0.6], ["Kelvin", 0.4]], "skin": "Aoi"},
+  "AnaKovac": {"kind": "Medium", "sex": "Female", "blend": [["Celeste", 0.6], ["Ada", 0.4]], "skin": "Celeste"},
+  "PriyaSharma": {"kind": "Medium", "sex": "Female", "blend": [["Sunita", 0.6], ["Tuya", 0.4]], "skin": "Sunita"},
+  "FatouDiallo": {"kind": "Medium", "sex": "Female", "blend": [["Zuri", 0.6], ["Grace", 0.4]], "skin": "Zuri"}
  }
 }

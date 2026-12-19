@@ -20,6 +20,7 @@ The hairstyles' folders are cooked (DefaultGame.ini DirectoriesToAlwaysCook) so 
 """
 import json
 import os
+import re
 import sys
 import traceback
 
@@ -50,8 +51,10 @@ def log(*parts):
 def write_section(text, head, lines):
     """Replace (or add) one ini section."""
     block = "\n".join([head] + lines) + "\n"
-    if head in text:
-        start = text.index(head)
+    # Only a header at the start of a line: a comment may name the section too (the cook list does).
+    match = re.search(rf"^{re.escape(head)}[ \t]*$", text, re.M)
+    if match:
+        start = match.start()
         end = text.find("\n[", start + 1)
         return text[:start] + block + (text[end:] if end >= 0 else "")
     return text.rstrip("\n") + "\n\n" + block

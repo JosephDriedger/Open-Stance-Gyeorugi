@@ -51,8 +51,43 @@ COLLIDES_WITH = {
 # Solver iterations and substeps: the engine's 1 and 1 could not settle the anim drive against the mesh colliders, and
 # the garments came out frayed, crumpled and torn at the seams in game (user, 2026-12-06: "the weights on the uniform
 # are broken"). OS_CLOTH_ITER / OS_CLOTH_SUBSTEPS override them for trials.
-ITERATIONS = int(os.environ.get("OS_CLOTH_ITER", "8"))
-SUBSTEPS = int(os.environ.get("OS_CLOTH_SUBSTEPS", "2"))
+# Cloth cost (Alpha profiling, 2026-12-14, Medium vs Medium showcase in editor -game, frame time; cloth = GameThread
+# EventWait/Cloth; the first run after a rebuild is skewed by loading, so each was profiled again):
+#   every drawn vertex (~30,000 particles a trouser or jacket), whole-body colliders, 8x2      160 ms a frame (6 fps)
+#   jacket alone simulated, every vertex, colliders from reduced copies, 2x1                   28 ms
+#   reduced copies of trousers and jacket simulated, reduced colliders, 4x1                    11 ms, but the trouser waistband
+#       showed through the jacket skirt and skin through its back: a reduced collider sits inside the real surface
+#   now: trousers and protector plain skinned; the jacket simulates a reduced copy (about 6,000 particles, the drawn
+#   jacket follows it mesh to mesh over a 10 cm kernel) at 4x1 against full-detail trousers and colliders from a
+#   30,000-vertex body, all cropped to the jacket's reach (REACH)                              16 ms (60 fps), cloth 12 ms
+# Plain skinned, the jacket showed the body through its chest and shoulder blades and frayed at the elbows: its collisions
+# hold the layers apart (they push past FREE's 1 to 4 mm). The trousers and protector look the same skinned. The reduced
+# copies (BuildClothProxyLod, about PROXY_VERTS vertices) are removed before saving.
+# Env overrides for trials: OS_CLOTH_PROXY=0 (no reduced copies), OS_CLOTH_PROXY_PARTS="Jacket,..." (which parts get
+# one), OS_CLOTH_PROXY_VERTS="Part:n,...", OS_CLOTH_SIM_PROXY=0 (simulate every drawn vertex), OS_CLOTH_KINEMATIC=
+# "Part:cm,..." (a part's vertices that may move less than that are kinematic; a section with none left is plain skinned),
+# OS_CLOTH_REACH="Part:cm,...", OS_CLOTH_ITER / OS_CLOTH_SUBSTEPS.
+PROXY_VERTS = {"Body": 30000, "Trousers": 6000, "Jacket": 10000, "Protector": 2500, "Gloves": 1200}
+PROXY_VERTS.update({k: int(v) for k, v in (e.split(":") for e in os.environ.get("OS_CLOTH_PROXY_VERTS", "").split(",") if e)})
+USE_PROXY = os.environ.get("OS_CLOTH_PROXY", "1") != "0"
+PROXY_PARTS = [p for p in os.environ.get("OS_CLOTH_PROXY_PARTS", "Jacket,Gloves,Body").split(",") if p]
+SIM_PROXY = os.environ.get("OS_CLOTH_SIM_PROXY", "1") == "1"
+KINEMATIC_BELOW_CM = {k: float(v) for k, v in (e.split(":") for e in
+                      os.environ.get("OS_CLOTH_KINEMATIC", "Trousers:0.5,Protector:0.5").split(",") if e)}
+# The parts that still simulate: (slot word, cm). Their collider keeps only the triangles within that many cm of those
+# sections (CreateMeshCollisionAsset's keep box): every collider triangle is skinned each substep, and the whole body and
+# every layer cost the collar and belt about 15 ms a frame for two fighters.
+REACH = {"Belt": ("", 15.0), "Jacket": ("", 3.0)}
+REACH.update({k: ("", float(v)) for k, v in (e.split(":") for e in os.environ.get("OS_CLOTH_REACH", "").split(",") if e)})
+
+
+def reach_box(mesh, word, margin):
+    boxes = [b for slot, _, b in sections(mesh) if word in str(slot)]
+    lo = unreal.Vector(min(b.min.x for b in boxes) - margin, min(b.min.y for b in boxes) - margin, min(b.min.z for b in boxes) - margin)
+    hi = unreal.Vector(max(b.max.x for b in boxes) + margin, max(b.max.y for b in boxes) + margin, max(b.max.z for b in boxes) + margin)
+    return lo, hi
+ITERATIONS = int(os.environ.get("OS_CLOTH_ITER", "4"))
+SUBSTEPS = int(os.environ.get("OS_CLOTH_SUBSTEPS", "1"))
 
 
 def feel(edge=1.0, bend=0.15, area=1.0, drive=0.08, thickness=0.4, friction=0.5, damping=0.08, density=0.35):
@@ -162,13 +197,29 @@ def setup_build(build, log=print):
     half_waist = (belt.max.x - belt.min.x) / 2 + 2.0
     centre_x = (belt.max.x + belt.min.x) / 2
 
+    hong = load(f"{DEST}/Gear/{build}/Hong/SK_Gear_{build}_Protector_Hong")
+    proxied = []
+    if USE_PROXY:
+        for part, verts in PROXY_VERTS.items():
+            if PROXY_PARTS and part not in PROXY_PARTS:
+                continue
+            for mesh in [pieces[part]] + ([hong] if part == "Protector" and hong else []):
+                report = Cloth.build_cloth_proxy_lod(mesh, verts)
+                log("proxy", mesh.get_name(), report)
+                if str(report).startswith("ERROR"):
+                    return False
+                proxied.append(mesh)
+    to_save = []
     ok = True
     for part, sources in COLLIDES_WITH.items():
         folder = f"{DEST}/Gear/{build}" if part == "Protector" else f"{DEST}/Dobok/{build}"
         kind = "Gear" if part == "Protector" else "Dobok"
         pa_path = f"{folder}/PA_{kind}_{build}_{part}_Collision"
+        keep = (unreal.Vector(0, 0, 0), unreal.Vector(0, 0, 0))
+        if part in REACH:
+            keep = reach_box(pieces[part], *REACH[part])
         report = Cloth.create_mesh_collision_asset(pa_path, pieces[part], [pieces[s] for s in sources], SKIP_SLOTS,
-                                                   [pieces[s] for s in INSIDE_ONLY if s in sources])
+                                                   [pieces[s] for s in INSIDE_ONLY if s in sources], *keep)
         log("collision", build, part, report)
         if str(report).startswith("ERROR"):
             ok = False
@@ -199,11 +250,17 @@ def setup_build(build, log=print):
                 else:
                     rules = [rule(top - 2.0, top - 8.0, PROTECTOR_CM)]
                     look = FOAM
-                result = Cloth.setup_section_cloth_rules(mesh, index, phys, rules)
+                result = Cloth.setup_section_cloth_rules(mesh, index, phys, rules, KINEMATIC_BELOW_CM.get(part, 0.0), SIM_PROXY)
                 log("cloth", mesh.get_name(), slot, f"z {b.min.z:.1f}-{b.max.z:.1f}", result)
                 ok &= not str(result).startswith("ERROR")
             log("feel", mesh.get_name(), Cloth.configure_cloth_feel(mesh, look))
-            EAL.save_asset(mesh.get_path_name().split(".")[0], only_if_is_dirty=False)
+            to_save.append(mesh)
+    # The cloth and colliders keep their own copies of the proxies: drop them before anything is saved or measured
+    for mesh in proxied:
+        Cloth.remove_cloth_proxy_lod(mesh)
+    for mesh in to_save:
+        log("saved", mesh.get_name(), Cloth.describe_cloth(mesh))
+        EAL.save_asset(mesh.get_path_name().split(".")[0], only_if_is_dirty=False)
     return setup_arm_push(build, log) and ok
 
 

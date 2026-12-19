@@ -50,6 +50,17 @@ namespace OpenStanceMenuContent
 
 	OPENSTANCE_API const TArray<FHub>& GetHubs();
 
+	// Venues
+
+	/**
+	 * The built venues (GDD 6.2) in setup order, the Competition Arena first as the default for Sparring and Tournament.
+	 * bIncludeTraining adds the Training Dojang; bIncludeFuture adds the planned World Games Stadium, shown as [Future].
+	 */
+	OPENSTANCE_API TArray<FString> GetArenaNames(bool bIncludeTraining, bool bIncludeFuture);
+
+	/** The level a venue name opens, such as L_SchoolGym; an unknown name opens the Competition Arena. */
+	OPENSTANCE_API FString GetArenaMap(const FString& ArenaName);
+
 	// Setup, referee setup and information pages
 
 	struct FChoiceRow

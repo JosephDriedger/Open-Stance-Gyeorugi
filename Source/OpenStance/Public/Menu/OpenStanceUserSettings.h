@@ -38,6 +38,10 @@ public:
 	UPROPERTY(Config, BlueprintReadWrite, Category = "Audio")
 	float RefereeVoiceVolume = 100.0f;
 
+	/** Fighters' kihap, efforts and breathing, and the coaches' corner cues (GDD 7.8). */
+	UPROPERTY(Config, BlueprintReadWrite, Category = "Audio")
+	float FighterVoiceVolume = 90.0f;
+
 	UPROPERTY(Config, BlueprintReadWrite, Category = "Audio")
 	float CrowdVolume = 60.0f;
 

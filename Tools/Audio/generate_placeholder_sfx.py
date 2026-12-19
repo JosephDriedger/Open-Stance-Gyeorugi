@@ -336,6 +336,9 @@ CUES = [
     ("UIBack", "UI-03", 1, lambda r: ui_two(990.0, 660.0, -16)),
     ("UITab", "UI-04", 1, lambda r: ui_click(1100.0, 0.05, -17)),
     ("UIStep", "UI-05", 1, lambda r: ui_click(2000.0, 0.025, -22)),
+    # A soft low thump, not a beep: it sits under the footwork and never sounds like a score (MAT-07).
+    ("ClockPulse", "MAT-07", 1, lambda r: level(tone(0.18, 110.0, ((1, 1.0), (2, 0.25)), attack=0.006, release=0.12)
+                                                * env_exp(0.18, 0.07, 0.004), -18)),
 ]
 
 

@@ -32,7 +32,7 @@ MATCH = ROOT / 'Resources/Models/FinalRefinement/Match'
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 FILES = dict(a.split('=', 1) for a in ARGS if '=' in a)      # <Kind>_<Sex>=<blend> measures another file for that body
 ONLY = [a.split('=', 1)[0] for a in ARGS]
-BODIES = [f'{k}_{s}' for k in ('Compact', 'LeanTall', 'Stocky', 'Tall') for s in ('Male', 'Female')]
+BODIES = [f'{k}_{s}' for k in ('Compact', 'LeanTall', 'Stocky', 'Tall', 'Medium') for s in ('Male', 'Female')]
 SLICES, BINS = 9, 24
 COLLISION_TRIS = 900
 

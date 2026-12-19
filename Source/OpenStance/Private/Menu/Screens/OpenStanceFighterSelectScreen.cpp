@@ -8,6 +8,7 @@
 #include "Menu/Slate/SOpenStanceFrame.h"
 #include "Menu/Slate/SOpenStanceItems.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SUniformGridPanel.h"
 #include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SBoxPanel.h"
@@ -209,7 +210,14 @@ TSharedRef<SWidget> UOpenStanceFighterSelectScreen::BuildRosterList(EOpenStanceS
 		++Cell;
 		bFirst = false;
 	}
-	return List;
+	// Fifteen fighters a side are eight rows, more than fit above Start Match: the list scrolls to the focused tile.
+	return SNew(SScrollBox)
+		.ScrollBarVisibility(EVisibility::Collapsed)
+		.ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll)
+		+ SScrollBox::Slot()
+		[
+			List
+		];
 }
 
 TSharedRef<SWidget> UOpenStanceFighterSelectScreen::BuildContent()
@@ -297,7 +305,7 @@ TSharedRef<SWidget> UOpenStanceFighterSelectScreen::BuildContent()
 				.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [this]() { PickRandom(); }))
 			]
 		]
-		+ SVerticalBox::Slot().AutoHeight()
+		+ SVerticalBox::Slot().FillHeight(1.0f)
 		[
 			Rosters
 		]

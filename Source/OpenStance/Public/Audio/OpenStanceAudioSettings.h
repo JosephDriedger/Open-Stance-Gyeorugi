@@ -45,6 +45,7 @@ enum class EOpenStanceSfx : uint8
 	UIBack,         // UI-03
 	UITab,          // UI-04
 	UIStep,         // UI-05 slider and value-row step
+	ClockPulse,     // MAT-07 the quiet pulse each second of a round's last 10 (the only clock sound, GDD 1.10)
 	Count UMETA(Hidden)
 };
 
@@ -107,11 +108,11 @@ public:
 	/** Loads every effect's sounds now, so the first kick of a match does not hitch on a load. */
 	void PreloadAll();
 
-	/** The settings object that plays: the class default, which is never collected, so what it loads stays loaded. */
+	/** The settings object that plays: the class default. */
 	static UOpenStanceAudioSettings* Get();
 
 private:
-	/** The loaded sounds per effect, kept alive by the settings object (the class default, which is never collected). */
+	/** The loaded sounds per effect. Each is rooted when it loads: the class default sits in the disregard-for-GC pool and does not keep them. */
 	UPROPERTY(Transient)
 	TMap<EOpenStanceSfx, FOpenStanceLoadedSfx> Loaded;
 

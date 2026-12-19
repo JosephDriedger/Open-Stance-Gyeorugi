@@ -24,6 +24,12 @@
     {"key": "MilicaJovanovic", "kind": "Tall", "sex": "Female", "SkinTone": 1, "HairStyle": 4, "HairColor": 1, "EyeColor": 3, "EyebrowStyle": 3, "HeadStyle": 2},
     {"key": "NattayaSrisuk", "kind": "Compact", "sex": "Female", "SkinTone": 4, "HairStyle": 5, "HairColor": 0, "EyeColor": 0, "EyebrowStyle": 5, "HeadStyle": 0},
     {"key": "EmmaTremblay", "kind": "LeanTall", "sex": "Female", "SkinTone": 0, "HairStyle": 3, "HairColor": 4, "EyeColor": 5, "EyebrowStyle": 0, "HeadStyle": 2},
-    {"key": "YasmineElAmrani", "kind": "Stocky", "sex": "Female", "SkinTone": 5, "HairStyle": 4, "HairColor": 0, "EyeColor": 2, "EyebrowStyle": 4, "HeadStyle": 0}
+    {"key": "YasmineElAmrani", "kind": "Stocky", "sex": "Female", "SkinTone": 5, "HairStyle": 4, "HairColor": 0, "EyeColor": 2, "EyebrowStyle": 4, "HeadStyle": 0},
+    {"key": "MateoRossi", "kind": "Medium", "sex": "Male", "SkinTone": 2, "HairStyle": 1, "HairColor": 1, "EyeColor": 1, "EyebrowStyle": 0, "HeadStyle": 1},
+    {"key": "YoussefMansour", "kind": "Medium", "sex": "Male", "SkinTone": 5, "HairStyle": 0, "HairColor": 0, "EyeColor": 1, "EyebrowStyle": 2, "HeadStyle": 1},
+    {"key": "DucNguyen", "kind": "Medium", "sex": "Male", "SkinTone": 3, "HairStyle": 1, "HairColor": 0, "EyeColor": 0, "EyebrowStyle": 1, "HeadStyle": 0},
+    {"key": "AnaKovac", "kind": "Medium", "sex": "Female", "SkinTone": 1, "HairStyle": 4, "HairColor": 2, "EyeColor": 4, "EyebrowStyle": 3, "HeadStyle": 2},
+    {"key": "PriyaSharma", "kind": "Medium", "sex": "Female", "SkinTone": 5, "HairStyle": 2, "HairColor": 0, "EyeColor": 1, "EyebrowStyle": 4, "HeadStyle": 0},
+    {"key": "FatouDiallo", "kind": "Medium", "sex": "Female", "SkinTone": 8, "HairStyle": 5, "HairColor": 0, "EyeColor": 0, "EyebrowStyle": 4, "HeadStyle": 0}
   ]
 }

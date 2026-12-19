@@ -22,8 +22,8 @@ public:
 	 *
 	 * State is a semicolon list of key=value pairs that sets up what the screen shows: hub, controls_tab and
 	 * options_tab (indices), category (men or women), mode (sparring or tournament), sex (male or female) and
-	 * gear (0 or 1) for the fighter creator, with body (compact, leantall, stocky or tall), face, skin, hairstyle, hair
-	 * and eyes (indices into OpenStanceCreatedFighter's lists) and preview (chung or hong: the gear's side), versus (sides, side, pick, opponent or ready: the Versus screen's step,
+	 * gear (0 or 1) for the fighter creator, with body (compact, medium, leantall, stocky or tall), face, skin, hairstyle, hair
+	 * and eyes (indices into OpenStanceCreatedFighter's lists) and preview (chung or hong: the gear's side), chung and hong with category (the nth fighter of the category on that side), versus (sides, side, pick, opponent or ready: the Versus screen's step,
 	 * side meaning Select Sides with the controller already on a side), side (chung or hong, the player's side),
 	 * p1, p2 and p3 (middle, chung or hong: where each controller sits on the Versus screen; mode also takes referee
 	 * and spectator), ready (1, 2 or 12: locked-in picks), sample (hud or results, filling in the match model), dialog (pause,

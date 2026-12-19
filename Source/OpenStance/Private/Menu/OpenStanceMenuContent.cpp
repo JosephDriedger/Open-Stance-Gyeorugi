@@ -114,7 +114,14 @@ namespace OpenStanceMenuContent
 			MakeFighter(TEXT("Milica Jovanović"), EOpenStanceSex::Female, EOpenStanceBodyType::Tall, EOpenStanceFightingStyle::Kicker, 78, TEXT("SRB"), TEXT("Serbia")),
 			MakeFighter(TEXT("Nattaya Srisuk"), EOpenStanceSex::Female, EOpenStanceBodyType::Compact, EOpenStanceFightingStyle::Kicker, 77, TEXT("THA"), TEXT("Thailand")),
 			MakeFighter(TEXT("Emma Tremblay"), EOpenStanceSex::Female, EOpenStanceBodyType::LeanTall, EOpenStanceFightingStyle::Counter, 75, TEXT("CAN"), TEXT("Canada")),
-			MakeFighter(TEXT("Yasmine El Amrani"), EOpenStanceSex::Female, EOpenStanceBodyType::Stocky, EOpenStanceFightingStyle::Counter, 74, TEXT("MAR"), TEXT("Morocco"))
+			MakeFighter(TEXT("Yasmine El Amrani"), EOpenStanceSex::Female, EOpenStanceBodyType::Stocky, EOpenStanceFightingStyle::Counter, 74, TEXT("MAR"), TEXT("Morocco")),
+			// The Medium build (GDD 5.4.2), three of each sex like the other body types.
+			MakeFighter(TEXT("Mateo Rossi"), EOpenStanceSex::Male, EOpenStanceBodyType::Medium, EOpenStanceFightingStyle::Counter, 76, TEXT("ITA"), TEXT("Italy")),
+			MakeFighter(TEXT("Youssef Mansour"), EOpenStanceSex::Male, EOpenStanceBodyType::Medium, EOpenStanceFightingStyle::Pressure, 77, TEXT("JOR"), TEXT("Jordan")),
+			MakeFighter(TEXT("Duc Nguyen"), EOpenStanceSex::Male, EOpenStanceBodyType::Medium, EOpenStanceFightingStyle::Kicker, 75, TEXT("VIE"), TEXT("Vietnam")),
+			MakeFighter(TEXT("Ana Kovač"), EOpenStanceSex::Female, EOpenStanceBodyType::Medium, EOpenStanceFightingStyle::Kicker, 78, TEXT("SRB"), TEXT("Serbia")),
+			MakeFighter(TEXT("Priya Sharma"), EOpenStanceSex::Female, EOpenStanceBodyType::Medium, EOpenStanceFightingStyle::Counter, 75, TEXT("IND"), TEXT("India")),
+			MakeFighter(TEXT("Fatou Diallo"), EOpenStanceSex::Female, EOpenStanceBodyType::Medium, EOpenStanceFightingStyle::Pressure, 76, TEXT("SEN"), TEXT("Senegal"))
 		};
 		return Roster;
 	}
@@ -162,6 +169,8 @@ namespace OpenStanceMenuContent
 			return TEXT("Stocky");
 		case EOpenStanceBodyType::Tall:
 			return TEXT("Tall");
+		case EOpenStanceBodyType::Medium:
+			return TEXT("Medium");
 		default:
 			return TEXT("Compact");
 		}
@@ -187,6 +196,58 @@ namespace OpenStanceMenuContent
 
 
 
+
+
+	namespace
+	{
+		struct FVenue
+		{
+			const TCHAR* Name;
+			const TCHAR* Map;
+		};
+
+		/** GDD 6.2, in setup order: the default Competition Arena, the Training Dojang, then Career tiers 1 to 6. */
+		const FVenue Venues[] =
+		{
+			{ TEXT("Competition Arena"), TEXT("L_CompetitionArena") },
+			{ TEXT("Training Dojang"), TEXT("L_TrainingDojang") },
+			{ TEXT("Club Dojang"), TEXT("L_ClubDojang") },
+			{ TEXT("School Gym"), TEXT("L_SchoolGym") },
+			{ TEXT("Provincial Hall"), TEXT("L_ProvincialHall") },
+			{ TEXT("National Arena"), TEXT("L_NationalArena") },
+			{ TEXT("Continental Arena"), TEXT("L_ContinentalArena") },
+			{ TEXT("World-Final Stage"), TEXT("L_WorldFinalStage") },
+		};
+	}
+
+	TArray<FString> GetArenaNames(bool bIncludeTraining, bool bIncludeFuture)
+	{
+		TArray<FString> Names;
+		for (const FVenue& Venue : Venues)
+		{
+			if (bIncludeTraining || FCString::Strcmp(Venue.Map, TEXT("L_TrainingDojang")) != 0)
+			{
+				Names.Add(Venue.Name);
+			}
+		}
+		if (bIncludeFuture)
+		{
+			Names.Add(TEXT("World Games Stadium [Future]"));
+		}
+		return Names;
+	}
+
+	FString GetArenaMap(const FString& ArenaName)
+	{
+		for (const FVenue& Venue : Venues)
+		{
+			if (ArenaName == Venue.Name)
+			{
+				return Venue.Map;
+			}
+		}
+		return TEXT("L_CompetitionArena");
+	}
 
 	const TArray<FHub>& GetHubs()
 	{
@@ -245,7 +306,7 @@ namespace OpenStanceMenuContent
 				MakeRow(TEXT("RoundLength"), TEXT("Round Length"), { TEXT("2:00"), TEXT("1:30"), TEXT("1:00") }),
 				MakeRow(TEXT("PointGap"), TEXT("Point Gap"), { TEXT("12"), TEXT("20"), TEXT("Off") }),
 				MakeRow(TEXT("Difficulty"), TEXT("AI Difficulty"), DifficultyValues(), 1),
-				MakeRow(TEXT("Arena"), TEXT("Arena"), { TEXT("Training Dojang"), TEXT("Club Dojang"), TEXT("National Arena"), TEXT("Olympic Arena"), TEXT("World Games Stadium [Future]") })
+				MakeRow(TEXT("Arena"), TEXT("Arena"), GetArenaNames(true, true))
 			};
 			Sparring.ContinueLabel = TEXT("Done");
 			// Opened from the Versus screen's Ready menu: Done goes back to it
@@ -263,7 +324,7 @@ namespace OpenStanceMenuContent
 				MakeRow(TEXT("BracketSize"), TEXT("Bracket Size"), { TEXT("8"), TEXT("16"), TEXT("32") }),
 				MakeRow(TEXT("Ruleset"), TEXT("Ruleset"), RulesetValues()),
 				MakeRow(TEXT("Difficulty"), TEXT("AI Difficulty"), DifficultyValues(), 1),
-				MakeRow(TEXT("Arena"), TEXT("Arena"), { TEXT("Club Dojang"), TEXT("National Arena"), TEXT("Olympic Arena"), TEXT("World Games Stadium [Future]") })
+				MakeRow(TEXT("Arena"), TEXT("Arena"), GetArenaNames(false, true))
 			};
 			Tournament.ContinueLabel = TEXT("Done");
 			Tournament.Next = EOpenStanceMenuScreen::None;
@@ -279,7 +340,7 @@ namespace OpenStanceMenuContent
 			{
 				MakeRow(TEXT("Camera"), TEXT("Camera"), { TEXT("Switch at Stops"), TEXT("Third-Person"), TEXT("Side-On") }),
 				MakeRow(TEXT("Ruleset"), TEXT("Ruleset"), { TEXT("World Taekwondo"), TEXT("Casual (No Gam-jeom)") }),
-				MakeRow(TEXT("Arena"), TEXT("Arena"), { TEXT("Club Dojang"), TEXT("National Arena"), TEXT("Olympic Arena") })
+				MakeRow(TEXT("Arena"), TEXT("Arena"), GetArenaNames(false, false))
 			};
 			Referee.ContinueLabel = TEXT("Done");
 			Referee.Next = EOpenStanceMenuScreen::None;
@@ -298,7 +359,7 @@ namespace OpenStanceMenuContent
 			{
 				MakeRow(TEXT("Camera"), TEXT("Camera"), { TEXT("Match"), TEXT("Side-On"), TEXT("Referee's View"), TEXT("Overhead"), TEXT("Free") }),
 				MakeRow(TEXT("Ruleset"), TEXT("Ruleset"), { TEXT("World Taekwondo"), TEXT("Casual (No Gam-jeom)") }),
-				MakeRow(TEXT("Arena"), TEXT("Arena"), { TEXT("Club Dojang"), TEXT("National Arena"), TEXT("Olympic Arena") })
+				MakeRow(TEXT("Arena"), TEXT("Arena"), GetArenaNames(false, false))
 			};
 			Spectator.ContinueLabel = TEXT("Done");
 			Spectator.Next = EOpenStanceMenuScreen::None;

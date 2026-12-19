@@ -148,6 +148,7 @@ TSharedRef<SWidget> UOpenStanceOptionsScreen::BuildAudioTab()
 	Add(MakeSliderRow(TEXT("Master"), &UOpenStanceUserSettings::MasterVolume, 0.0f, 100.0f, 5.0f, Percent));
 	Add(MakeSliderRow(TEXT("Effects"), &UOpenStanceUserSettings::EffectsVolume, 0.0f, 100.0f, 5.0f, Percent));
 	Add(MakeSliderRow(TEXT("Referee Voice"), &UOpenStanceUserSettings::RefereeVoiceVolume, 0.0f, 100.0f, 5.0f, Percent));
+	Add(MakeSliderRow(TEXT("Fighter & Coach Voice"), &UOpenStanceUserSettings::FighterVoiceVolume, 0.0f, 100.0f, 5.0f, Percent));
 	Add(MakeSliderRow(TEXT("Crowd"), &UOpenStanceUserSettings::CrowdVolume, 0.0f, 100.0f, 5.0f, Percent));
 	Add(MakeSliderRow(TEXT("Music"), &UOpenStanceUserSettings::MusicVolume, 0.0f, 100.0f, 5.0f, Percent));
 	Add(MakeSliderRow(TEXT("Commentary"), &UOpenStanceUserSettings::CommentaryVolume, 0.0f, 100.0f, 5.0f, Percent, true));

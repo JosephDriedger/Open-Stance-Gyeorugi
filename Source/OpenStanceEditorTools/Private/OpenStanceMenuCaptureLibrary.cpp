@@ -48,7 +48,7 @@ namespace
 		if (const FString* Value = Options.Find(TEXT("body")))
 		{
 			Look.BodyType = *Value == TEXT("leantall") ? EOpenStanceBodyType::LeanTall : *Value == TEXT("stocky") ? EOpenStanceBodyType::Stocky
-				: *Value == TEXT("tall") ? EOpenStanceBodyType::Tall : EOpenStanceBodyType::Compact;
+				: *Value == TEXT("tall") ? EOpenStanceBodyType::Tall : *Value == TEXT("medium") ? EOpenStanceBodyType::Medium : EOpenStanceBodyType::Compact;
 		}
 		if (const FString* Value = Options.Find(TEXT("gear")))
 		{
@@ -133,6 +133,18 @@ bool UOpenStanceMenuCaptureLibrary::CaptureScreen(EOpenStanceMenuScreen Screen, 
 		Session.Category = Sex;
 		Session.ChungFighter = Indices[0];
 		Session.HongFighter = Indices[1];
+		// chung=<n>, hong=<n>: the category's nth fighter on that side
+		for (const TCHAR* Side : { TEXT("chung"), TEXT("hong") })
+		{
+			if (const FString* Pick = Options.Find(Side))
+			{
+				const int32 Index = FCString::Atoi(**Pick);
+				if (Indices.IsValidIndex(Index))
+				{
+					(FCString::Strcmp(Side, TEXT("chung")) == 0 ? Session.ChungFighter : Session.HongFighter) = Indices[Index];
+				}
+			}
+		}
 	}
 	ApplyLookState(Options, Session.CareerAppearance, Session.CreatorPreviewSide);
 	if (const FString* Value = Options.Find(TEXT("mode")))

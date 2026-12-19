@@ -22,9 +22,18 @@
 #include "Engine/StaticMesh.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "StaticMeshAttributes.h"
+#include "Engine/SkinnedAssetCommon.h"
+#include "Interfaces/ITargetPlatformManagerModule.h"
+#include "LODUtilities.h"
+#include "SkeletalMeshReductionSettings.h"
 
 namespace OpenStanceCloth
 {
+	/** Sections with more vertices than this simulate their LOD 1 proxy when the mesh has one (the belt stays as drawn). */
+	static constexpr int32 ProxyMinVerts = 2000;
+	/** Radius (cm) of the proxy triangles a drawn vertex follows (FClothLODDataCommon::SkinningKernelRadius). */
+	static constexpr float ProxyKernelCm = 10.0f;
+
 	static float SmoothStep(float Edge0, float Edge1, float X)
 	{
 		if (FMath::IsNearlyEqual(Edge0, Edge1))
@@ -114,7 +123,7 @@ FBox UOpenStanceClothLibrary::GetSectionBounds(USkeletalMesh* Mesh, int32 Sectio
 }
 
 FString UOpenStanceClothLibrary::SetupSectionClothRules(USkeletalMesh* Mesh, int32 SectionIndex, UPhysicsAsset* PhysicsAsset,
-	const TArray<FOpenStanceClothRule>& Rules)
+	const TArray<FOpenStanceClothRule>& Rules, float KinematicBelowCm, bool bSimulateProxy)
 {
 	if (!Mesh || !Mesh->GetImportedModel() || !Mesh->GetImportedModel()->LODModels.IsValidIndex(0))
 	{
@@ -135,10 +144,28 @@ FString UOpenStanceClothLibrary::SetupSectionClothRules(USkeletalMesh* Mesh, int
 
 	FScopedSkeletalMeshPostEditChange EditScope(Mesh);
 
+	// A big section simulates its LOD 1 copy (BuildClothProxyLod) and the drawn LOD 0 section is skinned to it, mesh to mesh
+	int32 SourceLod = 0;
+	int32 SourceSection = SectionIndex;
+	const FSkeletalMeshModel* Model = Mesh->GetImportedModel();
+	if (bSimulateProxy && Model->LODModels.Num() > 1 && LodModel.Sections[SectionIndex].NumVertices > OpenStanceCloth::ProxyMinVerts)
+	{
+		const TArray<FSkelMeshSection>& ProxySections = Model->LODModels[1].Sections;
+		for (int32 Proxy = 0; Proxy < ProxySections.Num(); ++Proxy)
+		{
+			if (ProxySections[Proxy].MaterialIndex == LodModel.Sections[SectionIndex].MaterialIndex && !ProxySections[Proxy].HasClothingData())
+			{
+				SourceLod = 1;
+				SourceSection = Proxy;
+				break;
+			}
+		}
+	}
+
 	FSkeletalMeshClothBuildParams Params;
 	Params.AssetName = FString::Printf(TEXT("%s_Cloth_%d"), *Mesh->GetName(), SectionIndex);
-	Params.LodIndex = 0;
-	Params.SourceSection = SectionIndex;
+	Params.LodIndex = SourceLod;
+	Params.SourceSection = SourceSection;
 	Params.bRemoveFromMesh = false;
 	Params.PhysicsAsset = PhysicsAsset;
 
@@ -218,6 +245,11 @@ FString UOpenStanceClothLibrary::SetupSectionClothRules(USkeletalMesh* Mesh, int
 				Value = FMath::Lerp(Value, FMath::Min(Value, Rule.MaxDistance), BoneShare(Rule, Index));
 			}
 		}
+		if (Value < KinematicBelowCm)
+		{
+			Value = 0.0f;
+			Backstopped[Index] = false;
+		}
 		MaxDistances.Values[Index] = Value;
 		NumDynamic += Value > 0.1f ? 1 : 0;
 	}
@@ -245,6 +277,21 @@ FString UOpenStanceClothLibrary::SetupSectionClothRules(USkeletalMesh* Mesh, int
 	}
 	Asset->PhysicsAsset = PhysicsAsset;
 	Asset->ApplyParameterMasks(true, true);
+	// A drawn section skinned to a coarser proxy follows several of its triangles, not only the nearest one: with one, the
+	// drawn folds cracked where neighbouring vertices took different triangles and dipped into the body where the proxy is smoother
+	if (SourceLod > 0)
+	{
+		Lod.bUseMultipleInfluences = true;
+		Lod.SkinningKernelRadius = OpenStanceCloth::ProxyKernelCm;
+	}
+
+	// Nothing in the section may move: it stays plain skinning, which draws the same shape at no simulation cost
+	if (KinematicBelowCm > 0.0f && NumDynamic == 0)
+	{
+		RemoveUnusedClothingAssets(Mesh);
+		Mesh->MarkPackageDirty();
+		return FString::Printf(TEXT("%d verts, 0 dynamic: left skinned (no vertex may move %.2f cm)"), NumVerts, KinematicBelowCm);
+	}
 
 	FString Error;
 	if (!FSkeletalMeshClothingSystemUtilities::AssignClothingToSection(Mesh, Asset, 0, SectionIndex, 0, &Error))
@@ -414,6 +461,72 @@ FString UOpenStanceClothLibrary::DescribeClothSimulation(USkeletalMeshComponent*
 		Component->bDisableClothSimulation ? TEXT("yes") : TEXT("no"), Component->ClothBlendWeight, Component->GetPredictedLODLevel());
 }
 
+FString UOpenStanceClothLibrary::BuildClothProxyLod(USkeletalMesh* Mesh, int32 TargetVerts)
+{
+	if (!Mesh || !Mesh->GetImportedModel() || !Mesh->GetImportedModel()->LODModels.IsValidIndex(0))
+	{
+		return TEXT("ERROR: invalid mesh");
+	}
+	RemoveClothProxyLod(Mesh);
+	// The cloth on LOD 0 is rebuilt from the proxy (SetupSectionClothRules), and a section bound to cloth reduces badly
+	RemoveAllCloth(Mesh);
+	const int32 BaseVerts = Mesh->GetImportedModel()->LODModels[0].NumVertices;
+	{
+		FScopedSkeletalMeshPostEditChange EditScope(Mesh);
+		Mesh->Modify();
+		FSkeletalMeshLODInfo& Info = Mesh->AddLODInfo();
+		FSkeletalMeshOptimizationSettings& Reduction = Info.ReductionSettings;
+		Reduction.BaseLOD = 0;
+		Reduction.ReductionMethod = SMOT_NumOfTriangles;
+		Reduction.TerminationCriterion = SMTC_AbsNumOfVerts;
+		Reduction.MaxNumOfVerts = static_cast<uint32>(FMath::Max(TargetVerts, 64));
+		// Shape and skinning matter, UVs and shading do not: the proxy is never drawn
+		Reduction.SilhouetteImportance = SMOI_Highest;
+		Reduction.SkinningImportance = SMOI_Highest;
+		Reduction.TextureImportance = SMOI_Off;
+		Reduction.ShadingImportance = SMOI_Off;
+		Reduction.bImproveTrianglesForCloth = true;
+		Reduction.bRemapMorphTargets = false;
+		Reduction.bMergeCoincidentVertBones = true;
+		FSkeletalMeshUpdateContext Context;
+		Context.SkeletalMesh = Mesh;
+		FLODUtilities::SimplifySkeletalMeshLOD(Context, 1, GetTargetPlatformManagerRef().GetRunningTargetPlatform(), false);
+	}
+	const auto& Lods = Mesh->GetImportedModel()->LODModels;
+	if (Lods.Num() < 2 || Lods[1].NumVertices == 0)
+	{
+		return TEXT("ERROR: reduction made no LOD 1 (is the Skeletal Mesh Simplifier plugin on?)");
+	}
+	FString Report = FString::Printf(TEXT("%d -> %d verts, sections"), BaseVerts, Lods[1].NumVertices);
+	for (const FSkelMeshSection& Section : Lods[1].Sections)
+	{
+		Report += FString::Printf(TEXT(" %d:%d"), Section.MaterialIndex, Section.NumVertices);
+	}
+	return Report;
+}
+
+int32 UOpenStanceClothLibrary::RemoveClothProxyLod(USkeletalMesh* Mesh)
+{
+	if (!Mesh)
+	{
+		return 0;
+	}
+	if (Mesh->GetLODNum() > 1)
+	{
+		FScopedSkeletalMeshPostEditChange EditScope(Mesh);
+		Mesh->Modify();
+		FSkeletalMeshUpdateContext Context;
+		Context.SkeletalMesh = Mesh;
+		TArray<int32> Extra;
+		for (int32 Lod = 1; Lod < Mesh->GetLODNum(); ++Lod)
+		{
+			Extra.Add(Lod);
+		}
+		FLODUtilities::RemoveLODs(Context, Extra);
+	}
+	return Mesh->GetLODNum();
+}
+
 void UOpenStanceClothLibrary::RemoveAllCloth(USkeletalMesh* Mesh)
 {
 	if (!Mesh || !Mesh->GetImportedModel() || !Mesh->GetImportedModel()->LODModels.IsValidIndex(0))
@@ -454,7 +567,8 @@ FString UOpenStanceClothLibrary::DescribeCloth(USkeletalMesh* Mesh)
 }
 
 FString UOpenStanceClothLibrary::CreateMeshCollisionAsset(const FString& AssetPath, USkeletalMesh* PreviewMesh,
-	const TArray<USkeletalMesh*>& Sources, const TArray<FString>& SkipSlotWords, const TArray<USkeletalMesh*>& InsideOnly)
+	const TArray<USkeletalMesh*>& Sources, const TArray<FString>& SkipSlotWords, const TArray<USkeletalMesh*>& InsideOnly,
+	FVector KeepMin, FVector KeepMax)
 {
 	if (!PreviewMesh || Sources.Num() == 0)
 	{
@@ -487,7 +601,9 @@ FString UOpenStanceClothLibrary::CreateMeshCollisionAsset(const FString& AssetPa
 		{
 			return TEXT("ERROR: invalid source mesh");
 		}
-		const FSkeletalMeshLODModel& Lod = Source->GetImportedModel()->LODModels[0];
+		// LOD 1 is the simulation proxy when there is one (BuildClothProxyLod): far fewer triangles to collide with
+		const auto& SourceLods = Source->GetImportedModel()->LODModels;
+		const FSkeletalMeshLODModel& Lod = SourceLods[SourceLods.Num() > 1 ? 1 : 0];
 		const TArray<FSkeletalMaterial>& Materials = Source->GetMaterials();
 		const FReferenceSkeleton& RefSkeleton = Source->GetRefSkeleton();
 
@@ -549,6 +665,24 @@ FString UOpenStanceClothLibrary::CreateMeshCollisionAsset(const FString& AssetPa
 		{
 			return FString::Printf(TEXT("ERROR: %s has no triangles left after skipping slots"), *Source->GetName());
 		}
+		int32 CropDropped = 0;
+		if (KeepMin.X < KeepMax.X && KeepMin.Y < KeepMax.Y && KeepMin.Z < KeepMax.Z)
+		{
+			const FBox Keep(KeepMin, KeepMax);
+			const auto Inside = [&Positions, &Keep](int32 Index)
+			{
+				return Keep.IsInsideOrOn(FVector(Positions[Index][0], Positions[Index][1], Positions[Index][2]));
+			};
+			const int32 Before = Elements.Num();
+			Elements.RemoveAll([&Inside](const Chaos::TVec3<int32>& T) { return !Inside(T[0]) && !Inside(T[1]) && !Inside(T[2]); });
+			CropDropped = Before - Elements.Num();
+			if (Elements.Num() == 0)
+			{
+				// Nothing of this layer is near the cloth: leave it out
+				Report += FString::Printf(TEXT(" %s none in reach,"), *Source->GetName());
+				continue;
+			}
+		}
 		int32 OutsideDropped = 0;
 		if (InsideOnly.Contains(Source))
 		{
@@ -579,6 +713,29 @@ FString UOpenStanceClothLibrary::CreateMeshCollisionAsset(const FString& AssetPa
 			{
 				return FString::Printf(TEXT("ERROR: %s has no inside faces"), *Source->GetName());
 			}
+		}
+
+		// Keep only the vertices the kept triangles use: every collider vertex is skinned each substep
+		{
+			TArray<int32> NewIndex;
+			NewIndex.Init(INDEX_NONE, Positions.Num());
+			TArray<Chaos::FVec3f> KeptPositions;
+			TArray<Chaos::FWeightedInfluenceData> KeptBoneData;
+			for (Chaos::TVec3<int32>& T : Elements)
+			{
+				for (int32 Corner = 0; Corner < 3; ++Corner)
+				{
+					const int32 Old = T[Corner];
+					if (NewIndex[Old] == INDEX_NONE)
+					{
+						NewIndex[Old] = KeptPositions.Add(Positions[Old]);
+						KeptBoneData.Add(BoneData[Old]);
+					}
+					T[Corner] = NewIndex[Old];
+				}
+			}
+			Positions = MoveTemp(KeptPositions);
+			BoneData = MoveTemp(KeptBoneData);
 		}
 
 		// Bones to local indexing, positions relative to the common root bone (as FPhysicsAssetUtils::GenerateSkinnedTriangleMesh).
@@ -649,6 +806,10 @@ FString UOpenStanceClothLibrary::CreateMeshCollisionAsset(const FString& AssetPa
 		if (OutsideDropped > 0)
 		{
 			Report += FString::Printf(TEXT(" (inside faces only, %d outside dropped)"), OutsideDropped);
+		}
+		if (CropDropped > 0)
+		{
+			Report += FString::Printf(TEXT(" (%d out of reach dropped)"), CropDropped);
 		}
 		Report += FString::Printf(TEXT(" %s %d tris %d verts on %s%s,"), *Source->GetName(), NumTriangles, NumPositions,
 			*RootBoneName.ToString(), SkippedSections ? *FString::Printf(TEXT(" (%d sections skipped)"), SkippedSections) : TEXT(""));

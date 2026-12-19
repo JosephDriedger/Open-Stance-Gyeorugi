@@ -44,7 +44,7 @@ namespace
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceMatchGearByBuildTest, "OpenStance.Gear.ByBuild", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 bool FOpenStanceMatchGearByBuildTest::RunTest(const FString& Parameters)
 {
-	const EOpenStanceBodyType Types[] = { EOpenStanceBodyType::Compact, EOpenStanceBodyType::LeanTall, EOpenStanceBodyType::Stocky, EOpenStanceBodyType::Tall };
+	const EOpenStanceBodyType Types[] = { EOpenStanceBodyType::Compact, EOpenStanceBodyType::LeanTall, EOpenStanceBodyType::Stocky, EOpenStanceBodyType::Tall, EOpenStanceBodyType::Medium };
 	for (const EOpenStanceBodyType Type : Types)
 	{
 		for (const EOpenStanceSex Sex : { EOpenStanceSex::Male, EOpenStanceSex::Female })

@@ -135,9 +135,27 @@ TSharedRef<SWidget> UOpenStanceCustomizeScreen::BuildContent()
 	TSharedRef<SOpenStanceOption> SexRow = BuildChoiceRow(TEXT("Sex"), { TEXT("Male"), TEXT("Female") },
 		[Appearance]() { return static_cast<int32>(Appearance().Sex); },
 		[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.Sex = static_cast<EOpenStanceSex>(Index); }); });
-	TSharedRef<SWidget> BodyRow = BuildChoiceRow(TEXT("Body Type"), { TEXT("Compact"), TEXT("Lean Tall"), TEXT("Stocky"), TEXT("Tall") },
-		[Appearance]() { return static_cast<int32>(Appearance().BodyType); },
-		[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.BodyType = static_cast<EOpenStanceBodyType>(Index); }); });
+	// GDD 5.4.2's order, shortest to tallest, which is not the enum's (Medium was added last so saves keep their values).
+	static const EOpenStanceBodyType BodyOrder[] = { EOpenStanceBodyType::Compact, EOpenStanceBodyType::Medium, EOpenStanceBodyType::Stocky,
+		EOpenStanceBodyType::LeanTall, EOpenStanceBodyType::Tall };
+	TArray<FString> BodyNames;
+	for (const EOpenStanceBodyType Body : BodyOrder)
+	{
+		BodyNames.Add(OpenStanceMenuContent::GetBodyTypeName(Body));
+	}
+	TSharedRef<SWidget> BodyRow = BuildChoiceRow(TEXT("Body Type"), BodyNames,
+		[Appearance]()
+		{
+			for (int32 Index = 0; Index < UE_ARRAY_COUNT(BodyOrder); ++Index)
+			{
+				if (BodyOrder[Index] == Appearance().BodyType)
+				{
+					return Index;
+				}
+			}
+			return 0;
+		},
+		[Change](int32 Index) { Change([Index](FOpenStanceFighterAppearance& Look) { Look.BodyType = BodyOrder[FMath::Clamp(Index, 0, static_cast<int32>(UE_ARRAY_COUNT(BodyOrder)) - 1)]; }); });
 	// The build's premade faces (MetaHuman faces are made in MetaHuman Creator, not blended in the game).
 	TSharedRef<SWidget> FaceRow = BuildChoiceRow(TEXT("Face"), { TEXT("Face 1"), TEXT("Face 2"), TEXT("Face 3") },
 		[Appearance]() { return Appearance().FaceIndex; },

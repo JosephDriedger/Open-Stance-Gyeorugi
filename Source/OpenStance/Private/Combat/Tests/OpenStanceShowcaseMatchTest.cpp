@@ -57,11 +57,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceShowcaseHeightsTest, "OpenStance.Sho
 bool FOpenStanceShowcaseHeightsTest::RunTest(const FString& Parameters)
 {
 	// The same showcase match between the tallest and the shortest builds, each way round, and between two of the tallest
-	// and two of the shortest: every technique still lands where it is aimed (head kicks on the head, body kicks on the
+	// and two of the shortest, and the Medium build (the base fighter) against itself and the tallest: every technique still lands where it is aimed (head kicks on the head, body kicks on the
 	// protector) and every kind of knockdown still happens, whoever is taller.
 	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/Combat/DT_MoveData.DT_MoveData"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	const TCHAR* Pairs[][2] = { { TEXT("Tall_Male"), TEXT("Compact_Female") }, { TEXT("Compact_Female"), TEXT("Tall_Male") },
-		{ TEXT("Tall_Male"), TEXT("Tall_Female") }, { TEXT("Compact_Female"), TEXT("Compact_Male") } };
+		{ TEXT("Tall_Male"), TEXT("Tall_Female") }, { TEXT("Compact_Female"), TEXT("Compact_Male") },
+		{ TEXT("Medium_Male"), TEXT("Medium_Female") }, { TEXT("Medium_Female"), TEXT("Tall_Male") } };
 	for (const auto& Pair : Pairs)
 	{
 		FOpenStanceMatchSim Sim;

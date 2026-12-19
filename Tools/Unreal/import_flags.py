@@ -1,11 +1,11 @@
 """Import the nations' flags for the menu (Fighter Select cards and side panels).
 
     UnrealEditor-Cmd.exe D:/Open-Stance-Gyeorugi/OpenStance.uproject -RenderOffscreen -unattended -SCCProvider=None
-        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/import_flags.py quit"
+        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/import_flags.py [CODE ...] quit"
 
 Reads Resources/UI/Flags/<CODE>.png (320 px wide; public-domain flag images from flagcdn.com, named by the roster's
-country codes, e.g. KOR, IRI, NGR) and writes /Game/Menu/Flags/T_Flag_<CODE> as UI textures (no mipmaps, UI group,
-UserInterface2D compression). Existing textures are replaced. Log: Saved/Logs/import_flags.txt.
+country codes, e.g. KOR, IRI, NGR; the flags that are pure geometry are drawn by Tools/Environment/draw_flags.py) and writes /Game/Menu/Flags/T_Flag_<CODE> as UI textures (no mipmaps, UI group,
+UserInterface2D compression). Existing textures are replaced; with codes, only those. Log: Saved/Logs/import_flags.txt.
 """
 import glob
 import os
@@ -20,8 +20,11 @@ EAL = unreal.EditorAssetLibrary
 LOG = open(f"{REPO}/Saved/Logs/import_flags.txt", "w", encoding="utf-8")
 try:
     tools = unreal.AssetToolsHelpers.get_asset_tools()
+    only = [a for a in sys.argv[1:] if a != "quit"]
     for png in sorted(glob.glob(f"{REPO}/Resources/UI/Flags/*.png")):
         code = os.path.splitext(os.path.basename(png))[0]
+        if only and code not in only:
+            continue
         task = unreal.AssetImportTask()
         task.filename, task.destination_path, task.destination_name = png, DEST, f"T_Flag_{code}"
         task.automated, task.replace_existing, task.save = True, True, False

@@ -2562,7 +2562,8 @@ void UOpenStanceCombatDebugSubsystem::PlayRefereeVoice(const FOpenStanceRefereeC
 		return;
 	}
 	const UOpenStanceUserSettings* Settings = UOpenStanceUserSettings::Get();
-	const float Volume = Settings ? Settings->RefereeVoiceVolume / 100.0f : 1.0f;
+	// Master scales every group (GDD 7.8), as it does the effects (OpenStanceMatchAudio).
+	const float Volume = Settings ? (Settings->MasterVolume / 100.0f) * (Settings->RefereeVoiceVolume / 100.0f) : 1.0f;
 	UGameplayStatics::PlaySound2D(this, Sound, Volume);
 }
 
@@ -2854,13 +2855,7 @@ void UOpenStanceCombatDebugSubsystem::HandleMatchRequested(const FOpenStanceMatc
 
 	// From the menu level: travel to the chosen arena, where the match starts itself (OnWorldBeginPlay).
 	const FString* Arena = Setup.Choices.Find(TEXT("Arena"));
-	FString Map = TEXT("L_TrainingDojang");
-	if (Arena)
-	{
-		if (*Arena == TEXT("Club Dojang")) { Map = TEXT("L_ClubDojang"); }
-		else if (*Arena == TEXT("National Arena")) { Map = TEXT("L_NationalArena"); }
-		else if (*Arena == TEXT("Olympic Arena")) { Map = TEXT("L_CompetitionArena"); }
-	}
+	const FString Map = OpenStanceMenuContent::GetArenaMap(Arena ? *Arena : FString());
 	UGameplayStatics::OpenLevel(this, FName(*(FString(TEXT("/Game/Maps/")) + Map)));
 }
 
@@ -3335,7 +3330,10 @@ void UOpenStanceCombatDebugSubsystem::SetUpAIFighters()
 	EOpenStanceAIDifficulty Difficulty = EOpenStanceAIDifficulty::Normal;
 	if (const UOpenStanceMenuSubsystem* Menu = GetMenu())
 	{
-		if (const FString* Choice = Menu->BuildMatchSetup().Choices.Find(TEXT("Difficulty")))
+		// Keep the setup alive: BuildMatchSetup returns a copy, and a pointer into a temporary's map dangles (it crashed
+		// every packaged arena while the editor build happened to survive it).
+		const FOpenStanceMatchSetup Setup = Menu->BuildMatchSetup();
+		if (const FString* Choice = Setup.Choices.Find(TEXT("Difficulty")))
 		{
 			FOpenStanceAIOpponent::ParseDifficulty(*Choice, Difficulty);
 		}

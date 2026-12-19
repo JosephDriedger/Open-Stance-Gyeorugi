@@ -40,6 +40,7 @@ namespace
 		case EOpenStanceBodyType::LeanTall: return TEXT("LeanTall");
 		case EOpenStanceBodyType::Stocky: return TEXT("Stocky");
 		case EOpenStanceBodyType::Tall: return TEXT("Tall");
+		case EOpenStanceBodyType::Medium: return TEXT("Medium");
 		default: return TEXT("Compact");
 		}
 	}
@@ -58,7 +59,8 @@ namespace
 	/** Fallback when a portrait fighter is missing: the body type's MetaHuman body build (no uniform). */
 	FString BodyMeshPath(EOpenStanceBodyType BodyType)
 	{
-		const TCHAR* Stem = BodyTypeStem(BodyType);
+		// Medium is the base fighter (Tools/Unreal/create_base_fighter.py): MH_FighterBase.
+		const TCHAR* Stem = BodyType == EOpenStanceBodyType::Medium ? TEXT("Base") : BodyTypeStem(BodyType);
 		return FString::Printf(TEXT("/Game/Characters/Fighters/Export/MH_Fighter%s_FullBody.MH_Fighter%s_FullBody"), Stem, Stem);
 	}
 
@@ -207,7 +209,7 @@ bool UOpenStanceFighterStudio::Init(UWorld* World, bool bFaceLeft)
 
 void UOpenStanceFighterStudio::SetFighter(EOpenStanceBodyType BodyType, EOpenStanceSex Sex, const FString& PortraitKey)
 {
-	if (!Body || (bHasBody && PiecesShown.IsEmpty() && BodyType == ShownBodyType && Sex == ShownSex && PortraitKey == ShownKey))
+	if (!Body || (bHasBody && (PiecesShown.IsEmpty() || PiecesShown == PortraitKey) && BodyType == ShownBodyType && Sex == ShownSex && PortraitKey == ShownKey))
 	{
 		return;
 	}
@@ -217,6 +219,15 @@ void UOpenStanceFighterStudio::SetFighter(EOpenStanceBodyType BodyType, EOpenSta
 	{
 		const FString Path = FString::Printf(TEXT("/Game/Characters/Fighters/Portrait/Roster/%s/SK_Portrait_%s.SK_Portrait_%s"), *PortraitKey, *PortraitKey, *PortraitKey);
 		Mesh = LoadObject<USkeletalMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		// Fighters made after the suite portraits (the Medium build) have no portrait: show the fighter in pieces, in the
+		// build's dobok with its own hair, as the match does without the gear.
+		USkeletalMesh* PiecesBody = Mesh ? nullptr
+			: LoadQuiet<USkeletalMesh>(FString::Printf(TEXT("%s/%s/SK_Fighter_%s_Body.SK_Fighter_%s_Body"), PiecesFolder, *PortraitKey, *PortraitKey, *PortraitKey));
+		if (PiecesBody)
+		{
+			ShowPiecesFighter(PiecesBody, PortraitKey, BodyType, Sex);
+			return;
+		}
 	}
 	if (!Mesh)
 	{
@@ -239,6 +250,48 @@ void UOpenStanceFighterStudio::SetFighter(EOpenStanceBodyType BodyType, EOpenSta
 	Body->EmptyOverrideMaterials();
 	ShowClip(Stance);
 	ShownBodyType = BodyType;
+	bHasBody = true;
+	UpdateShowList();
+}
+
+void UOpenStanceFighterStudio::ShowPiecesFighter(USkeletalMesh* Mesh, const FString& Key, EOpenStanceBodyType BodyType, EOpenStanceSex Sex)
+{
+	ClearPieces();
+	Body->SetSkeletalMesh(Mesh);
+	Body->EmptyOverrideMaterials();
+	const FString Build = OpenStanceMatchGear::BuildKey(BodyType, Sex);
+	for (const TCHAR* Garment : { TEXT("Trousers"), TEXT("Jacket"), TEXT("Belt") })
+	{
+		const FString Name = FString::Printf(TEXT("SK_Dobok_%s_%s"), *Build, Garment);
+		USkeletalMesh* PartMesh = LoadQuiet<USkeletalMesh>(FString::Printf(TEXT("%s/Dobok/%s/%s.%s"), PiecesFolder, *Build, *Name, *Name));
+		if (!PartMesh)
+		{
+			continue;
+		}
+		USkeletalMeshComponent* Part = NewObject<USkeletalMeshComponent>(Actor, FName(*(FString(TEXT("Studio")) + Garment)));
+		Part->SetSkeletalMesh(PartMesh);
+		Part->SetupAttachment(Body);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCastShadow(false);
+		Part->bDisableClothSimulation = true;
+		Part->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		Part->RegisterComponent();
+		Part->SetLeaderPoseComponent(Body);
+		Parts.Add(Part);
+	}
+	for (UGroomComponent* Groom : OpenStanceCreatedFighter::AddGrooms(Actor, Body, Key, true))
+	{
+		if (Groom->GetFName() == TEXT("FighterHair"))
+		{
+			Groom->SetForcedLOD(StudioHairLOD);   // as SetCreatedFighter: a scene capture draws only the hair's cards right
+		}
+		Grooms.Add(Groom);
+	}
+	ShowClip(Stance);
+	ShownBodyType = BodyType;
+	ShownSex = Sex;
+	ShownKey = Key;
+	PiecesShown = Key;
 	bHasBody = true;
 	UpdateShowList();
 }

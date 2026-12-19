@@ -136,9 +136,15 @@ public:
 	 * Like SetupSectionCloth with several rules: each simulation vertex takes the largest Max Distance any rule gives it,
 	 * so one section (a merged mesh's jacket and trousers) can sway in one place and flap in another.
 	 */
+	/**
+	 * KinematicBelowCm: a vertex the rules let move less than this many cm is kinematic (Max Distance 0): it follows its
+	 * skinning exactly and costs no solving or collision. bSimulateProxy: simulate the section's LOD 1 proxy
+	 * (BuildClothProxyLod) and skin the drawn section to it, mesh to mesh over several triangles (ProxyKernelCm): about a
+	 * seventh of the particles; it bends a little differently from the drawn mesh's own skinning at the shoulders and elbows.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
 	static FString SetupSectionClothRules(USkeletalMesh* Mesh, int32 SectionIndex, UPhysicsAsset* PhysicsAsset,
-		const TArray<FOpenStanceClothRule>& Rules);
+		const TArray<FOpenStanceClothRule>& Rules, float KinematicBelowCm = 0.0f, bool bSimulateProxy = false);
 
 	/** The LOD 0 section drawn with the material slot named SlotName, or -1. */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
@@ -161,7 +167,7 @@ public:
 
 	/**
 	 * Create (or rebuild) the physics asset at AssetPath (e.g. "/Game/.../PA_Jacket_Collision") whose only bodies are skinned
-	 * triangle mesh colliders made from the real LOD 0 triangles of each mesh in Sources: the layers a garment's cloth must
+	 * triangle mesh colliders made from the real triangles of each mesh in Sources (LOD 1, its simulation proxy, when it has one): the layers a garment's cloth must
 	 * not go through (the bare body, the trousers under the jacket, the protector over it). The colliders are skinned by the
 	 * cloth component's own bones, so every source must share the garment's skeleton, which the fighter pieces do (they all
 	 * follow the body's pose). Sections whose material slot name contains one of SkipSlotWords are left out (eyebrow cards,
@@ -169,11 +175,14 @@ public:
 	 * Sources also in InsideOnly keep only their inside faces (facing the body): for a closed piece with thickness worn over
 	 * the garment (the trunk protector, the belt band). The collision is one-sided, so its outside faces would push the
 	 * garment under it out through it; its inside faces push the garment back toward the body.
+	 * With KeepMin below KeepMax only the triangles with a vertex in that box (mesh space at rest, cm) are kept: the part of
+	 * each layer the simulated cloth can reach (the belt's tails, the collar). Every collider triangle is skinned each substep.
 	 * Returns "<asset>: <mesh> <triangles> tris, ..." or "ERROR ...".
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
 	static FString CreateMeshCollisionAsset(const FString& AssetPath, USkeletalMesh* PreviewMesh,
-		const TArray<USkeletalMesh*>& Sources, const TArray<FString>& SkipSlotWords, const TArray<USkeletalMesh*>& InsideOnly);
+		const TArray<USkeletalMesh*>& Sources, const TArray<FString>& SkipSlotWords, const TArray<USkeletalMesh*>& InsideOnly,
+		FVector KeepMin = FVector::ZeroVector, FVector KeepMax = FVector::ZeroVector);
 
 	/**
 	 * Create (or rebuild) the static mesh at AssetPath from the part of Source that rides Bone rigidly (vertices skinned to
@@ -201,6 +210,21 @@ public:
 	/** Apply Feel to every Chaos cloth config on Mesh (all its clothing assets). Returns a summary or "ERROR ...". */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
 	static FString ConfigureClothFeel(USkeletalMesh* Mesh, const FOpenStanceClothFeel& Feel);
+
+	/**
+	 * Give Mesh a simulation proxy: LOD 1, LOD 0 reduced to about TargetVerts vertices (any LOD past 0 is replaced). While it
+	 * exists, SetupSectionClothRules simulates a big section's LOD 1 copy and skins the drawn LOD 0 section to it (mesh to
+	 * mesh), and CreateMeshCollisionAsset builds its colliders from LOD 1. Simulating every drawn vertex of the dobok
+	 * (about 30,000 particles a garment against 40,000 to 60,000 collider triangles) cost about 150 ms a frame for two
+	 * fighters. Remove the proxy (RemoveClothProxyLod) once the cloth and colliders are built: they keep their own copies.
+	 * Returns "<lod0 verts> -> <lod1 verts> verts, sections ..." or "ERROR ...".
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
+	static FString BuildClothProxyLod(USkeletalMesh* Mesh, int32 TargetVerts);
+
+	/** Remove every LOD past 0 (the simulation proxy). Returns the LOD count left. */
+	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")
+	static int32 RemoveClothProxyLod(USkeletalMesh* Mesh);
 
 	/** Remove cloth from every section of LOD 0. */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Cloth")

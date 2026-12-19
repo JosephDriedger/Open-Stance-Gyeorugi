@@ -53,7 +53,7 @@ bool FOpenStanceCreatedFighterTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("there are hair colours"), GetHairColours().Num() >= 6);
 	TestTrue(TEXT("there are eye colours"), GetEyeColours().Num() >= 5);
 
-	const EOpenStanceBodyType Types[] = { EOpenStanceBodyType::Compact, EOpenStanceBodyType::LeanTall, EOpenStanceBodyType::Stocky, EOpenStanceBodyType::Tall };
+	const EOpenStanceBodyType Types[] = { EOpenStanceBodyType::Compact, EOpenStanceBodyType::LeanTall, EOpenStanceBodyType::Stocky, EOpenStanceBodyType::Tall, EOpenStanceBodyType::Medium };
 	int32 Case = 0;
 	for (const EOpenStanceBodyType Type : Types)
 	{

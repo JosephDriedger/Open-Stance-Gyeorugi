@@ -90,6 +90,9 @@ const FOpenStanceLoadedSfx& UOpenStanceAudioSettings::Load(EOpenStanceSfx Cue)
 		{
 			if (USoundBase* Sound = Variant.LoadSynchronous())
 			{
+				// Rooted: the class default is in the disregard-for-GC pool, so its references are not traced, and an
+				// unrooted sound was collected under it (the GC assumption check then stopped the game at the first collection)
+				Sound->AddToRoot();
 				Entry.Sounds.Add(Sound);
 			}
 		}

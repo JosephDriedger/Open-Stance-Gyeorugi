@@ -68,6 +68,8 @@ private:
 	bool bSynced = false;
 	int32 SeenContacts = 0;
 	EOpenStanceMatchState PrevMatchState = EOpenStanceMatchState::NotStarted;
+	/** The whole seconds left when the clock was last seen, for the last-10-seconds pulse. */
+	int32 PrevClockWhole = 0;
 
 	struct FFighterSeen
 	{

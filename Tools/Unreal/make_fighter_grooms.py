@@ -73,6 +73,12 @@ STYLES = {
     "NattayaSrisuk": ("Hair_S_Pixie", "Eyebrows_M_Thin", F_LASH, 0.93, 0.06),
     "EmmaTremblay": ("Hair_S_LowPonytail", "Eyebrows_M_SlightArch", F_LASH, 0.20, 0.35),
     "YasmineElAmrani": ("Hair_S_Updo", "Eyebrows_M_Thick", F_LASH, 0.90, 0.10),
+    "MateoRossi": ("Hair_S_Clean", "Eyebrows_M_Natural", M_LASH, 0.85, 0.15),
+    "YoussefMansour": ("Hair_S_BrushCut", "Eyebrows_M_Thick", M_LASH, 0.93, 0.06),
+    "DucNguyen": ("Hair_S_Casual", "Eyebrows_M_Fine", M_LASH, 0.94, 0.05),
+    "AnaKovac": ("Hair_S_PulledBack", "Eyebrows_M_SlightArch", F_LASH, 0.55, 0.30),
+    "PriyaSharma": ("Hair_S_UpdoBraids", "Eyebrows_M_Full", F_LASH, 0.93, 0.06),
+    "FatouDiallo": ("Hair_S_Cornrows", "Eyebrows_M_Natural", F_LASH, 0.96, 0.05),
 }
 KEYS = [a for a in sys.argv[1:] if a != "quit"] or list(STYLES)
 FITS = {}

@@ -160,6 +160,17 @@ bool FOpenStanceAudioMatchEventsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("and the next round starts on one"), Rig.Count(EOpenStanceSfx::RoundStart), 2);
 	}
 
+	// The last 10 seconds: one quiet pulse a second, and none earlier in the round (GDD 1.10, MAT-07).
+	{
+		FAudioRig Rig(200.0f, 1.0f);
+		Rig.Run(1.5f);
+		Rig.Sim.SetClock(12.0f);
+		Rig.Run(1.5f);
+		TestEqual(TEXT("no pulse above 10 seconds"), Rig.Count(EOpenStanceSfx::ClockPulse), 0);
+		Rig.Run(10.0f);
+		TestEqual(TEXT("one pulse for each of the last 10 seconds"), Rig.Count(EOpenStanceSfx::ClockPulse), 10);
+	}
+
 	// A restarted match is taken in silently.
 	{
 		FAudioRig Rig;

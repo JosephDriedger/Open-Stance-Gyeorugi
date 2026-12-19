@@ -106,6 +106,7 @@ void FOpenStanceMatchAudioWatcher::Sync(const FOpenStanceMatchSim& Sim)
 		F.bDashing = Fighter.Motion.DashRemaining > 0.0f;
 		F.bSwitching = Fighter.Motion.bSwitching;
 	}
+	PrevClockWhole = FMath::CeilToInt(Sim.Match.ClockSeconds);
 	bSynced = true;
 }
 
@@ -142,6 +143,14 @@ void FOpenStanceMatchAudioWatcher::Update(const FOpenStanceMatchSim& Sim, TArray
 		}
 		PrevMatchState = State;
 	}
+
+	// The last 10 seconds of a live round: one quiet pulse as each second starts (10, 9 ... 1), and no other clock sound.
+	const int32 ClockWhole = FMath::CeilToInt(Sim.Match.ClockSeconds);
+	if (Sim.Match.IsPlayLive() && ClockWhole < PrevClockWhole && ClockWhole >= 1 && ClockWhole <= 10)
+	{
+		Add(EOpenStanceSfx::ClockPulse);
+	}
+	PrevClockWhole = ClockWhole;
 
 	// Every new contact: the impact, block, sway or foul.
 	for (int32 Index = SeenContacts; Index < Sim.Contacts.Num(); ++Index)

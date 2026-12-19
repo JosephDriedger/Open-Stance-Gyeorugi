@@ -501,4 +501,40 @@ bool FOpenStanceCombatAirborneHitTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceCombatFakeEveryMoveTest, "OpenStance.Combat.FakeEveryMove", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FOpenStanceCombatFakeEveryMoveTest::RunTest(const FString& Parameters)
+{
+	// GDD 8.6 / issue 18: LB fakes every mapped kick, jump and tornado variants included, and a fake never has an
+	// active scoring phase; the same move thrown for real does.
+	const TMap<FName, FOpenStanceMoveRow> Rows = FOpenStanceMoveData::BuildSeedRows();
+	TestTrue(TEXT("the whole move list, jumps and tornado included"), Rows.Num() >= 23);
+	for (const TPair<FName, FOpenStanceMoveRow>& Pair : Rows)
+	{
+		const FString Name = Pair.Key.ToString();
+		const float Whole = Pair.Value.StartupSeconds + Pair.Value.ActiveSeconds + Pair.Value.RecoverySeconds + 0.5f;
+
+		FCombatRig Fake;
+		if (!TestTrue(FString::Printf(TEXT("%s can be faked"), *Name), Fake.Attack(Fake.Request(*Name, true))))
+		{
+			continue;
+		}
+		bool bCouldScore = false;
+		for (float T = 0.0f; T < Whole; T += FCombatRig::Tick)
+		{
+			Fake.Run(FCombatRig::Tick);
+			bCouldScore |= Fake.Machine.CanScore(Fake.State, Fake.Match);
+		}
+		TestFalse(FString::Printf(TEXT("%s faked never scores"), *Name), bCouldScore);
+		TestFalse(FString::Printf(TEXT("%s faked has no active phase"), *Name), Fake.Entered(S::AttackActive));
+		TestEqual(FString::Printf(TEXT("%s faked ends back in movement"), *Name), Fake.State.CombatState, S::IdleMovement);
+
+		FCombatRig Real;
+		Real.Attack(Real.Request(*Name));
+		Real.Run(Whole);
+		TestTrue(FString::Printf(TEXT("%s thrown for real has its active phase"), *Name), Real.Entered(S::AttackActive));
+	}
+	return true;
+}
+
 #endif

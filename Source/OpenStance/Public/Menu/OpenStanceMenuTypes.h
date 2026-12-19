@@ -85,7 +85,9 @@ enum class EOpenStanceBodyType : uint8
 	Compact,
 	LeanTall,
 	Stocky,
-	Tall
+	Tall,
+	/** 175 cm, 68 kg: the base fighter (GDD 5.4.2). Last so saved fighters keep their values. */
+	Medium
 };
 
 UENUM(BlueprintType)
