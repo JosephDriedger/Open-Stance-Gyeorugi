@@ -2,12 +2,18 @@
 #include "Combat/OpenStanceMatchGear.h"
 #include "Combat/OpenStanceProtectorProfiles.h"
 #include "Animation/AnimSequenceBase.h"
+#if WITH_EDITOR
+#include "AnimationRuntime.h"
+#include "Rendering/SkeletalMeshLODModel.h"
+#include "Rendering/SkeletalMeshModel.h"
+#endif
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "GroomAsset.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Menu/OpenStanceCreatedFighter.h"
+#include "Menu/OpenStanceMenuContent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ConfigCacheIni.h"
 #include "UObject/StrongObjectPtr.h"
@@ -66,12 +72,16 @@ bool FOpenStanceCreatedFighterTest::RunTest(const FString& Parameters)
 			FOpenStanceFighterAppearance Look;
 			Look.Sex = Sex;
 			Look.BodyType = Type;
-			Look.Style = static_cast<EOpenStanceFightingStyle>(Case % 3);
+			Look.Style = OpenStanceMenuContent::GetFightingStyles()[Case % OpenStanceMenuContent::GetFightingStyles().Num()];
 			Look.FaceIndex = Case % 3;
 			Look.SkinIndex = (Case * 3) % GetSkins().Num();
 			Look.HairStyleIndex = (Case * 5) % GetHairStyles().Num();
 			Look.HairIndex = Case % GetHairColours().Num();
 			Look.EyeIndex = Case % GetEyeColours().Num();
+			Look.RightEyeIndex = Case % 2 ? (Look.EyeIndex + 2) % GetEyeColours().Num() : INDEX_NONE;
+			Look.CountryCode = OpenStanceMenuContent::GetNations()[(Case * 3) % OpenStanceMenuContent::GetNations().Num()].Code;
+			Look.LeadLeg = Case % 2 ? EOpenStanceStance::LeftLead : EOpenStanceStance::RightLead;
+			Look.StartingGuard = static_cast<EOpenStanceGuard>(Case % 4);
 			const FString Name = FString::Printf(TEXT("Test Fighter %d"), Case);
 			++Case;
 
@@ -87,7 +97,9 @@ bool FOpenStanceCreatedFighterTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("name"), LoadedName, Name);
 			TestTrue(*FString::Printf(TEXT("%s look comes back unchanged"), *Build), Loaded.Sex == Look.Sex && Loaded.BodyType == Look.BodyType
 				&& Loaded.Style == Look.Style && Loaded.FaceIndex == Look.FaceIndex && Loaded.SkinIndex == Look.SkinIndex
-				&& Loaded.HairStyleIndex == Look.HairStyleIndex && Loaded.HairIndex == Look.HairIndex && Loaded.EyeIndex == Look.EyeIndex);
+				&& Loaded.HairStyleIndex == Look.HairStyleIndex && Loaded.HairIndex == Look.HairIndex && Loaded.EyeIndex == Look.EyeIndex
+				&& Loaded.RightEyeIndex == Look.RightEyeIndex && Loaded.CountryCode == Look.CountryCode && Loaded.LeadLeg == Look.LeadLeg
+				&& Loaded.StartingGuard == Look.StartingGuard);
 
 			// Into a match, on either side
 			TStrongObjectPtr<UOpenStanceCombatDebugSubsystem> Combat(NewObject<UOpenStanceCombatDebugSubsystem>());
@@ -104,6 +116,8 @@ bool FOpenStanceCreatedFighterTest::RunTest(const FString& Parameters)
 				}
 				TestEqual(TEXT("match name"), Profile.Name, Name);
 				TestTrue(*FString::Printf(TEXT("%s keeps its build and style"), *Build), Profile.BodyType == Type && Profile.Sex == Sex && Profile.Style == Look.Style);
+				TestEqual(TEXT("and its nation"), Profile.CountryCode, Look.CountryCode);
+				TestTrue(TEXT("and its lead leg and guard"), MatchLook && MatchLook->LeadLeg == Look.LeadLeg && MatchLook->StartingGuard == Look.StartingGuard);
 				TestEqual(*FString::Printf(TEXT("%s fights with its chosen face"), *Build), Key, Faces[Look.FaceIndex]);
 				TestTrue(TEXT("match carries the look"), MatchLook && MatchLook->SkinIndex == Look.SkinIndex && MatchLook->HairIndex == Look.HairIndex);
 				TestNotNull(*FString::Printf(TEXT("%s protector fit"), *Build), OpenStanceProtectorProfiles::Find(Build));
@@ -130,13 +144,53 @@ bool FOpenStanceCreatedFighterTest::RunTest(const FString& Parameters)
 				const FString SkinKey = GetSkins()[Look.SkinIndex].Key;
 				const UMaterialInterface* Skin = Component->GetMaterial(Component->GetMaterialIndex(TEXT("M_GrayTexture_Body")));
 				TestTrue(*FString::Printf(TEXT("%s wears %s's skin"), *Key, *SkinKey), Skin && Skin->GetName().Contains(SkinKey));
-				for (const TCHAR* EyeSlot : { TEXT("M_GrayTexture_Eyes"), TEXT("M_GrayTexture_Eyes_4") })
+#if WITH_EDITOR
+				// The left eye's slot is the fighter's own left eye: its geometry lies further toward the left clavicle than the
+				// right eye's slot does.
+				const FReferenceSkeleton& Skeleton = Body->GetRefSkeleton();
+				const int32 LeftBone = Skeleton.FindBoneIndex(TEXT("clavicle_l"));
+				const int32 RightBone = Skeleton.FindBoneIndex(TEXT("clavicle_r"));
+				const FSkeletalMeshModel* Imported = Body->GetImportedModel();
+				const auto SlotCentre = [Imported](int32 Slot, int32& Count)
 				{
-					const UMaterialInstanceDynamic* Eye = Cast<UMaterialInstanceDynamic>(Component->GetMaterial(Component->GetMaterialIndex(EyeSlot)));
+					FVector Sum = FVector::ZeroVector;
+					Count = 0;
+					for (const FSkelMeshSection& Section : Imported->LODModels[0].Sections)
+					{
+						if (Section.MaterialIndex == Slot)
+						{
+							for (const FSoftSkinVertex& Vertex : Section.SoftVertices)
+							{
+								Sum += FVector(Vertex.Position);
+								++Count;
+							}
+						}
+					}
+					return Count > 0 ? Sum / Count : FVector::ZeroVector;
+				};
+				if (TestTrue(*FString::Printf(TEXT("%s has clavicles and its source model"), *Key), LeftBone != INDEX_NONE && RightBone != INDEX_NONE
+					&& Imported && Imported->LODModels.Num() > 0))
+				{
+					const FVector ToLeft = (FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, LeftBone).GetLocation()
+						- FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, RightBone).GetLocation()).GetSafeNormal();
+					int32 LeftCount = 0, RightCount = 0;
+					const FVector LeftEye = SlotCentre(Component->GetMaterialIndex(TEXT("M_GrayTexture_Eyes")), LeftCount);
+					const FVector RightEye = SlotCentre(Component->GetMaterialIndex(TEXT("M_GrayTexture_Eyes_4")), RightCount);
+					const double Apart = FVector::DotProduct(LeftEye - RightEye, ToLeft);
+					TestTrue(*FString::Printf(TEXT("%s: the left eye's slot is on the fighter's left (%.1f cm left of the right eye's)"), *Key, Apart),
+						LeftCount > 0 && RightCount > 0 && Apart > 3.0);
+				}
+
+#endif
+				// Each eye its own iris (GDD 10.1): the left eye's slot, then the right's.
+				const TPair<const TCHAR*, bool> EyeSlots[] = { { TEXT("M_GrayTexture_Eyes"), false }, { TEXT("M_GrayTexture_Eyes_4"), true } };
+				for (const TPair<const TCHAR*, bool>& EyeSlot : EyeSlots)
+				{
+					const UMaterialInstanceDynamic* Eye = Cast<UMaterialInstanceDynamic>(Component->GetMaterial(Component->GetMaterialIndex(EyeSlot.Key)));
 					float Hue = -1.0f;
-					TestTrue(*FString::Printf(TEXT("%s %s has the look's iris"), *Key, EyeSlot),
+					TestTrue(*FString::Printf(TEXT("%s %s has the look's iris"), *Key, EyeSlot.Key),
 						Eye && Eye->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Iris Primary Color Hue")), Hue)
-						&& FMath::IsNearlyEqual(Hue, GetEyeColours()[Look.EyeIndex].PrimaryU));
+						&& FMath::IsNearlyEqual(Hue, GetEyeColours()[GetEyeIndex(Look, EyeSlot.Value)].PrimaryU));
 				}
 			}
 			const FHairStyle& Style = GetHairStyles()[Look.HairStyleIndex];

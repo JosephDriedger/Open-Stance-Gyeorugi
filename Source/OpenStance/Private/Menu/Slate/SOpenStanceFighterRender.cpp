@@ -15,6 +15,7 @@ void SOpenStanceFighterRender::Construct(const FArguments& InArgs)
 	PortraitKey = InArgs._PortraitKey;
 	CreatedLook = InArgs._CreatedLook;
 	Side = InArgs._Side;
+	BeltRank = InArgs._BeltRank;
 	UWorld* World = InArgs._World.Get();
 	if (World && !World->IsNetMode(NM_DedicatedServer) && FApp::CanEverRender())
 	{
@@ -71,7 +72,7 @@ void SOpenStanceFighterRender::ShowFighter()
 	const TOptional<FOpenStanceFighterAppearance> Look = CreatedLook.Get();
 	if (Look.IsSet())
 	{
-		Studio->SetCreatedFighter(Look.GetValue(), Side.Get());
+		Studio->SetCreatedFighter(Look.GetValue(), Side.Get(), BeltRank.Get());
 	}
 	else
 	{

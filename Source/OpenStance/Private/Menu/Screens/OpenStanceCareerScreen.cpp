@@ -5,6 +5,8 @@
 #include "Menu/OpenStanceMenuTheme.h"
 #include "Menu/Slate/SOpenStanceFrame.h"
 #include "Menu/Slate/SOpenStanceItems.h"
+#include "Career/OpenStanceProgression.h"
+#include "Save/OpenStanceSaveSubsystem.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
@@ -68,6 +70,22 @@ namespace
 	}
 }
 
+FReply UOpenStanceCareerScreen::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	const FKey Key = InKeyEvent.GetKey();
+	if (Key == EKeys::Gamepad_FaceButton_Top || Key == EKeys::Y)
+	{
+		UOpenStanceMenuSubsystem* Menu = GetMenu();
+		UOpenStanceSaveSubsystem* Saves = Menu ? Menu->GetSaves() : nullptr;
+		if (Saves && Saves->EndCareerWeek())
+		{
+			Menu->ReplaceScreen(EOpenStanceMenuScreen::Career);   // shows the new week
+		}
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
 TArray<FOpenStanceHint> UOpenStanceCareerScreen::GetHints() const
 {
 	return
@@ -82,6 +100,26 @@ TSharedRef<SWidget> UOpenStanceCareerScreen::BuildContent()
 {
 	const UOpenStanceMenuSubsystem* Menu = GetMenu();
 	const FString Name = Menu ? Menu->GetSession().CareerName : FString(TEXT("Jae-won Choi"));
+
+	// The open Career's fighter: rank, overall rating, level and week (Save/OpenStanceSaveData.h).
+	const UOpenStanceSaveSubsystem* Saves = Menu ? Menu->GetSaves() : nullptr;
+	const UOpenStanceCareerSave* Career = Saves ? Saves->GetCareer() : nullptr;
+	const FString Rank = OpenStanceProgression::RankName(Career ? Career->Progress.Rank : EOpenStanceRank::White);
+	const int32 Overall = OpenStanceProgression::Overall(Career ? Career->GetRatings() : OpenStanceProgression::StartingRatings(
+		Menu ? Menu->GetSession().CareerAppearance.BodyType : EOpenStanceBodyType::Medium, Menu ? Menu->GetSession().CareerAppearance.Style : EOpenStanceFightingStyle::Counter));
+	const int32 Level = Career ? Career->Progress.Level : 1;
+	const int32 IntoLevel = Career ? Career->Progress.TotalXP - OpenStanceProgression::TotalXPForLevel(Level) : 0;
+	const int32 LevelSpan = OpenStanceProgression::XPToNextLevel(Level);
+	const float LevelFraction = LevelSpan > 0 ? FMath::Clamp(static_cast<float>(IntoLevel) / LevelSpan, 0.0f, 1.0f) : 1.0f;
+	const int32 Season = Career ? Career->Career.Season : 1;
+	const int32 Week = Career ? Career->Career.Week : 1;
+	FString Initials;
+	TArray<FString> Words;
+	Name.ParseIntoArrayWS(Words);
+	for (int32 Index = 0; Index < FMath::Min(2, Words.Num()); ++Index)
+	{
+		Initials += Words[Index].Left(1).ToUpper();
+	}
 
 	const auto Open = [this](EOpenStanceMenuScreen Screen)
 	{
@@ -102,17 +140,29 @@ TSharedRef<SWidget> UOpenStanceCareerScreen::BuildContent()
 		{
 			FirstItem = Item;
 		}
-		Actions->AddSlot().AutoHeight().Padding(0.0f, U(0.8f), 0.0f, 0.0f)
+		Actions->AddSlot().AutoHeight().Padding(0.0f, U(0.55f), 0.0f, 0.0f)
 		[
 			Item
 		];
 	};
-	AddAction(SNew(SOpenStanceOption).Label(TEXT("Training Slots")));
-	AddAction(SNew(SOpenStanceOption).Label(TEXT("Enter Event")).Small(TEXT("City Open")));
-	AddAction(SNew(SOpenStanceOption).Label(TEXT("Grading")));
-	AddAction(SNew(SOpenStanceOption).Label(TEXT("Post-Match Review")));
-	AddAction(SNew(SOpenStanceOption).Label(TEXT("Fighter Creator")).Small(TEXT("Look and Gear")).OnPressed(Open(EOpenStanceMenuScreen::Customize)));
-	AddAction(SNew(SOpenStanceOption).Label(TEXT("Long-Term Career")).TagWidget(FutureTag()).OnPressed(Open(EOpenStanceMenuScreen::LongTerm)));
+	// A friendly with a club mate (GDD 4.3) at the club, in the fighter's own dobok and look, for XP (GDD 5.1).
+	// Seven actions fit above the hint bar with a little less padding than an option's default.
+	const FMargin ActionPadding(U(1.6f), U(0.8f));
+	AddAction(SNew(SOpenStanceOption).Padding(ActionPadding).Label(TEXT("Club Sparring")).Small(OpenStanceMenuContent::GetCareerVenue(1))
+		.Locked(!Career)
+		.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (UOpenStanceMenuSubsystem* MenuSubsystem = GetMenu())
+			{
+				MenuSubsystem->StartCareerBout(1, TEXT("Club Sparring"));
+			}
+		})));
+	AddAction(SNew(SOpenStanceOption).Padding(ActionPadding).Label(TEXT("Training Slots")));
+	AddAction(SNew(SOpenStanceOption).Padding(ActionPadding).Label(TEXT("Enter Event")).Small(TEXT("City Open")));
+	AddAction(SNew(SOpenStanceOption).Padding(ActionPadding).Label(TEXT("Grading")));
+	AddAction(SNew(SOpenStanceOption).Padding(ActionPadding).Label(TEXT("Post-Match Review")));
+	AddAction(SNew(SOpenStanceOption).Padding(ActionPadding).Label(TEXT("Fighter Creator")).Small(TEXT("Look and Gear")).OnPressed(Open(EOpenStanceMenuScreen::Customize)));
+	AddAction(SNew(SOpenStanceOption).Padding(ActionPadding).Label(TEXT("Long-Term Career")).TagWidget(FutureTag()).OnPressed(Open(EOpenStanceMenuScreen::LongTerm)));
 	SetDefaultFocus(FirstItem);
 
 	const TArray<FWeek> Weeks =
@@ -126,7 +176,8 @@ TSharedRef<SWidget> UOpenStanceCareerScreen::BuildContent()
 		{ TEXT("Wk 7"), EWeekKind::Training, TEXT("Counter Drills") },
 		{ TEXT("Wk 8"), EWeekKind::Event, TEXT("Regional Cup") }
 	};
-	const int32 CurrentWeek = 2;
+	// The sample calendar until the Career calendar arrives (issue #31): the current week on its eight-week strip.
+	const int32 CurrentWeek = (Week - 1) % Weeks.Num();
 
 	TSharedRef<SVerticalBox> Calendar = SNew(SVerticalBox);
 	for (int32 Row = 0; Row < 2; ++Row)
@@ -167,12 +218,19 @@ TSharedRef<SWidget> UOpenStanceCareerScreen::BuildContent()
 							[
 								SNew(SHorizontalBox)
 								+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, U(0.8f), 0.0f)[Tag(TEXT("Your Fighter"))]
-								+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, U(0.8f), 0.0f)[Tag(TEXT("Green Belt"))]
-								+ SHorizontalBox::Slot().AutoWidth()[Tag(TEXT("OVR 74"))]
+								+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, U(0.8f), 0.0f)[Tag(Rank)]
+								+ SHorizontalBox::Slot().AutoWidth()[Tag(FString::Printf(TEXT("OVR %d"), Overall))]
 							]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, U(0.7f), 0.0f, 0.0f)
 							[
-								StatRow(TEXT("Season"), Bar(0.35f, Palette::Ok), TEXT("3/8"))
+								StatRow(FString::Printf(TEXT("Level %d"), Level), Bar(LevelFraction, Palette::Ok),
+									LevelSpan > 0 ? FString::Printf(TEXT("%d%%"), FMath::FloorToInt(LevelFraction * 100.0f)) : FString(TEXT("Max")))
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, U(0.5f), 0.0f, 0.0f)
+							[
+								Paragraph(LevelSpan > 0
+									? FString::Printf(TEXT("Season %d · Week %d · %d XP to level %d"), Season, Week, LevelSpan - IntoLevel, Level + 1)
+									: FString::Printf(TEXT("Season %d · Week %d"), Season, Week), 1.0f, Palette::Mute)
 							])
 					]
 					+ SVerticalBox::Slot().AutoHeight()
@@ -202,6 +260,6 @@ TSharedRef<SWidget> UOpenStanceCareerScreen::BuildContent()
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top)
 		[
-			PlayerBar(Name, TEXT("Your Fighter · Green Belt · OVR 74"), TEXT("JC"))
+			PlayerBar(Name, FString::Printf(TEXT("Your Fighter · %s · OVR %d"), *Rank, Overall), Initials)
 		];
 }

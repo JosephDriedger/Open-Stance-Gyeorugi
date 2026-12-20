@@ -1,5 +1,6 @@
 #include "Menu/Screens/OpenStanceResultsScreen.h"
 
+#include "Career/OpenStanceProgression.h"
 #include "Menu/OpenStanceMatchModel.h"
 #include "Menu/OpenStanceMenuSubsystem.h"
 #include "Menu/OpenStanceMenuTheme.h"
@@ -109,14 +110,52 @@ TSharedRef<SWidget> UOpenStanceResultsScreen::BuildContent()
 		];
 	}
 
+	// A Career bout: the XP the created fighter earned (GDD 5.1), then back to the Career hub.
+	const bool bCareerBout = Menu->GetSession().Mode == EOpenStanceMatchMode::Career && Menu->GetSession().CareerBoutTier > 0;
+	TSharedRef<SWidget> CareerCard = SNullWidget::NullWidget;
+	if (bCareerBout)
+	{
+		const OpenStanceProgression::FMatchXP& XP = Menu->GetLastCareerBoutXP();
+		const int32 Levels = Menu->GetLastCareerBoutLevels();
+		TSharedRef<SVerticalBox> XPRows = SNew(SVerticalBox);
+		const TPair<const TCHAR*, int32> Parts[] =
+		{
+			{ TEXT("Result"), XP.Result }, { TEXT("Rounds won"), XP.Rounds }, { TEXT("Technique variety"), XP.Variety }, { TEXT("Clean match"), XP.Clean }
+		};
+		for (const TPair<const TCHAR*, int32>& Part : Parts)
+		{
+			XPRows->AddSlot().AutoHeight().Padding(0.0f, XPRows->NumSlots() == 0 ? 0.0f : U(0.5f), 0.0f, 0.0f)
+			[
+				StatRow(Part.Key, SNullWidget::NullWidget, FString::Printf(TEXT("+%d"), Part.Value))
+			];
+		}
+		XPRows->AddSlot().AutoHeight().Padding(0.0f, U(0.7f), 0.0f, 0.0f)
+		[
+			StatRow(TEXT("Total"), SNullWidget::NullWidget, FString::Printf(TEXT("%d XP"), XP.Total()))
+		];
+		if (Levels > 0)
+		{
+			XPRows->AddSlot().AutoHeight().Padding(0.0f, U(0.5f), 0.0f, 0.0f)
+			[
+				MakeText(FString::Printf(TEXT("Level up: %d more points to spend"), Levels * OpenStanceProgression::PointsPerLevel), { EFont::BodyMedium, 1.05f },
+					Palette::Ok)
+			];
+		}
+		CareerCard = Card(FString::Printf(TEXT("Career XP · %s"), *Menu->GetSession().CareerBoutEvent), XPRows, Palette::Ok);
+	}
+
 	// In a tournament the next step is the bracket, which shows the result and the next pairing
 	const bool bTournament = Menu->GetSession().Mode == EOpenStanceMatchMode::Tournament;
 	TSharedRef<SOpenStanceOption> Rematch = SNew(SOpenStanceOption)
-		.Label(bTournament ? TEXT("View Bracket") : TEXT("Rematch"))
+		.Label(bCareerBout ? TEXT("Continue") : bTournament ? TEXT("View Bracket") : TEXT("Rematch"))
 		.FontSize(1.6f)
-		.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [Menu, bTournament]()
+		.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [Menu, bTournament, bCareerBout]()
 		{
-			if (bTournament)
+			if (bCareerBout)
+			{
+				Menu->ReturnToCareer();
+			}
+			else if (bTournament)
 			{
 				Menu->ShowScreen(EOpenStanceMenuScreen::Bracket);
 			}
@@ -148,6 +187,10 @@ TSharedRef<SWidget> UOpenStanceResultsScreen::BuildContent()
 					[
 						Card(TEXT("Round Scores"), RoundRows)
 					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, bCareerBout ? U(0.8f) : 0.0f, 0.0f, 0.0f)
+					[
+						CareerCard
+					]
 				]
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(U(2.4f), 0.0f, 0.0f, 0.0f)
@@ -170,9 +213,10 @@ TSharedRef<SWidget> UOpenStanceResultsScreen::BuildContent()
 						[
 							Rematch
 						]
-						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(U(0.8f), 0.0f, 0.0f, 0.0f)
+						+ SHorizontalBox::Slot().FillWidth(bCareerBout ? 0.0f : 1.0f).Padding(bCareerBout ? 0.0f : U(0.8f), 0.0f, 0.0f, 0.0f)
 						[
 							SNew(SOpenStanceOption)
+							.Visibility(bCareerBout ? EVisibility::Collapsed : EVisibility::Visible)
 							.Label(TEXT("Change Fighters"))
 							.FontSize(1.6f)
 							.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [Menu]()

@@ -48,6 +48,7 @@
 #include "Menu/OpenStanceMenuContent.h"
 #include "Menu/OpenStanceMenuSubsystem.h"
 #include "Menu/Screens/OpenStanceVersusScreen.h"
+#include "Save/OpenStanceSaveSubsystem.h"
 #include "Menu/OpenStanceUserSettings.h"
 #include "AnimationRuntime.h"
 #include "GroomAsset.h"
@@ -608,12 +609,32 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 	// Each fighter scores on its own build's chest protector and stands at that build's height (the match bodies'
 	// measured shells, OpenStanceProtectorProfiles), the same build BuildBodies shows.
 	{
+		// A Career bout is not under Equal Terms (GDD 5.6): the created fighter brings its own ratings, for the attributes the
+		// match simulation uses; its opponent fights at the Equal Terms value of 70.
+		const UOpenStanceMenuSubsystem* CareerMenu = bPlayingProof || bShowcase ? nullptr : GetMenu();
+		const UOpenStanceSaveSubsystem* Saves = UOpenStanceSaveSubsystem::Get(this);
+		const UOpenStanceCareerSave* Career = CareerMenu && CareerMenu->GetSession().Mode == EOpenStanceMatchMode::Career && Saves ? Saves->GetCareer() : nullptr;
+		if (Career)
+		{
+			Sim.bEqualTerms = false;
+		}
 		for (int32 Fighter = 0; Fighter < 2; ++Fighter)
 		{
 			FOpenStanceFighterProfile Profile;
 			FString Key;
 			const FOpenStanceFighterAppearance* Look = nullptr;
-			Sim.Fighters[Fighter].Protector = ResolveFighter(Fighter, Profile, Key, Look) ? OpenStanceProtectorProfiles::Find(MatchBuildKey(Profile)) : nullptr;
+			const bool bResolved = ResolveFighter(Fighter, Profile, Key, Look);
+			Sim.Fighters[Fighter].Protector = bResolved ? OpenStanceProtectorProfiles::Find(MatchBuildKey(Profile)) : nullptr;
+			// The created fighter starts in its own lead leg and guard (GDD 10.1 Defaults); premade fighters in right lead, high guard.
+			Sim.Fighters[Fighter].StartStance = bResolved && Look ? Look->LeadLeg : EOpenStanceStance::RightLead;
+			Sim.Fighters[Fighter].StartGuard = bResolved && Look ? Look->StartingGuard : EOpenStanceGuard::High;
+			const FOpenStanceAttributeSet Ratings = Career && Look ? Career->GetRatings() : FOpenStanceAttributeSet();
+			const auto Rating = [&Ratings, Career, Look](EOpenStanceAttribute Attribute) { return Career && Look ? Ratings[Attribute] : 70; };
+			Sim.Fighters[Fighter].PowerAttribute = Rating(EOpenStanceAttribute::Power);
+			Sim.Fighters[Fighter].FlexibilityAttribute = Rating(EOpenStanceAttribute::Flexibility);
+			Sim.Fighters[Fighter].ComposureAttribute = Rating(EOpenStanceAttribute::Composure);
+			Sim.Fighters[Fighter].StaminaAttribute = Rating(EOpenStanceAttribute::Stamina);
+			Sim.Fighters[Fighter].RecoveryAttribute = Rating(EOpenStanceAttribute::Recovery);
 		}
 	}
 	SetUpAIFighters();
@@ -932,14 +953,30 @@ bool UOpenStanceCombatDebugSubsystem::BuildFighterMeshes()
 			// Worn in order, each over the last: trousers, jacket (skirt and collar), belt, then the gear; Hong wears the red
 			// protector and helmet. The cloth on each (setup_fighter_pieces.py) collides with the pieces under it.
 			static const TCHAR* const Garments[] = { TEXT("Trousers"), TEXT("Jacket"), TEXT("Belt") };
+			USkeletalMeshComponent* WornJacket = nullptr;
+			USkeletalMeshComponent* WornBelt = nullptr;
 			for (const TCHAR* Part : Garments)
 			{
 				const FString Name = FString::Printf(TEXT("SK_Dobok_%s_%s"), *Build, Part);
 				USkeletalMesh* Garment = LoadObject<USkeletalMesh>(nullptr,
 					*FString::Printf(TEXT("/Game/Characters/Fighters/Pieces/Dobok/%s/%s.%s"), *Build, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
-				Follower(Garment, *FString::Printf(TEXT("Fighter%s"), Part));
+				USkeletalMeshComponent* Clothing = Follower(Garment, *FString::Printf(TEXT("Fighter%s"), Part));
+				if (FCString::Strcmp(Part, TEXT("Jacket")) == 0)
+				{
+					WornJacket = Clothing;
+				}
+				else if (FCString::Strcmp(Part, TEXT("Belt")) == 0)
+				{
+					WornBelt = Clothing;
+				}
 				UE_LOG(LogOpenStanceCombat, Display, TEXT("FighterPiece %s %s %s %s"), Fighter == 0 ? TEXT("Chung") : TEXT("Hong"), *Key, Part,
 					Garment ? *Garment->GetPathName() : TEXT("missing"));
+			}
+			// The created Career fighter wears the belt and collar it has earned (GDD 5.3); premade fighters their black belts.
+			const UOpenStanceSaveSubsystem* RankSaves = FighterLook ? UOpenStanceSaveSubsystem::Get(this) : nullptr;
+			if (const UOpenStanceCareerSave* RankCareer = RankSaves ? RankSaves->GetCareer() : nullptr)
+			{
+				OpenStanceCreatedFighter::ApplyRank(WornJacket, WornBelt, RankCareer->Progress.Rank);
 			}
 			static const TCHAR* const GearParts[] = { TEXT("Protector"), TEXT("Helmet"), TEXT("Gloves"), TEXT("FootGuards") };
 			for (const TCHAR* Part : GearParts)

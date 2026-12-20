@@ -22,6 +22,7 @@ public:
 		: _BodyType(EOpenStanceBodyType::Compact)
 		, _Sex(EOpenStanceSex::Male)
 		, _Side(EOpenStanceSide::Chung)
+		, _BeltRank(EOpenStanceRank::White)
 		, _FaceLeft(false)
 	{
 	}
@@ -33,6 +34,8 @@ public:
 		SLATE_ATTRIBUTE(TOptional<FOpenStanceFighterAppearance>, CreatedLook)
 		/** The side whose gear colour a created fighter previews in. */
 		SLATE_ATTRIBUTE(EOpenStanceSide, Side)
+		/** The rank whose belt and collar a created fighter wears. */
+		SLATE_ATTRIBUTE(EOpenStanceRank, BeltRank)
 		/** Turn toward the left of the screen (the right-hand, Hong, panel). */
 		SLATE_ARGUMENT(bool, FaceLeft)
 		/** The world the studio is built in (the screen's). */
@@ -51,6 +54,7 @@ private:
 	TAttribute<FString> PortraitKey;
 	TAttribute<TOptional<FOpenStanceFighterAppearance>> CreatedLook;
 	TAttribute<EOpenStanceSide> Side;
+	TAttribute<EOpenStanceRank> BeltRank;
 
 	/** Shows what the attributes say now. */
 	void ShowFighter();

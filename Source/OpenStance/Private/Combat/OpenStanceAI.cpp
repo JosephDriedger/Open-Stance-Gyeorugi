@@ -341,6 +341,7 @@ EOpenStanceAIStyle FOpenStanceAIOpponent::FromFightingStyle(EOpenStanceFightingS
 	case EOpenStanceFightingStyle::Counter: return EOpenStanceAIStyle::Counter;
 	case EOpenStanceFightingStyle::Kicker: return EOpenStanceAIStyle::HeadKicker;
 	case EOpenStanceFightingStyle::Pressure: return EOpenStanceAIStyle::Pressure;
+	case EOpenStanceFightingStyle::CutKicker: return EOpenStanceAIStyle::CutKicker;
 	default: return EOpenStanceAIStyle::AllRounder;
 	}
 }

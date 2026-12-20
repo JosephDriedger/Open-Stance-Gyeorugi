@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/OpenStanceCombatTypes.h"
 #include "OpenStanceMenuTypes.generated.h"
 
 /**
@@ -35,7 +36,9 @@ enum class EOpenStanceMenuScreen : uint8
 	RefereeSetup,
 	RefereeMatch,
 	RefereeGrade,
-	SpectatorSetup
+	SpectatorSetup,
+	/** The three Career slots, before the Career hub (GDD 7.8). */
+	CareerSlots
 };
 
 /** Which mode the player entered from the Play hub. Decides what follows fighter select and the results page. */
@@ -90,12 +93,20 @@ enum class EOpenStanceBodyType : uint8
 	Medium
 };
 
+/**
+ * The five fighting styles (GDD 5.4.3). Append only: saved fighters keep their values, so the creator lists them in the
+ * GDD's order (OpenStanceMenuContent::GetFightingStyles) rather than the enum's.
+ */
 UENUM(BlueprintType)
 enum class EOpenStanceFightingStyle : uint8
 {
 	Counter,
+	/** The head-kick specialist. */
 	Kicker,
-	Pressure
+	Pressure,
+	AllRounder,
+	/** The cut-kick blocker. */
+	CutKicker
 };
 
 /** A premade fighter for Sparring and Tournament. The created fighter is Career only. */
@@ -129,8 +140,9 @@ struct OPENSTANCE_API FOpenStanceFighterProfile
 };
 
 /**
- * Look of the Career fighter. Colour rules (Docs/Character_Customization.md): skin, hair and eyes are natural
- * presets only, and the protector and helmet are only Chung blue or Hong red. Appearance never changes attributes.
+ * The Career fighter's Fighter Creator choices (GDD 10.1) apart from the name: the look, the build and style, the nation
+ * printed on the dobok and the starting defaults. Colour rules (Docs/Character_Customization.md): skin, hair and eyes are
+ * natural presets only, and the protector and helmet are only Chung blue or Hong red. Appearance never changes attributes.
  */
 USTRUCT(BlueprintType)
 struct OPENSTANCE_API FOpenStanceFighterAppearance
@@ -162,9 +174,25 @@ struct OPENSTANCE_API FOpenStanceFighterAppearance
 	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
 	int32 HairIndex = 0;
 
-	/** Index into OpenStanceCreatedFighter::GetEyeColours (natural iris colours only). */
+	/** Index into OpenStanceCreatedFighter::GetEyeColours (natural iris colours only): the left eye, and the right too. */
 	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
 	int32 EyeIndex = 0;
+
+	/** The right eye's own colour (GDD 10.1: iris colour per eye); INDEX_NONE matches the left eye. */
+	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
+	int32 RightEyeIndex = INDEX_NONE;
+
+	/** The nation, by the three-letter code printed on the dobok's back with the name (OpenStanceMenuContent::GetNations). */
+	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
+	FString CountryCode = TEXT("KOR");
+
+	/** The lead leg the fighter starts a match with (GDD 10.1 Defaults: the starting state only). */
+	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
+	EOpenStanceStance LeadLeg = EOpenStanceStance::RightLead;
+
+	/** The guard the fighter starts a match in (GDD 8.7, 10.1). */
+	UPROPERTY(BlueprintReadWrite, Category = "Open Stance|Menu")
+	EOpenStanceGuard StartingGuard = EOpenStanceGuard::High;
 
 	/**
 	 * Preview with the protective gear on or the plain dobok. Not part of the look: the gear's colour is the side the
@@ -248,6 +276,8 @@ struct FOpenStanceMenuSession
 	int32 MainHubIndex = 0;
 	int32 OptionsTabIndex = 0;
 	int32 ControlsTabIndex = 0;
+	/** The Fighter Creator's tab: 0 Fighter, 1 Look. */
+	int32 CreatorTabIndex = 0;
 
 	FString CareerName = TEXT("Jae-won Choi");
 	FOpenStanceFighterAppearance CareerAppearance;
@@ -257,7 +287,11 @@ struct FOpenStanceMenuSession
 
 	/**
 	 * The side the created Career fighter fights on in the next match instead of the premade fighter picked there
-	 * (-1: none). Set by the creator's "Spar as This Fighter".
+	 * (-1: none). Set for a Career bout (UOpenStanceMenuSubsystem::StartCareerBout).
 	 */
 	int32 CreatedFighterSide = -1;
+
+	/** The Career event the bout being played belongs to: its tier (1-6) and name, for the record (0: not a Career bout). */
+	int32 CareerBoutTier = 0;
+	FString CareerBoutEvent;
 };

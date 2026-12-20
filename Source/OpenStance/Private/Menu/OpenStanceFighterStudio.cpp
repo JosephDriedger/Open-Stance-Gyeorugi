@@ -296,7 +296,7 @@ void UOpenStanceFighterStudio::ShowPiecesFighter(USkeletalMesh* Mesh, const FStr
 	UpdateShowList();
 }
 
-void UOpenStanceFighterStudio::SetCreatedFighter(const FOpenStanceFighterAppearance& InLook, EOpenStanceSide Side)
+void UOpenStanceFighterStudio::SetCreatedFighter(const FOpenStanceFighterAppearance& InLook, EOpenStanceSide Side, EOpenStanceRank Rank)
 {
 	if (!Body || !Actor)
 	{
@@ -305,8 +305,9 @@ void UOpenStanceFighterStudio::SetCreatedFighter(const FOpenStanceFighterAppeara
 	FOpenStanceFighterAppearance Look = InLook;
 	OpenStanceCreatedFighter::Clamp(Look);
 	const FString Key = OpenStanceCreatedFighter::GetFaceKey(Look);
-	const FString Signature = FString::Printf(TEXT("%s|%d|%d|%d|%d|%d|%d|%d"), *Key, Look.SkinIndex, Look.EyeIndex, Look.HairIndex,
-		Look.HairStyleIndex, Look.bGearOn ? 1 : 0, static_cast<int32>(Side), static_cast<int32>(Look.Style));
+	const FString Signature = FString::Printf(TEXT("%s|%d|%d|%d|%d|%d|%d|%d|%d|%d"), *Key, Look.SkinIndex, Look.EyeIndex,
+		OpenStanceCreatedFighter::GetEyeIndex(Look, true), Look.HairIndex, Look.HairStyleIndex, Look.bGearOn ? 1 : 0, static_cast<int32>(Side),
+		static_cast<int32>(Look.Style), static_cast<int32>(Rank));
 	if (bHasBody && Signature == PiecesShown)
 	{
 		return;
@@ -348,6 +349,12 @@ void UOpenStanceFighterStudio::SetCreatedFighter(const FOpenStanceFighterAppeara
 		const FString Name = FString::Printf(TEXT("SK_Dobok_%s_%s"), *Build, Garment);
 		AddPart(FString::Printf(TEXT("%s/Dobok/%s/%s.%s"), PiecesFolder, *Build, *Name, *Name), FString(TEXT("Studio")) + Garment);
 	}
+	const auto FindPart = [this](const TCHAR* Name) -> USkeletalMeshComponent*
+	{
+		const TObjectPtr<USkeletalMeshComponent>* Found = Parts.FindByPredicate([Name](const USkeletalMeshComponent* Part) { return Part && Part->GetFName() == Name; });
+		return Found ? Found->Get() : nullptr;
+	};
+	OpenStanceCreatedFighter::ApplyRank(FindPart(TEXT("StudioJacket")), FindPart(TEXT("StudioBelt")), Rank);
 	if (Look.bGearOn)
 	{
 		for (const TCHAR* Gear : { TEXT("Protector"), TEXT("Helmet"), TEXT("Gloves"), TEXT("FootGuards") })

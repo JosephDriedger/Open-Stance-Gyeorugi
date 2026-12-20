@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Career/OpenStanceProgression.h"
 #include "Menu/OpenStanceMenuTypes.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "OpenStanceMenuSubsystem.generated.h"
@@ -9,6 +10,7 @@ class SWidget;
 class UOpenStanceDialogScreen;
 class UOpenStanceMatchModel;
 class UOpenStanceScreen;
+class UOpenStanceSaveSubsystem;
 class UOpenStanceUserSettings;
 
 /** One button in a dialog or the pause menu. OnPressed runs after the dialog has closed. */
@@ -81,13 +83,38 @@ public:
 	FOpenStanceFighterProfile GetSideFighter(EOpenStanceSide Side) const;
 
 	/**
-	 * The Fighter Creator's "Spar as This Fighter": a Sparring match with player 1 as the created fighter on Chung, against
-	 * the premade fighter picked for Hong (another premade fighter if that one wears the same face).
+	 * A Career bout for the open Career's created fighter (GDD 4.1, 4.3: sparring with club mates earns XP): player 1 on
+	 * Chung against a premade club mate of the same sex (never the one whose face the fighter wears, and a different one
+	 * each week), under World Taekwondo rules at the tier's venue, the AI at the tier's level, and the fighter's own lead
+	 * leg, guard, Stamina and Recovery. The Career's events (issue #32) will play their bouts the same way. False if no
+	 * Career is open.
 	 */
-	void SparAsCreatedFighter();
+	bool StartCareerBout(int32 Tier, const FString& EventName);
+
+	/** The Career bout that finished last: the XP it earned (GDD 5.1) and the levels that gained. */
+	const OpenStanceProgression::FMatchXP& GetLastCareerBoutXP() const { return LastCareerBoutXP; }
+	int32 GetLastCareerBoutLevels() const { return LastCareerBoutLevels; }
+
+	/** Leaves the match for the Career hub (Results' Continue after a Career bout). */
+	void ReturnToCareer();
+
+	/** Shows the open Career's hub as the Career Slots screen opens it: Back goes to the slots, then the main menu. */
+	void EnterCareerHub();
 
 	/** Saves the created Career fighter; false if the save could not be written. */
 	bool SaveCreatedFighter();
+
+	/** The game's saves (profile and Career slots). */
+	UOpenStanceSaveSubsystem* GetSaves() const;
+
+	/** Opens a Career slot and its hub; the session's created fighter becomes that Career's. */
+	bool OpenCareerSlot(int32 Index);
+
+	/** Starts a new Career in an empty slot: the Fighter Creator makes its fighter, and saving it starts the Career. */
+	void NewCareerInSlot(int32 Index);
+
+	/** The session's created fighter from the open Career (or the default fighter when none is open). */
+	void SyncCareerFighter();
 
 	void ShowDialog(FOpenStanceDialogRequest Request);
 
@@ -110,7 +137,10 @@ public:
 	/** Raised by ReturnToMain before it shows the main menu. */
 	FOpenStanceMenuLeaveMatch OnLeaveMatch;
 
-	/** Set by gameplay when it leaves an arena for the menu level, so the menu opens at the main menu, not the title. */
+	/**
+	 * Set by gameplay when it leaves an arena for the menu level, so the menu opens at the main menu, not the title (or the
+	 * Career hub, after a Career bout's Continue).
+	 */
 	bool bReturnToMainOnLoad = false;
 
 	/** The choices made on the setup and fighter select screens, as gameplay needs them. */
@@ -156,7 +186,19 @@ public:
 	/** Same for a dialog, which sits over a screen. */
 	UOpenStanceScreen* CreateDialogForCapture(UWorld* World, FOpenStanceDialogRequest Request);
 
+	/** A capture's menu has no game instance: these saves stand in for the game's (OpenStanceMenuCaptureLibrary, saves=). */
+	void SetSavesForCapture(UOpenStanceSaveSubsystem* Saves) { CaptureSaves = Saves; }
+
 private:
+	/** A match finished: a Career bout's XP goes to the open Career, which saves (GDD 5.1, 7.8). */
+	void HandleMatchFinished();
+
+	OpenStanceProgression::FMatchXP LastCareerBoutXP;
+	int32 LastCareerBoutLevels = 0;
+
+	/** Leaving the arena opens the Career hub instead of the main menu. */
+	bool bBackToCareer = false;
+
 	/** Puts a menu widget on screen: player 1's screen, or the whole window while a second local player is in. */
 	void AddToScreen(UUserWidget* Widget, int32 ZOrder) const;
 
@@ -180,6 +222,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UOpenStanceMatchModel> MatchModel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UOpenStanceSaveSubsystem> CaptureSaves;
 
 	/** What had focus when the dialog opened, so closing it puts the player back where they were. */
 	TWeakPtr<SWidget> FocusBeforeDialog;

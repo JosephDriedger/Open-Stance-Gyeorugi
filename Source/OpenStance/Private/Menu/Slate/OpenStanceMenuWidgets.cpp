@@ -228,7 +228,8 @@ namespace OpenStanceMenuWidgets
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				SNew(SBox).WidthOverride(U(2.4f)).HAlign(HAlign_Right)
+				// At least the column's width, so values line up; wider for a long one ("5–1 Chung", "480 XP") rather than cut off
+				SNew(SBox).MinDesiredWidth(U(2.4f)).HAlign(HAlign_Right)
 				[
 					MakeText(Value, { EFont::Body, 1.05f }, Palette::Bone)
 				]

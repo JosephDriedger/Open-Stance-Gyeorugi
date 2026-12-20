@@ -159,6 +159,8 @@ void FOpenStanceMatchSim::StartMatch(float DistanceCm)
 		const bool bChung = Index == 0;
 		F.Side = bChung ? EOpenStanceSide::Chung : EOpenStanceSide::Hong;
 		F.State = FOpenStanceFighterState();
+		F.State.Stance = F.StartStance;
+		F.State.Guard = F.StartGuard;
 		F.Motion = FOpenStanceMotionState();
 		if (F.Protector && F.Protector->HeightCm > 0.0f)
 		{

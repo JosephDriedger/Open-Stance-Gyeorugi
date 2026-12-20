@@ -182,12 +182,66 @@ namespace OpenStanceMenuContent
 		switch (Style)
 		{
 		case EOpenStanceFightingStyle::Kicker:
-			return TEXT("Kicker");
+			return TEXT("Head Kicker");
 		case EOpenStanceFightingStyle::Pressure:
 			return TEXT("Pressure");
+		case EOpenStanceFightingStyle::AllRounder:
+			return TEXT("All-Rounder");
+		case EOpenStanceFightingStyle::CutKicker:
+			return TEXT("Cut Kicker");
 		default:
 			return TEXT("Counter");
 		}
+	}
+
+	FString GetStyleFullName(EOpenStanceFightingStyle Style)
+	{
+		switch (Style)
+		{
+		case EOpenStanceFightingStyle::Kicker:
+			return TEXT("Head-Kick Specialist");
+		case EOpenStanceFightingStyle::Pressure:
+			return TEXT("Pressure Fighter");
+		case EOpenStanceFightingStyle::AllRounder:
+			return TEXT("All-Rounder");
+		case EOpenStanceFightingStyle::CutKicker:
+			return TEXT("Cut-Kick Blocker");
+		default:
+			return TEXT("Counter Fighter");
+		}
+	}
+
+	const TArray<EOpenStanceFightingStyle>& GetFightingStyles()
+	{
+		static const TArray<EOpenStanceFightingStyle> Styles =
+		{
+			EOpenStanceFightingStyle::AllRounder, EOpenStanceFightingStyle::Counter, EOpenStanceFightingStyle::Pressure,
+			EOpenStanceFightingStyle::Kicker, EOpenStanceFightingStyle::CutKicker
+		};
+		return Styles;
+	}
+
+	const TArray<FNation>& GetNations()
+	{
+		// The flags in /Game/Menu/Flags (Tools/Unreal/import_flags.py), by name; WT and IOC codes.
+		static const TArray<FNation> Nations =
+		{
+			{ TEXT("AUS"), TEXT("Australia") }, { TEXT("BRA"), TEXT("Brazil") }, { TEXT("CAN"), TEXT("Canada") },
+			{ TEXT("CHN"), TEXT("China") }, { TEXT("CIV"), TEXT("Côte d’Ivoire") }, { TEXT("FRA"), TEXT("France") },
+			{ TEXT("GER"), TEXT("Germany") }, { TEXT("GHA"), TEXT("Ghana") }, { TEXT("GBR"), TEXT("Great Britain") },
+			{ TEXT("IND"), TEXT("India") }, { TEXT("IRI"), TEXT("Iran") }, { TEXT("ITA"), TEXT("Italy") },
+			{ TEXT("JPN"), TEXT("Japan") }, { TEXT("JOR"), TEXT("Jordan") }, { TEXT("KOR"), TEXT("Korea") },
+			{ TEXT("MEX"), TEXT("Mexico") }, { TEXT("MAR"), TEXT("Morocco") }, { TEXT("NGR"), TEXT("Nigeria") },
+			{ TEXT("SEN"), TEXT("Senegal") }, { TEXT("SRB"), TEXT("Serbia") }, { TEXT("ESP"), TEXT("Spain") },
+			{ TEXT("THA"), TEXT("Thailand") }, { TEXT("TUR"), TEXT("Türkiye") }, { TEXT("USA"), TEXT("United States") },
+			{ TEXT("VIE"), TEXT("Vietnam") },
+		};
+		return Nations;
+	}
+
+	int32 FindNation(const FString& Code)
+	{
+		return GetNations().IndexOfByPredicate([&Code](const FNation& Nation) { return Nation.Code.Equals(Code, ESearchCase::IgnoreCase); });
 	}
 
 	FString GetSexName(EOpenStanceSex Sex)
@@ -304,7 +358,7 @@ namespace OpenStanceMenuContent
 				} },
 			{ TEXT("Progress"),
 				{
-					MakeTile(TEXT("Career"), TEXT("Your created fighter: seasons and events"), EOpenStanceMenuScreen::Career, 0x1e56c8, 0x0a1d4a, true),
+					MakeTile(TEXT("Career"), TEXT("Your created fighter: seasons and events"), EOpenStanceMenuScreen::CareerSlots, 0x1e56c8, 0x0a1d4a, true),
 					MakeTile(TEXT("Training"), TEXT("Lessons, drills and free practice"), EOpenStanceMenuScreen::Training, 0x1f8a62, 0x082c20, false)
 				} },
 			{ TEXT("Connected"),

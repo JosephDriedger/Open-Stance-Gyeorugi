@@ -1,6 +1,7 @@
 #include "Menu/OpenStanceMenuSubsystem.h"
 
 #include "Blueprint/UserWidget.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Application/SlateApplication.h"
@@ -14,6 +15,7 @@
 #include "Menu/OpenStanceUserSettings.h"
 #include "Menu/Screens/OpenStanceBracketScreen.h"
 #include "Menu/Screens/OpenStanceCareerScreen.h"
+#include "Menu/Screens/OpenStanceCareerSlotsScreen.h"
 #include "Menu/Screens/OpenStanceControlsScreen.h"
 #include "Menu/Screens/OpenStanceCustomizeScreen.h"
 #include "Menu/Screens/OpenStanceDialogScreen.h"
@@ -28,6 +30,7 @@
 #include "Menu/Screens/OpenStanceTitleScreen.h"
 #include "Menu/Screens/OpenStanceTrainingScreen.h"
 #include "Menu/Screens/OpenStanceVersusScreen.h"
+#include "Save/OpenStanceSaveSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogOpenStanceMenu, Log, All);
 
@@ -58,6 +61,8 @@ TSubclassOf<UOpenStanceScreen> UOpenStanceMenuSubsystem::GetScreenClass(EOpenSta
 		return UOpenStanceTrainingScreen::StaticClass();
 	case EOpenStanceMenuScreen::Career:
 		return UOpenStanceCareerScreen::StaticClass();
+	case EOpenStanceMenuScreen::CareerSlots:
+		return UOpenStanceCareerSlotsScreen::StaticClass();
 	case EOpenStanceMenuScreen::Customize:
 		return UOpenStanceCustomizeScreen::StaticClass();
 	case EOpenStanceMenuScreen::Options:
@@ -89,12 +94,8 @@ APlayerController* UOpenStanceMenuSubsystem::GetOwningController() const
 void UOpenStanceMenuSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	if (OpenStanceCreatedFighter::Load(Session.CareerName, Session.CareerAppearance))
-	{
-		UE_LOG(LogOpenStanceMenu, Log, TEXT("Loaded the created fighter %s (face %s)"), *Session.CareerName,
-			*OpenStanceCreatedFighter::GetFaceKey(Session.CareerAppearance));
-	}
-	OpenStanceCreatedFighter::Clamp(Session.CareerAppearance);
+	// The game instance's saves load first: the created fighter is the last Career played.
+	SyncCareerFighter();
 }
 
 FOpenStanceFighterProfile UOpenStanceMenuSubsystem::GetSideFighter(EOpenStanceSide Side) const
@@ -108,32 +109,152 @@ FOpenStanceFighterProfile UOpenStanceMenuSubsystem::GetSideFighter(EOpenStanceSi
 	return Roster.IsValidIndex(Index) ? Roster[Index] : FOpenStanceFighterProfile();
 }
 
-void UOpenStanceMenuSubsystem::SparAsCreatedFighter()
+bool UOpenStanceMenuSubsystem::StartCareerBout(int32 Tier, const FString& EventName)
 {
-	Session.Mode = EOpenStanceMatchMode::Sparring;
+	UOpenStanceSaveSubsystem* Saves = GetSaves();
+	const UOpenStanceCareerSave* Career = Saves ? Saves->GetCareer() : nullptr;
+	if (!Career)
+	{
+		UE_LOG(LogOpenStanceMenu, Warning, TEXT("No Career is open for a Career bout"));
+		return false;
+	}
+	SyncCareerFighter();
+	Session.Mode = EOpenStanceMatchMode::Career;
+	Session.CareerBoutTier = FMath::Clamp(Tier, 1, OpenStanceMenuContent::CareerTierCount);
+	Session.CareerBoutEvent = EventName;
 	Session.CreatedFighterSide = static_cast<int32>(EOpenStanceSide::Chung);
 	Session.PlayerSide = EOpenStanceSide::Chung;
 	Session.bSideChosen = true;
+	Session.bPlayerTwoHere = false;
 	Session.bPlayerTwoSideChosen = false;
-	// Not against the premade fighter whose face the created one wears.
+	// A club mate of the fighter's own sex: never the premade fighter whose face it wears, and a different one each week.
 	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
 	const FString Face = OpenStanceCreatedFighter::GetFaceKey(Session.CareerAppearance);
-	if (!Roster.IsValidIndex(Session.HongFighter) || OpenStanceMenuContent::GetPortraitKey(Roster[Session.HongFighter]) == Face)
+	TArray<int32> Mates = OpenStanceMenuContent::GetRosterIndices(Session.CareerAppearance.Sex);
+	Mates.RemoveAll([&Roster, &Face](int32 Index) { return OpenStanceMenuContent::GetPortraitKey(Roster[Index]) == Face; });
+	if (!Mates.IsEmpty())
 	{
-		Session.HongFighter = Roster.IndexOfByPredicate([&Face](const FOpenStanceFighterProfile& Fighter)
-		{
-			return OpenStanceMenuContent::GetPortraitKey(Fighter) != Face;
-		});
+		Session.HongFighter = Mates[(Career->Career.Season * 17 + Career->Career.Week) % Mates.Num()];
 	}
-	UE_LOG(LogOpenStanceMenu, Log, TEXT("Sparring as the created fighter %s (face %s)"), *Session.CareerName, *Face);
+	Session.Category = Session.CareerAppearance.Sex;
+	bBackToCareer = false;
+	LastCareerBoutXP = OpenStanceProgression::FMatchXP();
+	LastCareerBoutLevels = 0;
+	UE_LOG(LogOpenStanceMenu, Log, TEXT("Career bout (%s, tier %d): %s (face %s) against %s"), *EventName, Session.CareerBoutTier, *Session.CareerName, *Face,
+		Roster.IsValidIndex(Session.HongFighter) ? *Roster[Session.HongFighter].Name : TEXT("-"));
 	StartMatch();
+	return true;
+}
+
+void UOpenStanceMenuSubsystem::HandleMatchFinished()
+{
+	if (Session.Mode != EOpenStanceMatchMode::Career || Session.CareerBoutTier <= 0 || Session.CreatedFighterSide < 0 || !MatchModel)
+	{
+		return;
+	}
+	UOpenStanceSaveSubsystem* Saves = GetSaves();
+	if (!Saves || !Saves->GetCareer())
+	{
+		return;
+	}
+	// The created fighter's match (GDD 5.1): the result by tier, rounds won, distinct scoring techniques, no gam-jeom.
+	const EOpenStanceSide Side = static_cast<EOpenStanceSide>(Session.CreatedFighterSide);
+	TSet<FString> Techniques;
+	for (const FOpenStanceScoreEvent& Event : MatchModel->GetEvents())
+	{
+		if (Event.Side == Side && Event.Points > 0)
+		{
+			Techniques.Add(Event.Technique);
+		}
+	}
+	LastCareerBoutXP = OpenStanceProgression::MatchXP(MatchModel->GetWinner() == Side, Session.CareerBoutTier, MatchModel->GetRoundWins(Side),
+		Techniques.Num(), MatchModel->GetMatchGamJeom(Side));
+	LastCareerBoutLevels = Saves->AddCareerXP(LastCareerBoutXP.Total());
+	UE_LOG(LogOpenStanceMenu, Log, TEXT("Career bout over: %s %s, +%d XP (%d levels)"), *Session.CareerName,
+		MatchModel->GetWinner() == Side ? TEXT("won") : TEXT("lost"), LastCareerBoutXP.Total(), LastCareerBoutLevels);
+}
+
+void UOpenStanceMenuSubsystem::ReturnToCareer()
+{
+	Session.CreatedFighterSide = -1;
+	Session.CareerBoutTier = 0;
+	// Gameplay travels back to the menu level, which then opens the hub (StartMenuFlow).
+	bBackToCareer = true;
+	OnLeaveMatch.Broadcast();
+	EnterCareerHub();
+}
+
+void UOpenStanceMenuSubsystem::EnterCareerHub()
+{
+	BackStack.Reset();
+	BackStack.Add(EOpenStanceMenuScreen::Main);
+	BackStack.Add(EOpenStanceMenuScreen::CareerSlots);
+	Present(EOpenStanceMenuScreen::Career);
 }
 
 bool UOpenStanceMenuSubsystem::SaveCreatedFighter()
 {
-	const bool bSaved = OpenStanceCreatedFighter::Save(Session.CareerName, Session.CareerAppearance);
+	// Into the open Career, or a new one in the slot the player chose (UOpenStanceSaveSubsystem::SaveCreatedFighter).
+	UOpenStanceSaveSubsystem* Saves = GetSaves();
+	const bool bSaved = Saves && Saves->SaveCreatedFighter(Session.CareerName, Session.CareerAppearance);
 	UE_LOG(LogOpenStanceMenu, Log, TEXT("Saving the created fighter %s: %s"), *Session.CareerName, bSaved ? TEXT("saved") : TEXT("FAILED"));
 	return bSaved;
+}
+
+UOpenStanceSaveSubsystem* UOpenStanceMenuSubsystem::GetSaves() const
+{
+	if (CaptureSaves)
+	{
+		return CaptureSaves;
+	}
+	const ULocalPlayer* LocalPlayer = GetLocalPlayer();
+	const UGameInstance* GameInstance = LocalPlayer ? LocalPlayer->GetGameInstance() : nullptr;
+	return GameInstance ? GameInstance->GetSubsystem<UOpenStanceSaveSubsystem>() : nullptr;
+}
+
+void UOpenStanceMenuSubsystem::SyncCareerFighter()
+{
+	const FOpenStanceMenuSession Defaults;
+	const UOpenStanceSaveSubsystem* Saves = GetSaves();
+	const UOpenStanceCareerSave* Career = Saves ? Saves->GetCareer() : nullptr;
+	Session.CareerName = Career ? Career->Fighter.Name : Defaults.CareerName;
+	Session.CareerAppearance = Career ? Career->Fighter.Look : Defaults.CareerAppearance;
+	Session.CareerAppearance.bGearOn = true;
+	OpenStanceCreatedFighter::Clamp(Session.CareerAppearance);
+	if (Career)
+	{
+		UE_LOG(LogOpenStanceMenu, Log, TEXT("The created fighter is %s (Career slot %d, face %s)"), *Session.CareerName, Saves->GetActiveSlot() + 1,
+			*OpenStanceCreatedFighter::GetFaceKey(Session.CareerAppearance));
+	}
+}
+
+bool UOpenStanceMenuSubsystem::OpenCareerSlot(int32 Index)
+{
+	UOpenStanceSaveSubsystem* Saves = GetSaves();
+	if (!Saves || !Saves->OpenCareer(Index))
+	{
+		return false;
+	}
+	SyncCareerFighter();
+	ShowScreen(EOpenStanceMenuScreen::Career);
+	return true;
+}
+
+void UOpenStanceMenuSubsystem::NewCareerInSlot(int32 Index)
+{
+	if (UOpenStanceSaveSubsystem* Saves = GetSaves())
+	{
+		Saves->SetPendingNewSlot(Index);
+	}
+	// A new fighter from the default look; saving it in the creator starts the Career.
+	const FOpenStanceMenuSession Defaults;
+	Session.CareerName = Defaults.CareerName;
+	Session.CareerAppearance = Defaults.CareerAppearance;
+	// The GDD's style list starts with the All-Rounder, the style without modifiers (5.4.3).
+	Session.CareerAppearance.Style = EOpenStanceFightingStyle::AllRounder;
+	OpenStanceCreatedFighter::Clamp(Session.CareerAppearance);
+	Session.CreatorTabIndex = 0;
+	ShowScreen(EOpenStanceMenuScreen::Customize);
 }
 
 void UOpenStanceMenuSubsystem::StartMenuFlow()
@@ -141,8 +262,17 @@ void UOpenStanceMenuSubsystem::StartMenuFlow()
 	BackStack.Reset();
 	if (bReturnToMainOnLoad)
 	{
-		// Gameplay brought the player back from an arena: straight to the main menu.
+		// Gameplay brought the player back from an arena: straight to the main menu, or the Career hub after a Career bout.
 		bReturnToMainOnLoad = false;
+		const UOpenStanceSaveSubsystem* Saves = GetSaves();
+		if (bBackToCareer && Saves && Saves->GetCareer())
+		{
+			bBackToCareer = false;
+			SyncCareerFighter();
+			EnterCareerHub();
+			return;
+		}
+		bBackToCareer = false;
 		Present(EOpenStanceMenuScreen::Main);
 		return;
 	}
@@ -165,8 +295,10 @@ void UOpenStanceMenuSubsystem::ReplaceScreen(EOpenStanceMenuScreen Screen)
 
 void UOpenStanceMenuSubsystem::ReturnToMain()
 {
-	// A match the created fighter sparred in is over: the next match is the roster's again.
+	// A Career bout is over: the next match is the roster's again.
 	Session.CreatedFighterSide = -1;
+	Session.CareerBoutTier = 0;
+	bBackToCareer = false;
 	OnLeaveMatch.Broadcast();
 	BackStack.Reset();
 	Present(EOpenStanceMenuScreen::Main);
@@ -389,10 +521,12 @@ FOpenStanceDialogRequest UOpenStanceMenuSubsystem::MakeQuitMatchRequest()
 {
 	FOpenStanceDialogRequest Request;
 	Request.Title = TEXT("Quit Match?");
-	Request.Message = TEXT("The match will not be saved.");
+	const bool bCareerBout = Session.Mode == EOpenStanceMatchMode::Career && Session.CareerBoutTier > 0;
+	Request.Message = bCareerBout ? TEXT("The match will not be saved and earns no XP.") : TEXT("The match will not be saved.");
 	Request.Buttons =
 	{
-		{ TEXT("Quit to Main Menu"), [this]() { ReturnToMain(); }, true },
+		bCareerBout ? FOpenStanceDialogButton{ TEXT("Quit to Career"), [this]() { ReturnToCareer(); }, true }
+			: FOpenStanceDialogButton{ TEXT("Quit to Main Menu"), [this]() { ReturnToMain(); }, true },
 		{ TEXT("Cancel"), [this]() { ShowPauseMenu(); }, false }
 	};
 	return Request;
@@ -428,6 +562,19 @@ FOpenStanceMatchSetup UOpenStanceMenuSubsystem::BuildMatchSetup() const
 	Setup.Chung = GetSideFighter(EOpenStanceSide::Chung);
 	Setup.Hong = GetSideFighter(EOpenStanceSide::Hong);
 
+	if (Session.Mode == EOpenStanceMatchMode::Career && Session.CareerBoutTier > 0)
+	{
+		// A Career bout: World Taekwondo rules, the tier's venue (GDD 6.2) and an opponent of the tier's level, whatever the
+		// Sparring setup says.
+		const int32 Tier = Session.CareerBoutTier;
+		Setup.Choices.Add(TEXT("Ruleset"), TEXT("World Taekwondo"));
+		Setup.Choices.Add(TEXT("Rounds"), TEXT("Best of 3"));
+		Setup.Choices.Add(TEXT("RoundLength"), TEXT("2:00"));
+		Setup.Choices.Add(TEXT("PointGap"), TEXT("12"));
+		Setup.Choices.Add(TEXT("Difficulty"), Tier <= 1 ? TEXT("Novice") : Tier == 2 ? TEXT("Normal") : Tier <= 4 ? TEXT("Advanced") : TEXT("Master"));
+		Setup.Choices.Add(TEXT("Arena"), OpenStanceMenuContent::GetCareerVenue(Tier));
+		return Setup;
+	}
 	const EOpenStanceMenuScreen SetupScreen = Session.Mode == EOpenStanceMatchMode::Tournament ? EOpenStanceMenuScreen::Tournament
 		: Session.Mode == EOpenStanceMatchMode::Referee ? EOpenStanceMenuScreen::RefereeSetup
 		: Session.Mode == EOpenStanceMatchMode::Spectator ? EOpenStanceMenuScreen::SpectatorSetup
@@ -452,6 +599,7 @@ UOpenStanceMatchModel* UOpenStanceMenuSubsystem::GetMatchModel()
 	{
 		MatchModel = NewObject<UOpenStanceMatchModel>(this);
 		MatchModel->Reset(FString(), FString());
+		MatchModel->OnFinished.AddUObject(this, &UOpenStanceMenuSubsystem::HandleMatchFinished);
 	}
 	return MatchModel;
 }

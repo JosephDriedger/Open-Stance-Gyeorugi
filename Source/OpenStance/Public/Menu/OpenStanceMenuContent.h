@@ -24,8 +24,30 @@ namespace OpenStanceMenuContent
 	OPENSTANCE_API FString GetPortraitKey(const FOpenStanceFighterProfile& Fighter);
 
 	OPENSTANCE_API FString GetBodyTypeName(EOpenStanceBodyType BodyType);
+
+	/** A style's short name for tags ("Head Kicker"). */
 	OPENSTANCE_API FString GetStyleName(EOpenStanceFightingStyle Style);
+
+	/** A style's full name, as GDD 5.4.3 has it ("Head-Kick Specialist"). */
+	OPENSTANCE_API FString GetStyleFullName(EOpenStanceFightingStyle Style);
+
+	/** The five fighting styles in the GDD's order (5.4.3), All-Rounder first: the Fighter Creator's list. */
+	OPENSTANCE_API const TArray<EOpenStanceFightingStyle>& GetFightingStyles();
+
 	OPENSTANCE_API FString GetSexName(EOpenStanceSex Sex);
+
+	struct FNation
+	{
+		/** The three-letter code on WT results sheets and the dobok's back (KOR). */
+		FString Code;
+		FString Name;
+	};
+
+	/** The nations a created fighter can represent, by name: the ones the game has a flag for (/Game/Menu/Flags). */
+	OPENSTANCE_API const TArray<FNation>& GetNations();
+
+	/** A nation's index in GetNations by code, INDEX_NONE if the game does not know it. */
+	OPENSTANCE_API int32 FindNation(const FString& Code);
 
 	// Main menu
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Career/OpenStanceProgression.h"
 #include "Menu/OpenStanceMenuTypes.h"
 #include "UObject/Object.h"
 #include "OpenStanceFighterStudio.generated.h"
@@ -39,9 +40,10 @@ public:
 	 * Shows the created Career fighter (OpenStanceCreatedFighter): its build's premade MetaHuman body and face in pieces,
 	 * in the build's dobok, with the look's skin, eyes and hair. With Look.bGearOn it wears the build's sparring gear in
 	 * Side's colour and stands at charyeot (arms at its sides, clear of the protector, where a match starts them), and its
-	 * hair is under the helmet; without, it loops the guard. Does nothing if that is already showing.
+	 * hair is under the helmet; without, it loops the guard. It wears the belt and collar of Rank
+	 * (OpenStanceCreatedFighter::ApplyRank). Does nothing if that is already showing.
 	 */
-	void SetCreatedFighter(const FOpenStanceFighterAppearance& Look, EOpenStanceSide Side);
+	void SetCreatedFighter(const FOpenStanceFighterAppearance& Look, EOpenStanceSide Side, EOpenStanceRank Rank = EOpenStanceRank::White);
 
 	/** Poses the stance at Seconds into its loop and renders both captures. */
 	void Update(float Seconds);

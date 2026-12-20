@@ -1,6 +1,8 @@
 #include "OpenStanceMenuCaptureLibrary.h"
 
+#include "Career/OpenStanceProgression.h"
 #include "Editor.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"
@@ -13,6 +15,8 @@
 #include "Menu/OpenStanceMenuSubsystem.h"
 #include "Menu/OpenStanceScreen.h"
 #include "Misc/FileHelper.h"
+#include "Save/OpenStanceSaveData.h"
+#include "Save/OpenStanceSaveSubsystem.h"
 #include "Slate/WidgetRenderer.h"
 #include "Widgets/SOverlay.h"
 #include "UObject/StrongObjectPtr.h"
@@ -21,6 +25,86 @@ DEFINE_LOG_CATEGORY_STATIC(LogOpenStanceMenuCapture, Log, All);
 
 namespace
 {
+	/**
+	 * saves=sample (or damaged): two Careers in slots 1 and 2, slot 3 empty (or damaged), slot 1 open. They are written behind
+	 * a prefix of their own and removed when the capture is done, so the player's saves are never touched.
+	 */
+	struct FCaptureSaves
+	{
+		FString OldPrefix;
+		int32 OldActive = INDEX_NONE;
+		bool bActive = false;
+		TStrongObjectPtr<UGameInstance> GameInstance;
+		TStrongObjectPtr<UOpenStanceSaveSubsystem> Saves;
+
+		~FCaptureSaves()
+		{
+			if (bActive)
+			{
+				Clear();
+				FOpenStanceSaveStore::SetSlotPrefix(OldPrefix);
+				FOpenStanceSaveStore::SetActiveCareerSlot(OldActive);
+			}
+		}
+
+		static void Clear()
+		{
+			FOpenStanceSaveStore::Delete(FOpenStanceSaveStore::ProfileSlot());
+			for (int32 Index = 0; Index < FOpenStanceSaveStore::CareerSlots; ++Index)
+			{
+				FOpenStanceSaveStore::Delete(FOpenStanceSaveStore::CareerSlot(Index));
+			}
+		}
+
+		static void SetProgress(UOpenStanceCareerSave& Career, int32 Level, int32 IntoLevel, EOpenStanceRank Rank, int32 Season, int32 Week)
+		{
+			Career.Progress.TotalXP = OpenStanceProgression::TotalXPForLevel(Level) + IntoLevel;
+			Career.Progress.Level = Level;
+			Career.Progress.Rank = Rank;
+			const int32 Points = (Level - 1) * OpenStanceProgression::PointsPerLevel;
+			Career.Progress.Earned = FOpenStanceAttributeSet::Uniform(Points / FOpenStanceAttributeSet::Num);
+			Career.Progress.UnspentPoints = Points % FOpenStanceAttributeSet::Num;
+			Career.Career.Season = Season;
+			Career.Career.Week = Week;
+		}
+
+		UOpenStanceSaveSubsystem* Make(const FString& Kind, const FString& Name, const FOpenStanceFighterAppearance& Look)
+		{
+			OldPrefix = FOpenStanceSaveStore::GetSlotPrefix();
+			OldActive = FOpenStanceSaveStore::GetActiveCareerSlot();
+			bActive = true;
+			FOpenStanceSaveStore::SetSlotPrefix(TEXT("Capture_"));
+			Clear();
+			GameInstance.Reset(NewObject<UGameInstance>());
+			Saves.Reset(NewObject<UOpenStanceSaveSubsystem>(GameInstance.Get()));
+			Saves->LoadAll();
+
+			FOpenStanceFighterAppearance Other = Look;
+			Other.Sex = Look.Sex == EOpenStanceSex::Male ? EOpenStanceSex::Female : EOpenStanceSex::Male;
+			Other.BodyType = EOpenStanceBodyType::Tall;
+			Other.Style = EOpenStanceFightingStyle::Pressure;
+			OpenStanceCreatedFighter::Clamp(Other);
+			if (UOpenStanceCareerSave* Second = Saves->StartCareer(1, TEXT("Mara Lindqvist"), Other))
+			{
+				SetProgress(*Second, 3, 140, EOpenStanceRank::White, 1, 2);
+				Saves->SaveCareer(EOpenStanceAutosave::WeekEnded);
+			}
+			if (UOpenStanceCareerSave* First = Saves->StartCareer(0, Name, Look))
+			{
+				SetProgress(*First, 15, 900, EOpenStanceRank::Blue, 2, 6);
+				Saves->SaveCareer(EOpenStanceAutosave::WeekEnded);
+			}
+			if (Kind == TEXT("damaged"))
+			{
+				TArray<uint8> Garbage;
+				Garbage.Init(0xA5, 200);
+				FOpenStanceSaveStore::WriteBytes(FOpenStanceSaveStore::CareerSlot(2), Garbage);
+			}
+			Saves->OpenCareer(0);
+			return Saves.Get();
+		}
+	};
+
 	TMap<FString, FString> ParseState(const FString& State)
 	{
 		TMap<FString, FString> Pairs;
@@ -66,6 +150,26 @@ namespace
 		Index(TEXT("hairstyle"), Look.HairStyleIndex);
 		Index(TEXT("hair"), Look.HairIndex);
 		Index(TEXT("eyes"), Look.EyeIndex);
+		Index(TEXT("righteye"), Look.RightEyeIndex);
+		if (const FString* Value = Options.Find(TEXT("style")))
+		{
+			Look.Style = *Value == TEXT("counter") ? EOpenStanceFightingStyle::Counter : *Value == TEXT("pressure") ? EOpenStanceFightingStyle::Pressure
+				: *Value == TEXT("kicker") ? EOpenStanceFightingStyle::Kicker : *Value == TEXT("cutkicker") ? EOpenStanceFightingStyle::CutKicker
+				: EOpenStanceFightingStyle::AllRounder;
+		}
+		if (const FString* Value = Options.Find(TEXT("lead")))
+		{
+			Look.LeadLeg = *Value == TEXT("left") ? EOpenStanceStance::LeftLead : EOpenStanceStance::RightLead;
+		}
+		if (const FString* Value = Options.Find(TEXT("guard")))
+		{
+			Look.StartingGuard = *Value == TEXT("mixed") ? EOpenStanceGuard::Mixed : *Value == TEXT("low") ? EOpenStanceGuard::Low
+				: *Value == TEXT("cross") ? EOpenStanceGuard::Cross : EOpenStanceGuard::High;
+		}
+		if (const FString* Value = Options.Find(TEXT("nation")))
+		{
+			Look.CountryCode = Value->ToUpper();
+		}
 		if (const FString* Value = Options.Find(TEXT("preview")))
 		{
 			Side = *Value == TEXT("hong") ? EOpenStanceSide::Hong : EOpenStanceSide::Chung;
@@ -114,6 +218,12 @@ bool UOpenStanceMenuCaptureLibrary::CaptureScreen(EOpenStanceMenuScreen Screen, 
 	const TMap<FString, FString> Options = ParseState(State);
 
 	FOpenStanceMenuSession& Session = Menu->GetSession();
+	FCaptureSaves CaptureSaves;
+	if (const FString* Value = Options.Find(TEXT("saves")))
+	{
+		Menu->SetSavesForCapture(CaptureSaves.Make(*Value, Session.CareerName, Session.CareerAppearance));
+		Menu->SyncCareerFighter();
+	}
 	if (const FString* Value = Options.Find(TEXT("hub")))
 	{
 		Session.MainHubIndex = FCString::Atoi(**Value);
@@ -125,6 +235,10 @@ bool UOpenStanceMenuCaptureLibrary::CaptureScreen(EOpenStanceMenuScreen Screen, 
 	if (const FString* Value = Options.Find(TEXT("options_tab")))
 	{
 		Session.OptionsTabIndex = FCString::Atoi(**Value);
+	}
+	if (const FString* Value = Options.Find(TEXT("creator_tab")))
+	{
+		Session.CreatorTabIndex = FCString::Atoi(**Value);
 	}
 	if (const FString* Value = Options.Find(TEXT("category")))
 	{
@@ -203,6 +317,22 @@ bool UOpenStanceMenuCaptureLibrary::CaptureScreen(EOpenStanceMenuScreen Screen, 
 		{
 			Model->Reset(Roster[0].Name, Roster[1].Name);
 			Model->PopulateSample();
+		}
+		else if (*Value == TEXT("career"))
+		{
+			// The open sample Career's fighter beats a club mate 2-0 with three techniques and no gam-jeom: the XP goes to the
+			// capture's own saves, removed afterwards. There is no player controller, so the match screen does not come up.
+			Menu->StartCareerBout(1, TEXT("Club Sparring"));
+			Model->SetClock(1, 41.0f);
+			Model->AddPoints(EOpenStanceSide::Chung, 2, TEXT("Roundhouse kick"), false);
+			Model->AddPoints(EOpenStanceSide::Hong, 1, TEXT("Punch"), false);
+			Model->AddPoints(EOpenStanceSide::Chung, 3, TEXT("Head kick"), true);
+			Model->SetRoundResult(1, EOpenStanceSide::Chung, TEXT("Points"));
+			Model->SetClock(2, 28.0f);
+			Model->AddPoints(EOpenStanceSide::Chung, 4, TEXT("Back kick"), false);
+			Model->AddPoints(EOpenStanceSide::Hong, 2, TEXT("Roundhouse kick"), false);
+			Model->SetRoundResult(2, EOpenStanceSide::Chung, TEXT("Points"));
+			Model->SetMatchResult(EOpenStanceSide::Chung, TEXT("Points"));
 		}
 		else
 		{

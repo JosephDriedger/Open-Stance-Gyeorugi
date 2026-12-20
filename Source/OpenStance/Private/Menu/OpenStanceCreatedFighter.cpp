@@ -10,6 +10,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Menu/OpenStanceMenuContent.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Save/OpenStanceSaveData.h"
 
 namespace OpenStanceCreatedFighter
 {
@@ -169,12 +170,69 @@ namespace OpenStanceCreatedFighter
 
 	void Clamp(FOpenStanceFighterAppearance& Look)
 	{
+		if (Look.Sex > EOpenStanceSex::Female)
+		{
+			Look.Sex = EOpenStanceSex::Male;
+		}
+		if (Look.BodyType > EOpenStanceBodyType::Medium)
+		{
+			Look.BodyType = EOpenStanceBodyType::Medium;
+		}
+		if (Look.Style > EOpenStanceFightingStyle::CutKicker)
+		{
+			Look.Style = EOpenStanceFightingStyle::AllRounder;
+		}
+		if (Look.LeadLeg > EOpenStanceStance::RightLead)
+		{
+			Look.LeadLeg = EOpenStanceStance::RightLead;
+		}
+		if (Look.StartingGuard > EOpenStanceGuard::Low)
+		{
+			Look.StartingGuard = EOpenStanceGuard::High;
+		}
 		const auto Into = [](int32& Index, int32 Count) { Index = Count > 0 ? FMath::Clamp(Index, 0, Count - 1) : 0; };
 		Into(Look.FaceIndex, GetFaceKeys(Look.BodyType, Look.Sex).Num());
 		Into(Look.SkinIndex, GetSkins().Num());
 		Into(Look.HairStyleIndex, GetHairStyles().Num());
 		Into(Look.HairIndex, GetHairColours().Num());
 		Into(Look.EyeIndex, GetEyeColours().Num());
+		if (!GetEyeColours().IsValidIndex(Look.RightEyeIndex) || Look.RightEyeIndex == Look.EyeIndex)
+		{
+			Look.RightEyeIndex = INDEX_NONE;
+		}
+		const int32 Nation = OpenStanceMenuContent::FindNation(Look.CountryCode);
+		Look.CountryCode = Nation != INDEX_NONE ? OpenStanceMenuContent::GetNations()[Nation].Code : FString(TEXT("KOR"));
+	}
+
+	FString CleanName(const FString& Name)
+	{
+		FString Clean;
+		bool bSpace = false;
+		for (const TCHAR Char : Name)
+		{
+			if (FChar::IsWhitespace(Char))
+			{
+				bSpace = !Clean.IsEmpty();
+				continue;
+			}
+			const bool bMark = Char == TEXT('-') || Char == TEXT('\'') || Char == TEXT('.') || Char == 0x2019;   // ’
+			if (!FChar::IsAlpha(Char) && !bMark)
+			{
+				continue;
+			}
+			if (bSpace)
+			{
+				Clean.AppendChar(TEXT(' '));
+				bSpace = false;
+			}
+			Clean.AppendChar(Char);
+		}
+		return Clean.Left(MaxNameLength).TrimEnd();
+	}
+
+	int32 GetEyeIndex(const FOpenStanceFighterAppearance& Look, bool bRightEye)
+	{
+		return bRightEye && GetEyeColours().IsValidIndex(Look.RightEyeIndex) ? Look.RightEyeIndex : Look.EyeIndex;
 	}
 
 	FOpenStanceFighterProfile MakeProfile(const FString& Name, const FOpenStanceFighterAppearance& Look)
@@ -184,7 +242,13 @@ namespace OpenStanceCreatedFighter
 		Profile.Sex = Look.Sex;
 		Profile.BodyType = Look.BodyType;
 		Profile.Style = Look.Style;
-		Profile.Overall = 60;
+		Profile.Overall = 64;   // a new Career fighter's OVR (GDD 5.4.1); the Career's ratings replace it where they are known
+		const int32 Nation = OpenStanceMenuContent::FindNation(Look.CountryCode);
+		if (Nation != INDEX_NONE)
+		{
+			Profile.CountryCode = OpenStanceMenuContent::GetNations()[Nation].Code;
+			Profile.CountryName = OpenStanceMenuContent::GetNations()[Nation].Name;
+		}
 		return Profile;
 	}
 
@@ -253,6 +317,59 @@ namespace OpenStanceCreatedFighter
 		return Made;
 	}
 
+	FLinearColor GetBeltColour(EOpenStanceRank Rank)
+	{
+		switch (Rank)
+		{
+		case EOpenStanceRank::White: return FLinearColor(0.75f, 0.74f, 0.70f);
+		case EOpenStanceRank::Yellow: return FLinearColor(0.78f, 0.52f, 0.02f);
+		case EOpenStanceRank::Green: return FLinearColor(0.03f, 0.22f, 0.05f);
+		case EOpenStanceRank::Blue: return FLinearColor(0.02f, 0.07f, 0.36f);
+		case EOpenStanceRank::Red: return FLinearColor(0.45f, 0.02f, 0.02f);
+		default: return FLinearColor(0.01f, 0.01f, 0.01f);
+		}
+	}
+
+	void ApplyRank(USkeletalMeshComponent* Jacket, USkeletalMeshComponent* Belt, EOpenStanceRank Rank)
+	{
+		if (Rank >= EOpenStanceRank::FirstDan)
+		{
+			// The dobok as made: black belt, black collar.
+			if (Jacket)
+			{
+				Jacket->EmptyOverrideMaterials();
+			}
+			if (Belt)
+			{
+				Belt->EmptyOverrideMaterials();
+			}
+			return;
+		}
+		if (Belt)
+		{
+			static const TCHAR* const RankBelt = TEXT("/Game/Characters/Fighters/Pieces/Dobok/M_Belt_Rank.M_Belt_Rank");
+			if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, RankBelt, nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				UMaterialInstanceDynamic* Coloured = UMaterialInstanceDynamic::Create(Material, Belt);
+				Coloured->SetVectorParameterValue(TEXT("BeltColour"), GetBeltColour(Rank));
+				for (int32 Slot = 0; Slot < Belt->GetNumMaterials(); ++Slot)
+				{
+					Belt->SetMaterial(Slot, Coloured);
+				}
+			}
+		}
+		if (Jacket)
+		{
+			// A gup's collar is the jacket's white cotton.
+			const int32 Collar = Jacket->GetMaterialIndex(TEXT("Dobok_Collar"));
+			const int32 Cotton = Jacket->GetMaterialIndex(TEXT("Dobok_White_Cotton"));
+			if (Collar != INDEX_NONE && Cotton != INDEX_NONE)
+			{
+				Jacket->SetMaterial(Collar, Jacket->GetMaterial(Cotton));
+			}
+		}
+	}
+
 	void ApplyLook(USkeletalMeshComponent* Body, const FOpenStanceFighterAppearance& Look)
 	{
 		if (!Body)
@@ -277,22 +394,22 @@ namespace OpenStanceCreatedFighter
 			SetSkin(TEXT("M_GrayTexture_Body"), TEXT("Body_body"));
 			SetSkin(TEXT("M_GrayTexture_Head"), TEXT("Head_head"));
 		}
-		// The eyes: the iris colours on both eyes (they match by default).
+		// The eyes: each its own iris colour (they match unless the right eye has one of its own). The fighters' eye slots are
+		// the MetaHuman head's left eye, then its right.
 		const TArray<FEyeColour>& Eyes = GetEyeColours();
-		if (Eyes.IsValidIndex(Look.EyeIndex))
+		const TCHAR* const EyeSlots[] = { TEXT("M_GrayTexture_Eyes"), TEXT("M_GrayTexture_Eyes_4") };
+		for (int32 Side = 0; Side < 2; ++Side)
 		{
-			const FEyeColour& Eye = Eyes[Look.EyeIndex];
-			for (const TCHAR* Slot : { TEXT("M_GrayTexture_Eyes"), TEXT("M_GrayTexture_Eyes_4") })
+			const int32 Colour = GetEyeIndex(Look, Side == 1);
+			const int32 Index = Body->GetMaterialIndex(EyeSlots[Side]);
+			UMaterialInstanceDynamic* Material = Eyes.IsValidIndex(Colour) && Index != INDEX_NONE ? Body->CreateDynamicMaterialInstance(Index) : nullptr;
+			if (Material)
 			{
-				const int32 Index = Body->GetMaterialIndex(Slot);
-				UMaterialInstanceDynamic* Material = Index != INDEX_NONE ? Body->CreateDynamicMaterialInstance(Index) : nullptr;
-				if (Material)
-				{
-					Material->SetScalarParameterValue(TEXT("Iris Primary Color Hue"), Eye.PrimaryU);
-					Material->SetScalarParameterValue(TEXT("Iris Primary Color Value"), Eye.PrimaryV);
-					Material->SetScalarParameterValue(TEXT("Iris Secondary Color Hue"), Eye.SecondaryU);
-					Material->SetScalarParameterValue(TEXT("Iris Secondary Color Value"), Eye.SecondaryV);
-				}
+				const FEyeColour& Eye = Eyes[Colour];
+				Material->SetScalarParameterValue(TEXT("Iris Primary Color Hue"), Eye.PrimaryU);
+				Material->SetScalarParameterValue(TEXT("Iris Primary Color Value"), Eye.PrimaryV);
+				Material->SetScalarParameterValue(TEXT("Iris Secondary Color Hue"), Eye.SecondaryU);
+				Material->SetScalarParameterValue(TEXT("Iris Secondary Color Value"), Eye.SecondaryV);
 			}
 		}
 	}
@@ -318,6 +435,23 @@ namespace OpenStanceCreatedFighter
 
 	bool Save(const FString& Name, const FOpenStanceFighterAppearance& Look, const TCHAR* Slot)
 	{
+		// Without a slot of its own, the fighter is the open Career's (Save/OpenStanceSaveSubsystem.h, which the game uses).
+		if (!Slot && SlotOverride().IsEmpty())
+		{
+			const int32 Active = FOpenStanceSaveStore::GetActiveCareerSlot();
+			UOpenStanceCareerSave* Career = nullptr;
+			if (Active != INDEX_NONE)
+			{
+				FOpenStanceSaveStore::Load(FOpenStanceSaveStore::CareerSlot(Active), Career);
+			}
+			if (!Career)
+			{
+				return false;
+			}
+			Career->Fighter.Name = Name;
+			Career->Fighter.Look = Look;
+			return FOpenStanceSaveStore::Save(*Career, FOpenStanceSaveStore::CareerSlot(Active));
+		}
 		UOpenStanceCreatedFighterSave* Saved = Cast<UOpenStanceCreatedFighterSave>(UGameplayStatics::CreateSaveGameObject(UOpenStanceCreatedFighterSave::StaticClass()));
 		if (!Saved)
 		{
@@ -330,6 +464,25 @@ namespace OpenStanceCreatedFighter
 
 	bool Load(FString& OutName, FOpenStanceFighterAppearance& OutLook, const TCHAR* Slot)
 	{
+		if (!Slot && SlotOverride().IsEmpty())
+		{
+			const int32 Active = FOpenStanceSaveStore::GetActiveCareerSlot();
+			UOpenStanceCareerSave* Career = nullptr;
+			if (Active == INDEX_NONE)
+			{
+				return false;
+			}
+			FOpenStanceSaveStore::Load(FOpenStanceSaveStore::CareerSlot(Active), Career);
+			if (!Career)
+			{
+				return false;
+			}
+			OutName = Career->Fighter.Name;
+			OutLook = Career->Fighter.Look;
+			OutLook.bGearOn = true;
+			Clamp(OutLook);
+			return true;
+		}
 		const FString Name = Slot ? Slot : SaveSlot();
 		if (!UGameplayStatics::DoesSaveGameExist(Name, 0))
 		{

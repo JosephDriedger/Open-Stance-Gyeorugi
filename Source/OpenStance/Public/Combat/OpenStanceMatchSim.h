@@ -311,6 +311,10 @@ struct OPENSTANCE_API FOpenStanceFighterSim
 	int32 StaminaAttribute = 70;
 	int32 RecoveryAttribute = 70;
 
+	/** The lead leg and guard the fighter starts the match with (a created fighter's defaults, GDD 10.1). Set before StartMatch. */
+	EOpenStanceStance StartStance = EOpenStanceStance::RightLead;
+	EOpenStanceGuard StartGuard = EOpenStanceGuard::High;
+
 	/** This fighter's regeneration per second, from the rules and its Recovery attribute; set by StartMatch. */
 	float RegenPerSecond = 15.0f;
 

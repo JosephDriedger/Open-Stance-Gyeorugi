@@ -485,7 +485,7 @@ int32 FOpenStanceInputTake::CountVariants(EOpenStanceTechnique Technique)
 
 FOpenStanceInputTake FOpenStanceInputTake::Synthesize(const FOpenStanceDrillMove& Move, EOpenStanceStance Stance, float WindowSeconds, int32 Variant)
 {
-	constexpr float Tick = 1.0f / 60.0f;
+	constexpr float FrameSeconds = 1.0f / 60.0f;
 	FOpenStanceInputTake Take;
 	Take.Practitioner = TEXT("synthetic");
 	Take.WindowSeconds = WindowSeconds;
@@ -497,7 +497,7 @@ FOpenStanceInputTake FOpenStanceInputTake::Synthesize(const FOpenStanceDrillMove
 		for (int32 Index = 0; Index < Count; ++Index)
 		{
 			FOpenStanceInputTakeFrame& Frame = Take.Frames.AddDefaulted_GetRef();
-			Frame.DeltaSeconds = Tick;
+			Frame.DeltaSeconds = FrameSeconds;
 			Frame.Input = Held;
 			Frame.Input.RightStick = Stick;
 			Frame.Stance = Stance;
@@ -531,7 +531,7 @@ FOpenStanceInputTake FOpenStanceInputTake::Synthesize(const FOpenStanceDrillMove
 	{
 		const TArray<EOpenStanceStickDir> Dirs = Resolve(Defs[((Variant % Defs.Num()) + Defs.Num()) % Defs.Num()], Stance, Move.LegRole);
 		// Each step is reached a little under half a window after the last, the pace of a practised thumb.
-		const int32 Segment = FMath::Max(4, FMath::RoundToInt(0.45f * WindowSeconds / Tick));
+		const int32 Segment = FMath::Max(4, FMath::RoundToInt(0.45f * WindowSeconds / FrameSeconds));
 		for (int32 Step = 0; Step < Dirs.Num(); ++Step)
 		{
 			const FVector2D To = DirVector(Dirs[Step]);
