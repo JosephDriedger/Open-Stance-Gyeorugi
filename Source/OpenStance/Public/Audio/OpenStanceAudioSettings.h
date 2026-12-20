@@ -126,6 +126,29 @@ enum class EOpenStanceMusicCue : uint8
 	Count UMETA(Hidden)
 };
 
+/**
+ * A corner coach (GDD 1.10, 4.3; COA in the recording list). Each corner's coach shouts short English cues from the
+ * chair while play is live; advice between rounds stays as on-screen text, heard only as a low murmur. Respectful
+ * only: nothing about the referee or the other fighter, and frustration is a wordless exhale. The voice cues play on
+ * the Fighter & Coach Voice slider, the corner's foley (claps, bottle, chair) on Effects.
+ */
+UENUM()
+enum class EOpenStanceCoachCue : uint8
+{
+	Go,            // COA-01 "Go!": behind or level as the round's last 15 seconds start
+	Again,         // COA-01 "Again!": their fighter scored (taking turns with Good)
+	Distance,      // COA-01 "Distance!": their fighter was scored on
+	WatchClock,    // COA-01 "Watch the clock!": ahead as the last 15 seconds start
+	Good,          // COA-01 "Good!": their fighter scored
+	Celebrate,     // COA-03 "Yes!" with claps: 3 points and up at once, or the match won
+	Frustrated,    // COA-04 a short exhale, no words: 3 points and up against, or a gam-jeom
+	BreakMurmur,   // COA-05 low, unintelligible advice through the break (a loop)
+	Clap,          // COA-02 foley: a few claps as a round starts
+	BottleTowel,   // COA-06 foley: the water bottle and towel in the break
+	Chair,         // COA-07 foley: the chair as the break starts and ends
+	Count UMETA(Hidden)
+};
+
 /** One fighter voice: the sounds for each cue, and whose voice it is. Both fighters in a match never share one. */
 USTRUCT()
 struct OPENSTANCE_API FOpenStanceVoiceSet
@@ -152,6 +175,22 @@ struct OPENSTANCE_API FOpenStanceCrowdSet
 	TMap<EOpenStanceCrowdCue, FOpenStanceSfxCue> Cues;
 };
 
+/** One corner coach's voice and corner sounds. The two corners in a match never share one. */
+USTRUCT()
+struct OPENSTANCE_API FOpenStanceCoachSet
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio")
+	FString Name;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio")
+	EOpenStanceSex Sex = EOpenStanceSex::Male;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Audio")
+	TMap<EOpenStanceCoachCue, FOpenStanceSfxCue> Cues;
+};
+
 /** A venue's sound: its crowd bed, the size of its crowd and its room's reverb, which all grow with the venue (GDD 1.10). */
 USTRUCT()
 struct OPENSTANCE_API FOpenStanceVenueSound
@@ -172,6 +211,10 @@ struct OPENSTANCE_API FOpenStanceVenueSound
 	/** How much of the room is heard, 0 to 1. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", ClampMax = "1"))
 	float ReverbWet = 0.3f;
+
+	/** Whether coaches sit in the corner chairs: every competition venue (GDD 6.3); the training dojang has none. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio")
+	bool bCoaches = true;
 };
 
 /** An effect's sounds once loaded. */
@@ -204,6 +247,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Fighter Voice")
 	TArray<FOpenStanceVoiceSet> VoiceSets;
 
+	/** The corner coaches: two voices, one for each corner (GDD 1.10). */
+	UPROPERTY(Config, EditAnywhere, Category = "Coach")
+	TArray<FOpenStanceCoachSet> CoachSets;
+
 	/** The crowd's reactions for each crowd size. */
 	UPROPERTY(Config, EditAnywhere, Category = "Crowd")
 	TMap<EOpenStanceCrowdSize, FOpenStanceCrowdSet> Crowds;
@@ -229,6 +276,12 @@ public:
 	/** The placeholders for a crowd reaction: SW_Crowd<Size>_<Cue>_<NN>. */
 	static FOpenStanceSfxCue MakePlaceholderCrowdCue(EOpenStanceCrowdSize Size, EOpenStanceCrowdCue Cue);
 
+	/**
+	 * The placeholders for a coach's cue (Tools/Audio/generate_placeholder_coach_audio.py): SW_Coach<Set>_<Cue>_<NN> for
+	 * the voice, SW_CoachCorner_<Cue>_<NN> for the corner's foley, which both coaches share.
+	 */
+	static FOpenStanceSfxCue MakePlaceholderCoachCue(const FString& SetName, EOpenStanceCoachCue Cue);
+
 	/** A one-sound placeholder loop: SW_<Name>_01 (SW_Bed_ClubDojang_01, SW_Music_Menu_01). */
 	static FOpenStanceSfxCue MakePlaceholderLoop(const FString& Name, float Volume = 1.0f);
 
@@ -238,6 +291,16 @@ public:
 	static FString GetCrowdCueName(EOpenStanceCrowdCue Cue);
 	static FString GetCrowdSizeName(EOpenStanceCrowdSize Size);
 	static FString GetMusicCueName(EOpenStanceMusicCue Cue);
+	static FString GetCoachCueName(EOpenStanceCoachCue Cue);
+
+	/** True for a corner's foley (claps, bottle and towel, chair), which plays on Effects; false for the coach's voice. */
+	static bool IsCoachFoley(EOpenStanceCoachCue Cue);
+
+	/**
+	 * The coach set for a corner (0 Chung's, 1 Hong's): picked by Chung's fighter name, so a pairing sounds the same each
+	 * time, and the two corners always differ while there are two sets or more. INDEX_NONE when there are none.
+	 */
+	static int32 PickCoachSet(int32 NumSets, int32 Corner, const FString& ChungName);
 
 	/**
 	 * The voice set a fighter speaks with: one of its sex's, picked by its name so a fighter always sounds the same, and
@@ -261,13 +324,16 @@ public:
 	/** As PickSound, for a crowd reaction of this size. */
 	USoundBase* PickCrowd(EOpenStanceCrowdSize Size, EOpenStanceCrowdCue Cue, float& OutVolume, float& OutPitch);
 
+	/** As PickSound, for a coach set's cue (CoachSet indexes CoachSets). */
+	USoundBase* PickCoach(int32 CoachSet, EOpenStanceCoachCue Cue, float& OutVolume, float& OutPitch);
+
 	/** A level's crowd bed, loaded; null for a level with none. */
 	USoundBase* PickVenueBed(FName Level, float& OutVolume);
 
 	/** A music cue's loop, loaded; null for None or a cue with no sound. */
 	USoundBase* PickMusic(EOpenStanceMusicCue Cue, float& OutVolume);
 
-	/** Loads every effect's, voice's and crowd reaction's sounds now, so the first kick of a match does not hitch on a load. */
+	/** Loads every effect's, voice's, coach's and crowd reaction's sounds now, so the first kick does not hitch on a load. */
 	void PreloadAll();
 
 	/** The settings object that plays: the class default. */

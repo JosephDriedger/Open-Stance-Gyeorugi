@@ -20,6 +20,8 @@ namespace
 	/** Seconds the tired breathing takes to fade in, and out once the fighter has its breath back. */
 	constexpr float BreathFadeInSeconds = 1.2f;
 	constexpr float BreathFadeOutSeconds = 2.0f;
+	constexpr float MurmurFadeInSeconds = 1.5f;
+	constexpr float MurmurFadeOutSeconds = 1.0f;
 
 	/** Plays a picked sound in a group, unless the player has turned that group (or Master) off. */
 	UAudioComponent* PlayPicked(const UObject* WorldContext, USoundBase* Sound, EOpenStanceVolumeGroup Group, float Volume, float Pitch,
@@ -145,7 +147,23 @@ void FOpenStanceMatchAudioWatcher::Sync(const FOpenStanceMatchSim& Sim)
 		F.bSwitching = Fighter.Motion.bSwitching;
 	}
 	PrevClockWhole = FMath::CeilToInt(Sim.Match.ClockSeconds);
+	PrevClockSeconds = Sim.Match.ClockSeconds;
+	for (int32 Coach = 0; Coach < 2; ++Coach)
+	{
+		CoachBusyUntil[Coach] = CoachQuietUntil[Coach][0] = CoachQuietUntil[Coach][1] = 0.0;
+		bCoachSaidGood[Coach] = false;
+	}
 	bSynced = true;
+}
+
+bool FOpenStanceMatchAudioWatcher::IsCoachTalking(const FOpenStanceMatchSim& Sim)
+{
+	return Sim.Match.State == EOpenStanceMatchState::RoundBreak;
+}
+
+EOpenStanceCoachCue FOpenStanceMatchAudioWatcher::ClockCall(int32 OwnScore, int32 OtherScore)
+{
+	return OwnScore > OtherScore ? EOpenStanceCoachCue::WatchClock : EOpenStanceCoachCue::Go;
 }
 
 void FOpenStanceMatchAudioWatcher::Update(const FOpenStanceMatchSim& Sim, TArray<FOpenStanceSfxRequest>& OutSounds)
@@ -186,6 +204,41 @@ void FOpenStanceMatchAudioWatcher::Update(const FOpenStanceMatchSim& Sim, FOpenS
 		Request.DelaySeconds = Delay;
 		Out.Crowd.Add(Request);
 	};
+	auto Corner = [&Out](int32 Coach, EOpenStanceCoachCue Cue, float Delay = 0.0f)
+	{
+		FOpenStanceCoachRequest Request;
+		Request.Corner = Coach;
+		Request.Cue = Cue;
+		Request.DelaySeconds = Delay;
+		Out.Coaches.Add(Request);
+	};
+	// A coach's shout. Never over their own last one: it waits up to CoachWaitSeconds for that to end, or is not heard.
+	// Praise and warnings are each heard at most once every CoachGapSeconds; the clock call and the win always are.
+	enum class EShout : uint8 { Praise, Warn, Always };
+	auto Shout = [this, &Sim, &Corner](int32 Coach, EOpenStanceCoachCue Cue, float Delay, EShout Kind)
+	{
+		const int32 Gap = static_cast<int32>(Kind);
+		double At = Sim.Time + Delay;
+		if (Kind != EShout::Always && At < CoachQuietUntil[Coach][Gap])
+		{
+			return false;
+		}
+		if (At < CoachBusyUntil[Coach])
+		{
+			if (Kind != EShout::Always && CoachBusyUntil[Coach] - At > CoachWaitSeconds)
+			{
+				return false;
+			}
+			At = CoachBusyUntil[Coach];
+		}
+		Corner(Coach, Cue, static_cast<float>(At - Sim.Time));
+		CoachBusyUntil[Coach] = At + CoachShoutSeconds;
+		if (Kind != EShout::Always)
+		{
+			CoachQuietUntil[Coach][Gap] = At + CoachGapSeconds;
+		}
+		return true;
+	};
 
 	// The round's buzzers: play starting from the ceremony or the break, and the round ending. The crowd applauds the
 	// bow as the first round starts, and the winner as the match ends.
@@ -201,14 +254,34 @@ void FOpenStanceMatchAudioWatcher::Update(const FOpenStanceMatchSim& Sim, FOpenS
 			{
 				Crowd(EOpenStanceCrowdCue::Applause);
 			}
+			// The corners clap their fighters into the round; out of the break, the chair goes back first.
+			for (int32 Coach = 0; Coach < 2; ++Coach)
+			{
+				if (PrevMatchState == EOpenStanceMatchState::RoundBreak)
+				{
+					Corner(Coach, EOpenStanceCoachCue::Chair, 0.1f * Coach);
+				}
+				Corner(Coach, EOpenStanceCoachCue::Clap, 0.25f + 0.15f * Coach);
+			}
 		}
 		else if ((State == EOpenStanceMatchState::RoundBreak || State == EOpenStanceMatchState::Finished) && !bWasOver)
 		{
 			Add(EOpenStanceSfx::RoundEnd);
 		}
+		if (State == EOpenStanceMatchState::RoundBreak && PrevMatchState != EOpenStanceMatchState::RoundBreak)
+		{
+			// The fighter sits in the corner: the chair, then water and the towel.
+			for (int32 Coach = 0; Coach < 2; ++Coach)
+			{
+				Corner(Coach, EOpenStanceCoachCue::Chair, 0.8f + 0.2f * Coach);
+				Corner(Coach, EOpenStanceCoachCue::BottleTowel, 2.2f + 0.7f * Coach);
+			}
+		}
 		if (State == EOpenStanceMatchState::Finished && PrevMatchState != EOpenStanceMatchState::Finished)
 		{
 			Crowd(EOpenStanceCrowdCue::Applause, 0.6f);
+			// The win is always cheered, after the coach's own last shout (a match ended by a point).
+			Shout(Sim.MatchWinner == EOpenStanceSide::Hong ? 1 : 0, EOpenStanceCoachCue::Celebrate, 0.8f, EShout::Always);
 		}
 		PrevMatchState = State;
 	}
@@ -220,6 +293,21 @@ void FOpenStanceMatchAudioWatcher::Update(const FOpenStanceMatchSim& Sim, FOpenS
 		Add(EOpenStanceSfx::ClockPulse);
 	}
 	PrevClockWhole = ClockWhole;
+
+	// The round's last seconds: the corner ahead calls the clock, the one behind or level calls the fighter on. The clock
+	// is followed in play only, so a clock set while play is stopped is called as play goes on.
+	if (Sim.Match.IsPlayLive())
+	{
+		if (PrevClockSeconds > ClockCallSeconds && Sim.Match.ClockSeconds <= ClockCallSeconds)
+		{
+			for (int32 Coach = 0; Coach < 2; ++Coach)
+			{
+				Shout(Coach, ClockCall(Sim.Fighters[Coach].State.Score, Sim.Fighters[1 - Coach].State.Score), 0.7f * Coach,
+					EShout::Always);
+			}
+		}
+		PrevClockSeconds = Sim.Match.ClockSeconds;
+	}
 
 	// Every new contact: the impact, block, sway or foul, and the defender's grunt when it scores.
 	for (int32 Index = SeenContacts; Index < Sim.Contacts.Num(); ++Index)
@@ -248,6 +336,23 @@ void FOpenStanceMatchAudioWatcher::Update(const FOpenStanceMatchSim& Sim, FOpenS
 			Add(ScoreSound(Gained));
 			Voice(Index, KihapFor(Gained));
 			Crowd(CheerFor(Gained), CheerDelaySeconds);
+
+			// The corners: this fighter's coach praises the score, "Yes!" for a big one; the other's asks for distance,
+			// or only breathes out at a big score against.
+			if (Gained >= 3)
+			{
+				Shout(Index, EOpenStanceCoachCue::Celebrate, CoachDelaySeconds, EShout::Praise);
+				Shout(1 - Index, EOpenStanceCoachCue::Frustrated, CoachDelaySeconds + 0.3f, EShout::Warn);
+			}
+			else
+			{
+				if (Shout(Index, bCoachSaidGood[Index] ? EOpenStanceCoachCue::Again : EOpenStanceCoachCue::Good, CoachDelaySeconds,
+					EShout::Praise))
+				{
+					bCoachSaidGood[Index] = !bCoachSaidGood[Index];
+				}
+				Shout(1 - Index, EOpenStanceCoachCue::Distance, CoachDelaySeconds + 0.5f, EShout::Warn);
+			}
 		}
 
 		// The swish as a technique reaches its active phase, whether it lands or not.
@@ -318,6 +423,7 @@ void FOpenStanceMatchAudioWatcher::Update(const FOpenStanceMatchSim& Sim, FOpenS
 		{
 			Add(EOpenStanceSfx::GamJeom);
 			Crowd(EOpenStanceCrowdCue::Groan, 0.35f);
+			Shout(Index, EOpenStanceCoachCue::Frustrated, 0.5f, EShout::Warn);   // a breath out, never a word at the referee
 		}
 		Seen[Index].GamJeom = GamJeom;
 	}
@@ -349,6 +455,7 @@ void UOpenStanceMatchAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		return;
 	}
 	CrowdSize = Venue->Crowd;
+	bCoaches = Venue->bCoaches;
 	float Volume = 1.0f;
 	if (USoundBase* Sound = Settings->PickVenueBed(Level, Volume))
 	{
@@ -370,9 +477,9 @@ void UOpenStanceMatchAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Reverb->DecayHFRatio = 0.75f;
 	UGameplayStatics::ActivateReverbEffect(&InWorld, Reverb, VenueReverbTag, 1.0f, Venue->ReverbWet, 0.5f);
 	bReverbOn = true;
-	UE_LOG(LogTemp, Log, TEXT("OpenStance: venue sound for %s: %s crowd, bed %s, reverb %.1f s at %.2f"), *Level.ToString(),
+	UE_LOG(LogTemp, Log, TEXT("OpenStance: venue sound for %s: %s crowd, bed %s, reverb %.1f s at %.2f, %s"), *Level.ToString(),
 		*UOpenStanceAudioSettings::GetCrowdSizeName(CrowdSize), Bed ? *GetNameSafe(Bed->Sound) : TEXT("none"), Venue->ReverbDecaySeconds,
-		Venue->ReverbWet);
+		Venue->ReverbWet, bCoaches ? TEXT("corner coaches") : TEXT("no coaches"));
 }
 
 void UOpenStanceMatchAudioSubsystem::Deinitialize()
@@ -402,6 +509,14 @@ void UOpenStanceMatchAudioSubsystem::StopVenue()
 			Breath = nullptr;
 		}
 	}
+	for (TObjectPtr<UAudioComponent>& Talk : Murmur)
+	{
+		if (Talk)
+		{
+			Talk->Stop();
+			Talk = nullptr;
+		}
+	}
 }
 
 void UOpenStanceMatchAudioSubsystem::PickVoices()
@@ -422,6 +537,13 @@ void UOpenStanceMatchAudioSubsystem::PickVoices()
 	}
 	VoiceSet[0] = UOpenStanceAudioSettings::PickVoiceSet(Sets, Sex[0], Name[0]);
 	VoiceSet[1] = UOpenStanceAudioSettings::PickVoiceSet(Sets, Sex[1], Name[1], VoiceSet[0]);
+
+	// A coach in each corner, a different voice in each.
+	const int32 NumCoachSets = UOpenStanceAudioSettings::Get()->CoachSets.Num();
+	for (int32 Corner = 0; Corner < 2; ++Corner)
+	{
+		CoachSet[Corner] = UOpenStanceAudioSettings::PickCoachSet(NumCoachSets, Corner, Name[0]);
+	}
 }
 
 void UOpenStanceMatchAudioSubsystem::PlayVoice(int32 Fighter, EOpenStanceVoiceCue Cue)
@@ -442,6 +564,46 @@ void UOpenStanceMatchAudioSubsystem::PlayCrowd(EOpenStanceCrowdCue Cue)
 	float Pitch = 1.0f;
 	USoundBase* Sound = UOpenStanceAudioSettings::Get()->PickCrowd(CrowdSize, Cue, Volume, Pitch);
 	PlayPicked(this, Sound, EOpenStanceVolumeGroup::Crowd, Volume, Pitch);
+}
+
+void UOpenStanceMatchAudioSubsystem::PlayCoach(int32 Corner, EOpenStanceCoachCue Cue)
+{
+	if (GetCoachSet(Corner) == INDEX_NONE)
+	{
+		return;   // no coach chairs here (the training dojang)
+	}
+	float Volume = 1.0f;
+	float Pitch = 1.0f;
+	USoundBase* Sound = UOpenStanceAudioSettings::Get()->PickCoach(GetCoachSet(Corner), Cue, Volume, Pitch);
+	// -LogCmds="LogTemp Verbose" lists every corner sound, for a listen-check.
+	UE_LOG(LogTemp, Verbose, TEXT("OpenStance: corner %d coach %s: %s"), Corner, *UOpenStanceAudioSettings::GetCoachCueName(Cue), *GetNameSafe(Sound));
+	PlayPicked(this, Sound, UOpenStanceAudioSettings::IsCoachFoley(Cue) ? EOpenStanceVolumeGroup::Effects : EOpenStanceVolumeGroup::FighterVoice,
+		Volume, Pitch);
+}
+
+void UOpenStanceMatchAudioSubsystem::UpdateCoachMurmur(const FOpenStanceMatchSim& Sim)
+{
+	const bool bTalking = FOpenStanceMatchAudioWatcher::IsCoachTalking(Sim);
+	for (int32 Corner = 0; Corner < 2; ++Corner)
+	{
+		TObjectPtr<UAudioComponent>& Talk = Murmur[Corner];
+		if (bTalking && !Talk && GetCoachSet(Corner) != INDEX_NONE)
+		{
+			float Volume = 1.0f;
+			float Pitch = 1.0f;
+			USoundBase* Sound = UOpenStanceAudioSettings::Get()->PickCoach(GetCoachSet(Corner), EOpenStanceCoachCue::BreakMurmur, Volume, Pitch);
+			Talk = PlayPicked(this, Sound, EOpenStanceVolumeGroup::FighterVoice, Volume, Pitch, false);
+			if (Talk)
+			{
+				Talk->FadeIn(MurmurFadeInSeconds);
+			}
+		}
+		else if (!bTalking && Talk)
+		{
+			Talk->FadeOut(MurmurFadeOutSeconds, 0.0f);   // stops itself at the end of the fade
+			Talk = nullptr;
+		}
+	}
 }
 
 void UOpenStanceMatchAudioSubsystem::UpdateBreathing(const FOpenStanceMatchSim& Sim)
@@ -484,6 +646,14 @@ void UOpenStanceMatchAudioSubsystem::Tick(float DeltaTime)
 			{
 				Breath->FadeOut(BreathFadeOutSeconds, 0.0f);
 				Breath = nullptr;
+			}
+		}
+		for (TObjectPtr<UAudioComponent>& Talk : Murmur)
+		{
+			if (Talk)
+			{
+				Talk->FadeOut(MurmurFadeOutSeconds, 0.0f);
+				Talk = nullptr;
 			}
 		}
 		return;
@@ -540,6 +710,20 @@ void UOpenStanceMatchAudioSubsystem::Tick(float DeltaTime)
 			Later.PlayAt = Now + Sound.DelaySeconds;
 		}
 	}
+	for (const FOpenStanceCoachRequest& Sound : Sounds.Coaches)
+	{
+		if (Sound.DelaySeconds <= 0.0f)
+		{
+			PlayCoach(Sound.Corner, Sound.Cue);
+		}
+		else
+		{
+			FPending& Later = Pending.AddDefaulted_GetRef();
+			Later.Kind = FPending::EKind::Coach;
+			Later.Coach = Sound;
+			Later.PlayAt = Now + Sound.DelaySeconds;
+		}
+	}
 	for (int32 Index = Pending.Num() - 1; Index >= 0; --Index)
 	{
 		const FPending Due = Pending[Index];
@@ -556,12 +740,16 @@ void UOpenStanceMatchAudioSubsystem::Tick(float DeltaTime)
 		case FPending::EKind::Crowd:
 			PlayCrowd(Due.Crowd.Cue);
 			break;
+		case FPending::EKind::Coach:
+			PlayCoach(Due.Coach.Corner, Due.Coach.Cue);
+			break;
 		default:
 			FOpenStanceSfx::Play(this, Due.Effect.Cue);
 			break;
 		}
 	}
 	UpdateBreathing(Combat->GetSim());
+	UpdateCoachMurmur(Combat->GetSim());
 }
 
 TStatId UOpenStanceMatchAudioSubsystem::GetStatId() const

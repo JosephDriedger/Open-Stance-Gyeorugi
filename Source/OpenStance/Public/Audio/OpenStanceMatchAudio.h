@@ -47,12 +47,21 @@ struct OPENSTANCE_API FOpenStanceCrowdRequest
 	float DelaySeconds = 0.0f;
 };
 
+/** A corner coach's shout or corner sound the match asks for: whose corner (0 Chung's, 1 Hong's), the cue, and when. */
+struct OPENSTANCE_API FOpenStanceCoachRequest
+{
+	int32 Corner = 0;
+	EOpenStanceCoachCue Cue = EOpenStanceCoachCue::Good;
+	float DelaySeconds = 0.0f;
+};
+
 /** Everything the match asks to hear after one update. */
 struct OPENSTANCE_API FOpenStanceMatchSounds
 {
 	TArray<FOpenStanceSfxRequest> Effects;
 	TArray<FOpenStanceVoiceRequest> Voices;
 	TArray<FOpenStanceCrowdRequest> Crowd;
+	TArray<FOpenStanceCoachRequest> Coaches;
 };
 
 /**
@@ -74,6 +83,12 @@ struct OPENSTANCE_API FOpenStanceMatchSounds
  *   knockdown; breathing hard while stamina is low is IsBreathingHard, a loop the player keeps;
  * - the crowd: a cheer that grows with the points, a gasp at a knockdown, a groan at a gam-jeom, applause for the bow
  *   before the first round and for the winner. Never a boo or a jeer.
+ * - the corner coaches, never over their own last shout, praise and warnings each at most once every CoachGapSeconds:
+ *   "Good!" and "Again!" in turn when their fighter scores, "Yes!" for 3 points and up; "Distance!" when their fighter
+ *   is scored on, a breath out for 3 and up or a gam-jeom against them; "Watch the clock!" from the one ahead and "Go!" from the one behind or level as the last
+ *   ClockCallSeconds start; "Yes!" from the winner's corner at the end. Claps as each round starts, and the chair,
+ *   bottle and towel in the break, whose murmured advice is IsCoachTalking, a loop the player keeps. Nothing is ever
+ *   said about the referee or the other fighter (GDD 1.10).
  *
  * A restarted or reset match (fewer contacts than seen, fighters jumping to their marks) is taken in silently.
  */
@@ -88,6 +103,20 @@ public:
 
 	/** How long after a scoring hit the crowd's cheer starts: a crowd reacts a beat after it sees the point. */
 	float CheerDelaySeconds = 0.2f;
+
+	/** How long after a score a coach shouts: after the fighter's kihap and the crowd's first cheer. */
+	float CoachDelaySeconds = 0.45f;
+
+	/** The least time between one coach's praises, and between their warnings, so a flurry of points is not a stream of
+	 *  calls. Praise for their own fighter's point is never kept back by a warning about the other's. */
+	float CoachGapSeconds = 3.0f;
+
+	/** How long a coach's shout lasts: the next waits for it to end, at most CoachWaitSeconds, or is not heard. */
+	float CoachShoutSeconds = 1.2f;
+	float CoachWaitSeconds = 1.0f;
+
+	/** The round's clock, seconds, at which the coaches call the end: "Watch the clock!" or "Go!". */
+	float ClockCallSeconds = 15.0f;
 
 	/** Forget everything seen: the next Update only takes the match in. */
 	void Reset() { bSynced = false; }
@@ -116,6 +145,12 @@ public:
 	/** True while a fighter breathes hard: stamina below its low mark (25, GDD 8.9) while a round is on. */
 	static bool IsBreathingHard(const FOpenStanceMatchSim& Sim, int32 Fighter);
 
+	/** True while the coaches murmur their advice: the round break (the advice itself is on-screen text, GDD 1.10). */
+	static bool IsCoachTalking(const FOpenStanceMatchSim& Sim);
+
+	/** A coach's call as the last seconds start: watch the clock when ahead, go when behind or level. */
+	static EOpenStanceCoachCue ClockCall(int32 OwnScore, int32 OtherScore);
+
 private:
 	void Sync(const FOpenStanceMatchSim& Sim);
 
@@ -124,6 +159,13 @@ private:
 	EOpenStanceMatchState PrevMatchState = EOpenStanceMatchState::NotStarted;
 	/** The whole seconds left when the clock was last seen, for the last-10-seconds pulse. */
 	int32 PrevClockWhole = 0;
+	float PrevClockSeconds = 0.0f;
+
+	/** Each corner coach, in match time: until when they are still shouting, and until when their praise [0] and their
+	 *  warnings [1] keep quiet; and whether "Good!" was their last praise. */
+	double CoachBusyUntil[2] = { 0.0, 0.0 };
+	double CoachQuietUntil[2][2] = { { 0.0, 0.0 }, { 0.0, 0.0 } };
+	bool bCoachSaidGood[2] = { false, false };
 
 	struct FFighterSeen
 	{
@@ -143,8 +185,9 @@ private:
  * simulation) each tick through FOpenStanceMatchAudioWatcher and plays what it asks for: the effects, both fighters'
  * voices (each with its own voice set, never the same one) and the crowd's reactions, sized to the venue. It also
  * plays the venue itself, from UOpenStanceAudioSettings::Venues by level name: the crowd bed or room tone on the Crowd
- * slider and the room's reverb, both growing with the venue (GDD 1.10). It only reads the match, so gameplay code needs
- * no sound calls of its own.
+ * slider and the room's reverb, both growing with the venue (GDD 1.10). In a venue with coach chairs, the two corner
+ * coaches (a different coach voice in each) shout and murmur on the Fighter & Coach Voice slider, their corner foley on
+ * Effects. It only reads the match, so gameplay code needs no sound calls of its own.
  */
 UCLASS()
 class OPENSTANCE_API UOpenStanceMatchAudioSubsystem : public UTickableWorldSubsystem
@@ -164,17 +207,24 @@ public:
 	/** The venue's crowd size, None outside a venue. */
 	EOpenStanceCrowdSize GetCrowdSize() const { return CrowdSize; }
 
+	/** The coach set in each corner this match (indexes UOpenStanceAudioSettings::CoachSets); INDEX_NONE with no coaches. */
+	int32 GetCoachSet(int32 Corner) const { return bCoaches && (Corner == 0 || Corner == 1) ? CoachSet[Corner] : INDEX_NONE; }
+
 private:
 	/** Picks each fighter's voice: from the menu's fighters when there is a menu, else Chung and Hong as men. */
 	void PickVoices();
 
 	void PlayVoice(int32 Fighter, EOpenStanceVoiceCue Cue);
 	void PlayCrowd(EOpenStanceCrowdCue Cue);
+	void PlayCoach(int32 Corner, EOpenStanceCoachCue Cue);
+
+	/** Fades the corners' murmured advice in through the break and out when it ends (IsCoachTalking). */
+	void UpdateCoachMurmur(const FOpenStanceMatchSim& Sim);
 
 	/** Fades each fighter's hard breathing in or out with IsBreathingHard. */
 	void UpdateBreathing(const FOpenStanceMatchSim& Sim);
 
-	/** Stops the venue's sound: the bed, the reverb and the breathing. */
+	/** Stops the venue's sound: the bed, the reverb, the breathing and the coaches' murmur. */
 	void StopVenue();
 
 	FOpenStanceMatchAudioWatcher Watcher;
@@ -185,7 +235,8 @@ private:
 		FOpenStanceSfxRequest Effect;
 		FOpenStanceVoiceRequest Voice;
 		FOpenStanceCrowdRequest Crowd;
-		enum class EKind : uint8 { Effect, Voice, Crowd } Kind = EKind::Effect;
+		FOpenStanceCoachRequest Coach;
+		enum class EKind : uint8 { Effect, Voice, Crowd, Coach } Kind = EKind::Effect;
 		double PlayAt = 0.0;
 	};
 	TArray<FPending> Pending;
@@ -193,6 +244,8 @@ private:
 	int32 VoiceSet[2] = { INDEX_NONE, INDEX_NONE };
 	EOpenStanceCrowdSize CrowdSize = EOpenStanceCrowdSize::None;
 	bool bReverbOn = false;
+	int32 CoachSet[2] = { INDEX_NONE, INDEX_NONE };
+	bool bCoaches = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> Bed;
@@ -202,4 +255,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> Breathing[2];
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> Murmur[2];
 };

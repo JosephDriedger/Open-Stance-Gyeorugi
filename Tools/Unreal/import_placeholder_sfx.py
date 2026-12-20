@@ -5,9 +5,9 @@
 
 Reads Resources/Audio/Placeholder/SW_<Cue>_<NN>.wav and writes /Game/Audio/Placeholder/SW_<Cue>_<NN>, which is where
 UOpenStanceAudioSettings looks for them by default. Existing sounds are replaced. Name prefixes as arguments import only
-the files that start with one (SW_Voice SW_Crowd SW_Bed SW_Music for the venue audio). The venue beds, the music and
-the tired breathing are imported looping. Check out (or p4 add) Content/Audio/Placeholder in Perforce first, or the
-saves fail silently. Log: Saved/Logs/import_placeholder_sfx.txt.
+the files that start with one (SW_Voice SW_Crowd SW_Bed SW_Music for the venue audio, SW_Coach for the corner
+coaches). The venue beds, the music, the tired breathing and the coaches' break murmur are imported looping. Check out
+(or p4 add) Content/Audio/Placeholder in Perforce first, or the saves fail silently. Log: Saved/Logs/import_placeholder_sfx.txt.
 """
 import glob
 import os
@@ -24,7 +24,7 @@ LOOPS = ("SW_Bed_", "SW_Music_")
 
 
 def loops(name):
-    return name.startswith(LOOPS) or "_BreathTired_" in name
+    return name.startswith(LOOPS) or "_BreathTired_" in name or "_BreakMurmur_" in name
 
 LOG = open(f"{REPO}/Saved/Logs/import_placeholder_sfx.txt", "w", encoding="utf-8")
 try:

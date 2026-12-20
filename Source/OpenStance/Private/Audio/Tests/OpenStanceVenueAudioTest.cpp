@@ -126,6 +126,48 @@ bool FOpenStanceAudioVenueSoundsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceAudioCoachSetsTest, "OpenStance.Audio.CoachSets", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceAudioCoachSetsTest::RunTest(const FString& Parameters)
+{
+	using S = UOpenStanceAudioSettings;
+	const S* Settings = GetDefault<S>();
+
+	// Two coach voices (GDD 1.10: the voice casting asks for two), a man's and a woman's, each with every cue imported.
+	const TArray<FOpenStanceCoachSet>& Sets = Settings->CoachSets;
+	TestTrue(FString::Printf(TEXT("two coach voices or more (%d)"), Sets.Num()), Sets.Num() >= 2);
+	TestTrue(TEXT("a man's"), Sets.ContainsByPredicate([](const FOpenStanceCoachSet& Set) { return Set.Sex == EOpenStanceSex::Male; }));
+	TestTrue(TEXT("and a woman's"), Sets.ContainsByPredicate([](const FOpenStanceCoachSet& Set) { return Set.Sex == EOpenStanceSex::Female; }));
+	for (const FOpenStanceCoachSet& Set : Sets)
+	{
+		for (int32 Index = 0; Index < static_cast<int32>(EOpenStanceCoachCue::Count); ++Index)
+		{
+			const EOpenStanceCoachCue Cue = static_cast<EOpenStanceCoachCue>(Index);
+			CheckSounds(*this, FString::Printf(TEXT("%s %s"), *Set.Name, *S::GetCoachCueName(Cue)), Set.Cues.Find(Cue));
+		}
+	}
+
+	// A corner each, never the same voice in both, and the same pairing every time for the same fighters.
+	const FString Names[] = { TEXT("Daeho Kim"), TEXT("Ana Silva"), TEXT("Chung"), TEXT("Mei Lin") };
+	for (const FString& Name : Names)
+	{
+		const int32 Blue = S::PickCoachSet(Sets.Num(), 0, Name);
+		const int32 Red = S::PickCoachSet(Sets.Num(), 1, Name);
+		TestTrue(FString::Printf(TEXT("%s: both corners have a coach"), *Name), Sets.IsValidIndex(Blue) && Sets.IsValidIndex(Red));
+		TestNotEqual(FString::Printf(TEXT("%s: the corners sound different"), *Name), Blue, Red);
+		TestEqual(FString::Printf(TEXT("%s: the same pairing again"), *Name), S::PickCoachSet(Sets.Num(), 0, Name), Blue);
+	}
+	TestEqual(TEXT("no sets, no coach"), S::PickCoachSet(0, 0, TEXT("Chung")), INDEX_NONE);
+	TestEqual(TEXT("one set: both corners share it"), S::PickCoachSet(1, 1, TEXT("Chung")), 0);
+
+	// The coach chairs (GDD 6.3): in every competition venue, not the training dojang.
+	for (const TPair<FName, FOpenStanceVenueSound>& Venue : Settings->Venues)
+	{
+		const bool bTraining = Venue.Key == FName(TEXT("L_TrainingDojang"));
+		TestEqual(FString::Printf(TEXT("%s coaches"), *Venue.Key.ToString()), Venue.Value.bCoaches, !bTraining);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceAudioMusicTest, "OpenStance.Audio.Music", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 bool FOpenStanceAudioMusicTest::RunTest(const FString& Parameters)
 {

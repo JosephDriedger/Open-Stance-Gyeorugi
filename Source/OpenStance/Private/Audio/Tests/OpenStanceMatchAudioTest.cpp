@@ -18,6 +18,7 @@ namespace
 		TArray<FOpenStanceSfxRequest> Sounds;
 		TArray<FOpenStanceVoiceRequest> Voices;
 		TArray<FOpenStanceCrowdRequest> Crowd;
+		TArray<FOpenStanceCoachRequest> Coaches;
 
 		explicit FAudioRig(float Distance = 90.0f, float CeremonySeconds = 0.0f)
 		{
@@ -46,6 +47,19 @@ namespace
 			Sounds.Append(Frame.Effects);
 			Voices.Append(Frame.Voices);
 			Crowd.Append(Frame.Crowd);
+			Coaches.Append(Frame.Coaches);
+		}
+
+		int32 Count(int32 Corner, EOpenStanceCoachCue Cue) const
+		{
+			return Coaches.FilterByPredicate([Corner, Cue](const FOpenStanceCoachRequest& C) { return C.Corner == Corner && C.Cue == Cue; }).Num();
+		}
+
+		/** The corner's shouts and sounds that are its coach's voice, not the corner's foley. */
+		int32 CountVoice(int32 Corner) const
+		{
+			return Coaches.FilterByPredicate([Corner](const FOpenStanceCoachRequest& C)
+				{ return C.Corner == Corner && !UOpenStanceAudioSettings::IsCoachFoley(C.Cue); }).Num();
 		}
 
 		int32 Count(int32 Fighter, EOpenStanceVoiceCue Cue) const
@@ -305,3 +319,190 @@ bool FOpenStanceAudioPeopleTest::RunTest(const FString& Parameters)
 }
 
 #endif
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceAudioCoachesTest, "OpenStance.Audio.Coaches", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceAudioCoachesTest::RunTest(const FString& Parameters)
+{
+	using W = FOpenStanceMatchAudioWatcher;
+	using C = EOpenStanceCoachCue;
+
+	// A body kick that scores (GDD 1.10): Chung's coach praises it after the kihap, Hong's asks for distance.
+	{
+		FAudioRig Rig;
+		Rig.Sim.ThrowMove(0, TEXT("Roundhouse_Trunk"), EOpenStanceLegSide::Right);
+		Rig.Run(1.6f);
+		TestEqual(TEXT("the kick scores 2"), Rig.Sim.Fighters[0].State.Score, 2);
+		TestEqual(TEXT("Chung's coach: \"Good!\""), Rig.Count(0, C::Good), 1);
+		TestEqual(TEXT("Hong's coach: \"Distance!\""), Rig.Count(1, C::Distance), 1);
+		TestEqual(TEXT("nobody celebrates 2 points"), Rig.Count(0, C::Celebrate), 0);
+		const FOpenStanceCoachRequest* Good = Rig.Coaches.FindByPredicate([](const FOpenStanceCoachRequest& R) { return R.Cue == C::Good; });
+		TestTrue(TEXT("after the fighter's kihap"), Good && Good->DelaySeconds >= Rig.Watcher.CoachDelaySeconds);
+	}
+
+	// The next score once the coach has caught their breath: "Again!"; one inside the gap: nothing more.
+	{
+		FAudioRig Rig;
+		Rig.Run(0.1f);
+		Rig.Sim.Fighters[0].State.Score += 1;
+		Rig.Look();
+		Rig.Sim.Time += 1.0;
+		Rig.Sim.Fighters[0].State.Score += 1;
+		Rig.Look();
+		TestEqual(TEXT("one shout inside the gap"), Rig.CountVoice(0), 1);
+		Rig.Sim.Time += Rig.Watcher.CoachGapSeconds + 0.5;
+		Rig.Sim.Fighters[0].State.Score += 2;
+		Rig.Look();
+		TestEqual(TEXT("then \"Again!\""), Rig.Count(0, C::Again), 1);
+		TestEqual(TEXT("taking turns with \"Good!\""), Rig.Count(0, C::Good), 1);
+	}
+
+	// A head kick's 3 points: "Yes!" from the scorer's corner, a breath out from the other, no words at anyone.
+	{
+		FAudioRig Rig;
+		Rig.Run(0.1f);
+		Rig.Sim.Fighters[1].State.Score += 3;
+		Rig.Look();
+		TestEqual(TEXT("Hong's coach celebrates"), Rig.Count(1, C::Celebrate), 1);
+		TestEqual(TEXT("Chung's coach breathes out"), Rig.Count(0, C::Frustrated), 1);
+		TestEqual(TEXT("and says nothing else"), Rig.CountVoice(0), 1);
+	}
+
+	// An exchange: Chung scores, and a second later Hong scores 3. Hong's coach cheers it though they just asked for
+	// distance, and Chung's breathes out though they just praised; no coach talks over their own last shout.
+	{
+		FAudioRig Rig;
+		Rig.Run(0.1f);
+		Rig.Sim.Fighters[0].State.Score += 2;
+		Rig.Look();
+		const int32 FirstLook = Rig.Coaches.Num();
+		Rig.Sim.Time += 1.0;
+		Rig.Sim.Fighters[1].State.Score += 3;
+		Rig.Look();
+		TestEqual(TEXT("Hong's coach cheers the head kick"), Rig.Count(1, C::Celebrate), 1);
+		TestEqual(TEXT("Chung's coach breathes out"), Rig.Count(0, C::Frustrated), 1);
+		for (int32 Corner = 0; Corner < 2; ++Corner)
+		{
+			TArray<float> Starts;   // from the first look
+			for (int32 I = 0; I < Rig.Coaches.Num(); ++I)
+			{
+				if (Rig.Coaches[I].Corner == Corner)
+				{
+					Starts.Add(Rig.Coaches[I].DelaySeconds + (I >= FirstLook ? 1.0f : 0.0f));
+				}
+			}
+			Starts.Sort();
+			for (int32 K = 1; K < Starts.Num(); ++K)
+			{
+				TestTrue(FString::Printf(TEXT("corner %d: one shout ends before the next"), Corner),
+					Starts[K] - Starts[K - 1] >= Rig.Watcher.CoachShoutSeconds - 0.01f);
+			}
+		}
+	}
+
+	// A gam-jeom against Hong: his coach only breathes out; Chung's coach does not praise a penalty point.
+	{
+		FAudioRig Rig;
+		Rig.Run(0.1f);
+		Rig.Sim.AddGamJeom(1, TEXT("Holding or pushing"));
+		Rig.Look();
+		TestEqual(TEXT("Hong's coach breathes out"), Rig.Count(1, C::Frustrated), 1);
+		TestEqual(TEXT("Chung's coach is quiet"), Rig.CountVoice(0), 0);
+	}
+
+	// The last 15 seconds: the corner ahead calls the clock, the one behind calls the fighter on; level, both go.
+	{
+		FAudioRig Rig;
+		Rig.Run(0.1f);
+		Rig.Sim.Fighters[0].State.Score = 3;
+		Rig.Sim.Fighters[1].State.Score = 1;
+		Rig.Look();
+		const int32 Before = Rig.Coaches.Num();
+		Rig.Sim.Time += 10.0;
+		Rig.Sim.Match.ClockSeconds = Rig.Watcher.ClockCallSeconds + 0.5f;
+		Rig.Look();
+		Rig.Sim.Match.ClockSeconds = Rig.Watcher.ClockCallSeconds - 0.1f;
+		Rig.Look();
+		Rig.Sim.Match.ClockSeconds = Rig.Watcher.ClockCallSeconds - 1.0f;
+		Rig.Look();
+		TestEqual(TEXT("Chung ahead: \"Watch the clock!\""), Rig.Count(0, C::WatchClock), 1);
+		TestEqual(TEXT("Hong behind: \"Go!\""), Rig.Count(1, C::Go), 1);
+		TestEqual(TEXT("called once"), Rig.Coaches.Num() - Before, 2);
+	}
+	// The clock run down while play is stopped (a count): the call comes as play goes on.
+	{
+		FAudioRig Rig;
+		Rig.Run(0.1f);
+		Rig.Sim.Match.State = EOpenStanceMatchState::Stopped;
+		Rig.Sim.Match.ClockSeconds = 1.0f;
+		Rig.Look();
+		TestEqual(TEXT("no call while stopped"), Rig.Count(0, C::Go), 0);
+		Rig.Sim.Match.State = EOpenStanceMatchState::Running;
+		Rig.Look();
+		TestEqual(TEXT("both corners call it as play goes on"), Rig.Count(0, C::Go) + Rig.Count(1, C::Go), 2);
+	}
+	TestEqual(TEXT("ahead: watch the clock"), W::ClockCall(3, 1), C::WatchClock);
+	TestEqual(TEXT("behind: go"), W::ClockCall(1, 3), C::Go);
+	TestEqual(TEXT("level: go"), W::ClockCall(2, 2), C::Go);
+
+	// Claps as the first round starts; the chair, water and towel in the break, with the murmur; back for the round.
+	{
+		FAudioRig Rig(200.0f, 1.0f);
+		Rig.Run(1.5f);
+		TestEqual(TEXT("Chung's corner claps him in"), Rig.Count(0, C::Clap), 1);
+		TestEqual(TEXT("and Hong's"), Rig.Count(1, C::Clap), 1);
+		Rig.Sim.Match.State = EOpenStanceMatchState::RoundBreak;
+		Rig.Look();
+		for (int32 Corner = 0; Corner < 2; ++Corner)
+		{
+			TestEqual(FString::Printf(TEXT("corner %d: the chair"), Corner), Rig.Count(Corner, C::Chair), 1);
+			TestEqual(FString::Printf(TEXT("corner %d: bottle and towel"), Corner), Rig.Count(Corner, C::BottleTowel), 1);
+		}
+		TestTrue(TEXT("the coaches murmur through the break"), W::IsCoachTalking(Rig.Sim));
+		Rig.Sim.Match.State = EOpenStanceMatchState::Running;
+		Rig.Look();
+		TestFalse(TEXT("and stop for the round"), W::IsCoachTalking(Rig.Sim));
+		TestEqual(TEXT("the chair goes back"), Rig.Count(0, C::Chair), 2);
+		TestEqual(TEXT("and the next round is clapped in"), Rig.Count(0, C::Clap), 2);
+	}
+
+	// The match won: "Yes!" from the winner's corner only.
+	{
+		FAudioRig Rig;
+		Rig.Run(0.1f);
+		Rig.Sim.MatchWinner = EOpenStanceSide::Hong;
+		Rig.Sim.Match.State = EOpenStanceMatchState::Finished;
+		Rig.Look();
+		TestEqual(TEXT("Hong's corner celebrates"), Rig.Count(1, C::Celebrate), 1);
+		TestEqual(TEXT("Chung's does not"), Rig.Count(0, C::Celebrate), 0);
+	}
+
+	// A match ended by a point: the win's "Yes!" waits for the coach's shout at the point to finish.
+	{
+		FAudioRig Rig;
+		Rig.Run(0.1f);
+		Rig.Sim.Fighters[1].State.Score += 2;
+		Rig.Look();
+		Rig.Sim.MatchWinner = EOpenStanceSide::Hong;
+		Rig.Sim.Match.State = EOpenStanceMatchState::Finished;
+		Rig.Look();
+		const FOpenStanceCoachRequest* Good = Rig.Coaches.FindByPredicate([](const FOpenStanceCoachRequest& R) { return R.Corner == 1 && R.Cue == C::Good; });
+		const FOpenStanceCoachRequest* Win = Rig.Coaches.FindByPredicate([](const FOpenStanceCoachRequest& R) { return R.Corner == 1 && R.Cue == C::Celebrate; });
+		TestTrue(TEXT("the point is praised and the win cheered"), Good && Win);
+		TestTrue(TEXT("one after the other"), Good && Win && Win->DelaySeconds >= Good->DelaySeconds + 1.0f);
+	}
+
+	// The foley is the corner's, on the effects slider; the rest is the coach's voice.
+	TestTrue(TEXT("claps are foley"), UOpenStanceAudioSettings::IsCoachFoley(C::Clap));
+	TestTrue(TEXT("the chair is foley"), UOpenStanceAudioSettings::IsCoachFoley(C::Chair));
+	TestFalse(TEXT("\"Good!\" is the voice"), UOpenStanceAudioSettings::IsCoachFoley(C::Good));
+	TestFalse(TEXT("the murmur is the voice"), UOpenStanceAudioSettings::IsCoachFoley(C::BreakMurmur));
+
+	// Respectful only (GDD 1.10, 1.5): there is no cue aimed at the referee or the other fighter.
+	for (int32 Index = 0; Index < static_cast<int32>(C::Count); ++Index)
+	{
+		const FString Name = UOpenStanceAudioSettings::GetCoachCueName(static_cast<C>(Index));
+		TestFalse(FString::Printf(TEXT("%s is not a complaint"), *Name),
+			Name.Contains(TEXT("Referee")) || Name.Contains(TEXT("Boo")) || Name.Contains(TEXT("Jeer")) || Name.Contains(TEXT("Taunt")));
+	}
+	return true;
+}

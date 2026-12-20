@@ -2,7 +2,7 @@
 
     UnrealEditor-Cmd.exe D:/Open-Stance-Gyeorugi/OpenStance.uproject -RenderOffscreen -unattended -nosplash
         -SCCProvider=None -DeterministicAudio -UseFixedTimeStep -FPS=30
-        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/check_audio_mix.py [club ...] quit"
+        -ExecCmds="py D:/Open-Stance-Gyeorugi/Tools/Unreal/check_audio_mix.py [club ...] [match=60] quit"
 
 -DeterministicAudio swaps in the engine's non-realtime renderer: nothing reaches the sound card, and the mix is rendered
 in step with the frames, so a recording is the game's own mix. Leave -NoSound off, or there is nothing to record.
@@ -34,6 +34,8 @@ LEVELS = {"dojang": "L_TrainingDojang", "arena": "L_CompetitionArena", "club": "
 FIRST_SETTLE_S, SETTLE_S = 60.0, 15.0
 SPAWN_TIMEOUT_S = 120.0
 MATCH_S, BREAK_S = 24.0, 10.0
+# match=<seconds> records longer: the showcase's kicks, and so the points and the coaches' shouts, start at about 24 s.
+MATCH_S = next((float(a[6:]) for a in ARGS if a.startswith("match=")), MATCH_S)
 
 editor = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

@@ -58,6 +58,47 @@ namespace
 	/** Every crowd reaction has two placeholder variants per crowd size. */
 	constexpr int32 PlaceholderCrowdVariants = 2;
 
+	/** How many variants Tools/Audio/generate_placeholder_coach_audio.py writes per coach cue; keep the two in step. */
+	int32 PlaceholderCoachVariants(EOpenStanceCoachCue Cue)
+	{
+		switch (Cue)
+		{
+		case EOpenStanceCoachCue::Go:
+		case EOpenStanceCoachCue::Again:
+		case EOpenStanceCoachCue::Distance:
+		case EOpenStanceCoachCue::WatchClock:
+		case EOpenStanceCoachCue::Good:
+		case EOpenStanceCoachCue::Clap:
+		case EOpenStanceCoachCue::Chair:
+			return 3;   // COA-01: 2 voices x 3 variants
+		case EOpenStanceCoachCue::BreakMurmur:
+			return 1;   // a loop
+		default:
+			return 2;
+		}
+	}
+
+	/** The coaches sit at the corner chairs, past the fighters, so their shouts sit under a fighter's kihap. */
+	float CoachVolume(EOpenStanceCoachCue Cue)
+	{
+		switch (Cue)
+		{
+		case EOpenStanceCoachCue::Celebrate:
+			return 0.85f;
+		case EOpenStanceCoachCue::Frustrated:
+		case EOpenStanceCoachCue::BottleTowel:
+			return 0.5f;
+		case EOpenStanceCoachCue::BreakMurmur:
+			return 0.35f;
+		case EOpenStanceCoachCue::Clap:
+			return 0.6f;
+		case EOpenStanceCoachCue::Chair:
+			return 0.45f;
+		default:
+			return 0.8f;   // the shouts
+		}
+	}
+
 	/** The impacts, swishes and footwork vary a little in pitch so repeats are not identical; the electronic sounds do not. */
 	float PlaceholderPitchJitter(EOpenStanceSfx Cue)
 	{
@@ -96,7 +137,16 @@ namespace
 		{ TEXT("FemaleB"), EOpenStanceSex::Female },
 	};
 
-	/** Each venue's crowd and room: both grow with the venue, from the club's few club mates to a full arena (GDD 1.10, 6.2). */
+	/** The placeholder corner coaches: a man's voice and a woman's (COA-01: 2 voices). */
+	const FPlaceholderVoice PlaceholderCoaches[] = {
+		{ TEXT("CoachA"), EOpenStanceSex::Male },
+		{ TEXT("CoachB"), EOpenStanceSex::Female },
+	};
+
+	/**
+	 * Each venue's crowd and room: both grow with the venue, from the club's few club mates to a full arena (GDD 1.10,
+	 * 6.2). Every competition venue has coach chairs in its corners; the training dojang has none.
+	 */
 	struct FPlaceholderVenue
 	{
 		const TCHAR* Level;
@@ -104,16 +154,17 @@ namespace
 		float BedVolume;
 		float DecaySeconds;
 		float Wet;
+		bool bCoaches;
 	};
 	const FPlaceholderVenue PlaceholderVenues[] = {
-		{ TEXT("L_TrainingDojang"), EOpenStanceCrowdSize::None, 0.5f, 0.7f, 0.15f },     // CRD-02 room tone, no crowd
-		{ TEXT("L_ClubDojang"), EOpenStanceCrowdSize::Small, 0.55f, 0.9f, 0.2f },        // CRD-03 Career tier 1
-		{ TEXT("L_SchoolGym"), EOpenStanceCrowdSize::Medium, 0.7f, 1.8f, 0.35f },        // CRD-04 tier 2: gym echo
-		{ TEXT("L_ProvincialHall"), EOpenStanceCrowdSize::Medium, 0.8f, 2.0f, 0.35f },   // CRD-05 tier 3: several mats
-		{ TEXT("L_CompetitionArena"), EOpenStanceCrowdSize::Medium, 0.65f, 1.6f, 0.3f }, // CRD-01 the default venue
-		{ TEXT("L_NationalArena"), EOpenStanceCrowdSize::Large, 0.9f, 2.4f, 0.4f },      // CRD-06 tier 4
-		{ TEXT("L_ContinentalArena"), EOpenStanceCrowdSize::Large, 1.0f, 2.8f, 0.45f },  // CRD-07 tier 5
-		{ TEXT("L_WorldFinalStage"), EOpenStanceCrowdSize::Large, 1.0f, 3.2f, 0.5f },    // CRD-08 tier 6
+		{ TEXT("L_TrainingDojang"), EOpenStanceCrowdSize::None, 0.5f, 0.7f, 0.15f, false },     // CRD-02 room tone, no crowd
+		{ TEXT("L_ClubDojang"), EOpenStanceCrowdSize::Small, 0.55f, 0.9f, 0.2f, true },        // CRD-03 Career tier 1
+		{ TEXT("L_SchoolGym"), EOpenStanceCrowdSize::Medium, 0.7f, 1.8f, 0.35f, true },        // CRD-04 tier 2: gym echo
+		{ TEXT("L_ProvincialHall"), EOpenStanceCrowdSize::Medium, 0.8f, 2.0f, 0.35f, true },   // CRD-05 tier 3: several mats
+		{ TEXT("L_CompetitionArena"), EOpenStanceCrowdSize::Medium, 0.65f, 1.6f, 0.3f, true }, // CRD-01 the default venue
+		{ TEXT("L_NationalArena"), EOpenStanceCrowdSize::Large, 0.9f, 2.4f, 0.4f, true },      // CRD-06 tier 4
+		{ TEXT("L_ContinentalArena"), EOpenStanceCrowdSize::Large, 1.0f, 2.8f, 0.45f, true },  // CRD-07 tier 5
+		{ TEXT("L_WorldFinalStage"), EOpenStanceCrowdSize::Large, 1.0f, 3.2f, 0.5f, true },    // CRD-08 tier 6
 	};
 
 	/** Quieter under a kick than a kihap (FVO-03); the breathing loop sits under the match. */
@@ -151,6 +202,17 @@ UOpenStanceAudioSettings::UOpenStanceAudioSettings()
 			Set.Cues.Add(Cue, MakePlaceholderVoiceCue(Set.Name, Cue));
 		}
 	}
+	for (const FPlaceholderVoice& Coach : PlaceholderCoaches)
+	{
+		FOpenStanceCoachSet& Set = CoachSets.AddDefaulted_GetRef();
+		Set.Name = Coach.Name;
+		Set.Sex = Coach.Sex;
+		for (int32 Index = 0; Index < static_cast<int32>(EOpenStanceCoachCue::Count); ++Index)
+		{
+			const EOpenStanceCoachCue Cue = static_cast<EOpenStanceCoachCue>(Index);
+			Set.Cues.Add(Cue, MakePlaceholderCoachCue(Set.Name, Cue));
+		}
+	}
 	for (const EOpenStanceCrowdSize Size : { EOpenStanceCrowdSize::Small, EOpenStanceCrowdSize::Medium, EOpenStanceCrowdSize::Large })
 	{
 		FOpenStanceCrowdSet& Set = Crowds.Add(Size);
@@ -167,6 +229,7 @@ UOpenStanceAudioSettings::UOpenStanceAudioSettings()
 		Sound.Crowd = Venue.Crowd;
 		Sound.ReverbDecaySeconds = Venue.DecaySeconds;
 		Sound.ReverbWet = Venue.Wet;
+		Sound.bCoaches = Venue.bCoaches;
 	}
 	for (int32 Index = 1; Index < static_cast<int32>(EOpenStanceMusicCue::Count); ++Index)
 	{
@@ -200,6 +263,26 @@ FString UOpenStanceAudioSettings::GetMusicCueName(EOpenStanceMusicCue Cue)
 	return EnumName(Cue);
 }
 
+FString UOpenStanceAudioSettings::GetCoachCueName(EOpenStanceCoachCue Cue)
+{
+	return EnumName(Cue);
+}
+
+bool UOpenStanceAudioSettings::IsCoachFoley(EOpenStanceCoachCue Cue)
+{
+	return Cue == EOpenStanceCoachCue::Clap || Cue == EOpenStanceCoachCue::BottleTowel || Cue == EOpenStanceCoachCue::Chair;
+}
+
+int32 UOpenStanceAudioSettings::PickCoachSet(int32 NumSets, int32 Corner, const FString& ChungName)
+{
+	if (NumSets <= 0 || (Corner != 0 && Corner != 1))
+	{
+		return INDEX_NONE;
+	}
+	const int32 Base = static_cast<int32>(FCrc::StrCrc32(*ChungName) % static_cast<uint32>(NumSets));
+	return (Base + Corner) % NumSets;
+}
+
 FOpenStanceSfxCue UOpenStanceAudioSettings::MakePlaceholderCue(EOpenStanceSfx Cue)
 {
 	return MakeCue(GetCueName(Cue), PlaceholderVariants(Cue), 1.0f, PlaceholderPitchJitter(Cue));
@@ -215,6 +298,14 @@ FOpenStanceSfxCue UOpenStanceAudioSettings::MakePlaceholderVoiceCue(const FStrin
 FOpenStanceSfxCue UOpenStanceAudioSettings::MakePlaceholderCrowdCue(EOpenStanceCrowdSize Size, EOpenStanceCrowdCue Cue)
 {
 	return MakeCue(FString::Printf(TEXT("Crowd%s_%s"), *GetCrowdSizeName(Size), *GetCrowdCueName(Cue)), PlaceholderCrowdVariants, 1.0f, 0.03f);
+}
+
+FOpenStanceSfxCue UOpenStanceAudioSettings::MakePlaceholderCoachCue(const FString& SetName, EOpenStanceCoachCue Cue)
+{
+	const FString Stem = IsCoachFoley(Cue) ? FString::Printf(TEXT("CoachCorner_%s"), *GetCoachCueName(Cue))
+		: FString::Printf(TEXT("%s_%s"), *SetName, *GetCoachCueName(Cue));
+	const float Jitter = Cue == EOpenStanceCoachCue::BreakMurmur ? 0.0f : IsCoachFoley(Cue) ? 0.05f : 0.03f;
+	return MakeCue(Stem, PlaceholderCoachVariants(Cue), CoachVolume(Cue), Jitter);
 }
 
 FOpenStanceSfxCue UOpenStanceAudioSettings::MakePlaceholderLoop(const FString& Name, float Volume)
@@ -327,6 +418,13 @@ void UOpenStanceAudioSettings::PreloadAll()
 			Load(FString::Printf(TEXT("Voice.%s.%s"), *VoiceSets[Set].Name, *GetVoiceCueName(Cue.Key)), &Cue.Value);
 		}
 	}
+	for (int32 Set = 0; Set < CoachSets.Num(); ++Set)
+	{
+		for (const TPair<EOpenStanceCoachCue, FOpenStanceSfxCue>& Cue : CoachSets[Set].Cues)
+		{
+			Load(FString::Printf(TEXT("Coach.%s.%s"), *CoachSets[Set].Name, *GetCoachCueName(Cue.Key)), &Cue.Value);
+		}
+	}
 	for (const TPair<EOpenStanceCrowdSize, FOpenStanceCrowdSet>& Crowd : Crowds)
 	{
 		for (const TPair<EOpenStanceCrowdCue, FOpenStanceSfxCue>& Cue : Crowd.Value.Cues)
@@ -349,6 +447,16 @@ USoundBase* UOpenStanceAudioSettings::PickVoice(int32 VoiceSet, EOpenStanceVoice
 	}
 	const FOpenStanceVoiceSet& Set = VoiceSets[VoiceSet];
 	return Pick(FString::Printf(TEXT("Voice.%s.%s"), *Set.Name, *GetVoiceCueName(Cue)), Set.Cues.Find(Cue), OutVolume, OutPitch);
+}
+
+USoundBase* UOpenStanceAudioSettings::PickCoach(int32 CoachSet, EOpenStanceCoachCue Cue, float& OutVolume, float& OutPitch)
+{
+	if (!CoachSets.IsValidIndex(CoachSet))
+	{
+		return nullptr;
+	}
+	const FOpenStanceCoachSet& Set = CoachSets[CoachSet];
+	return Pick(FString::Printf(TEXT("Coach.%s.%s"), *Set.Name, *GetCoachCueName(Cue)), Set.Cues.Find(Cue), OutVolume, OutPitch);
 }
 
 USoundBase* UOpenStanceAudioSettings::PickCrowd(EOpenStanceCrowdSize Size, EOpenStanceCrowdCue Cue, float& OutVolume, float& OutPitch)
