@@ -16,6 +16,8 @@ namespace
 		FOpenStanceFighterControls Chung;
 		FOpenStanceFighterControls Hong;
 		TArray<FOpenStanceSfxRequest> Sounds;
+		TArray<FOpenStanceVoiceRequest> Voices;
+		TArray<FOpenStanceCrowdRequest> Crowd;
 
 		explicit FAudioRig(float Distance = 90.0f, float CeremonySeconds = 0.0f)
 		{
@@ -32,8 +34,28 @@ namespace
 			for (int32 Step = 0; Step < FMath::Max(1, FMath::RoundToInt(Seconds * 60.0f)); ++Step)
 			{
 				Sim.Step(1.0f / 60.0f, Chung, Hong);
-				Watcher.Update(Sim, Sounds);
+				Look();
 			}
+		}
+
+		/** One look at the match, keeping everything it asks for. */
+		void Look()
+		{
+			FOpenStanceMatchSounds Frame;
+			Watcher.Update(Sim, Frame);
+			Sounds.Append(Frame.Effects);
+			Voices.Append(Frame.Voices);
+			Crowd.Append(Frame.Crowd);
+		}
+
+		int32 Count(int32 Fighter, EOpenStanceVoiceCue Cue) const
+		{
+			return Voices.FilterByPredicate([Fighter, Cue](const FOpenStanceVoiceRequest& V) { return V.Fighter == Fighter && V.Cue == Cue; }).Num();
+		}
+
+		int32 Count(EOpenStanceCrowdCue Cue) const
+		{
+			return Crowd.FilterByPredicate([Cue](const FOpenStanceCrowdRequest& C) { return C.Cue == Cue; }).Num();
 		}
 
 		int32 Count(EOpenStanceSfx Cue) const
@@ -180,6 +202,104 @@ bool FOpenStanceAudioMatchEventsTest::RunTest(const FString& Parameters)
 		Rig.Sim.StartMatch(90.0f);
 		Rig.Watcher.Update(Rig.Sim, Rig.Sounds);
 		TestEqual(TEXT("no sound for the restart"), Rig.Sounds.Num(), 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceAudioPeopleTest, "OpenStance.Audio.FightersAndCrowd", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceAudioPeopleTest::RunTest(const FString& Parameters)
+{
+	using W = FOpenStanceMatchAudioWatcher;
+
+	// A body kick that lands (GDD 1.10): the kicker breathes out and kihaps as it scores, the defender grunts, the crowd
+	// cheers a beat later.
+	{
+		FAudioRig Rig;
+		Rig.Sim.ThrowMove(0, TEXT("Roundhouse_Trunk"), EOpenStanceLegSide::Right);
+		Rig.Run(1.6f);
+		TestEqual(TEXT("the kick scores 2"), Rig.Sim.Fighters[0].State.Score, 2);
+		TestEqual(TEXT("Chung breathes out under the kick"), Rig.Count(0, EOpenStanceVoiceCue::KickExhale), 1);
+		TestEqual(TEXT("and kihaps as it scores"), Rig.Count(0, EOpenStanceVoiceCue::KihapShort), 1);
+		const FOpenStanceContact* Hit = Rig.Sim.Contacts.FindByPredicate([](const FOpenStanceContact& C) { return C.Type == EOpenStanceContactType::Score; });
+		TestTrue(TEXT("the kick is a scoring contact"), Hit != nullptr);
+		if (Hit)
+		{
+			TestEqual(TEXT("Hong grunts"), Rig.Count(1, W::HitVoice(*Hit)), 1);
+		}
+		TestEqual(TEXT("Hong does not kihap"), Rig.Count(1, EOpenStanceVoiceCue::KihapShort) + Rig.Count(1, EOpenStanceVoiceCue::KihapLong), 0);
+		TestEqual(TEXT("a small cheer for 2 points"), Rig.Count(EOpenStanceCrowdCue::CheerSmall), 1);
+		const FOpenStanceCrowdRequest* Cheer = Rig.Crowd.FindByPredicate([](const FOpenStanceCrowdRequest& C) { return C.Cue == EOpenStanceCrowdCue::CheerSmall; });
+		TestTrue(TEXT("a beat after the point"), Cheer && Cheer->DelaySeconds > 0.0f);
+	}
+
+	// A miss: the breath out only, no kihap, grunt or cheer.
+	{
+		FAudioRig Rig(400.0f);
+		Rig.Sim.ThrowMove(0, TEXT("Roundhouse_Trunk"), EOpenStanceLegSide::Right);
+		Rig.Run(1.6f);
+		TestEqual(TEXT("the breath out"), Rig.Count(0, EOpenStanceVoiceCue::KickExhale), 1);
+		TestEqual(TEXT("nothing else from the fighters"), Rig.Voices.Num(), 1);
+		TestEqual(TEXT("nothing from the crowd"), Rig.Crowd.Num(), 0);
+	}
+
+	// A knockdown: the landing breath as the body reaches the mat, and the crowd gasps.
+	{
+		FAudioRig Rig;
+		Rig.Sim.Fighters[1].State.CombatState = EOpenStanceCombatState::KnockedDown;
+		Rig.Look();
+		TestEqual(TEXT("Hong's landing breath"), Rig.Count(1, EOpenStanceVoiceCue::FallEffort), 1);
+		const FOpenStanceVoiceRequest* Fall = Rig.Voices.FindByPredicate([](const FOpenStanceVoiceRequest& V) { return V.Cue == EOpenStanceVoiceCue::FallEffort; });
+		TestTrue(TEXT("once the fall lands"), Fall && Fall->DelaySeconds >= Rig.Watcher.FallDelaySeconds);
+		TestEqual(TEXT("the crowd gasps"), Rig.Count(EOpenStanceCrowdCue::Gasp), 1);
+	}
+
+	// A gam-jeom: the crowd groans at the penalty; the opponent's point brings no kihap and no cheer.
+	{
+		FAudioRig Rig;
+		Rig.Sim.AddGamJeom(1, TEXT("Holding or pushing"));
+		Rig.Look();
+		TestEqual(TEXT("a groan"), Rig.Count(EOpenStanceCrowdCue::Groan), 1);
+		TestEqual(TEXT("no cheer"), Rig.Count(EOpenStanceCrowdCue::CheerSmall), 0);
+		TestEqual(TEXT("no kihap"), Rig.Voices.Num(), 0);
+	}
+
+	// The bow: applause as the first round starts after the ceremony.
+	{
+		FAudioRig Rig(200.0f, 1.0f);
+		Rig.Run(1.5f);
+		TestEqual(TEXT("applause for the bow"), Rig.Count(EOpenStanceCrowdCue::Applause), 1);
+	}
+
+	TestEqual(TEXT("2 points: a short kihap"), W::KihapFor(2), EOpenStanceVoiceCue::KihapShort);
+	TestEqual(TEXT("3 points: held"), W::KihapFor(3), EOpenStanceVoiceCue::KihapLong);
+	TestEqual(TEXT("1 point: a small cheer"), W::CheerFor(1), EOpenStanceCrowdCue::CheerSmall);
+	TestEqual(TEXT("4 points: a medium cheer"), W::CheerFor(4), EOpenStanceCrowdCue::CheerMedium);
+	TestEqual(TEXT("6 points: the big one"), W::CheerFor(6), EOpenStanceCrowdCue::CheerBig);
+	FOpenStanceContact C;
+	C.Zone = EOpenStanceBodyZone::Trunk;
+	C.Reaction = EOpenStanceReactionSeverity::Normal;
+	TestEqual(TEXT("a body kick pushes the air out"), W::HitVoice(C), EOpenStanceVoiceCue::HitLight);
+	C.Zone = EOpenStanceBodyZone::Head;
+	TestEqual(TEXT("a head kick is heavy"), W::HitVoice(C), EOpenStanceVoiceCue::HitHeavy);
+	C.Zone = EOpenStanceBodyZone::Trunk;
+	C.Reaction = EOpenStanceReactionSeverity::Heavy;
+	TestEqual(TEXT("so is a heavy reaction"), W::HitVoice(C), EOpenStanceVoiceCue::HitHeavy);
+
+	// Breathing hard below 25 stamina while a round is on (GDD 8.9), not in the break.
+	{
+		FAudioRig Rig;
+		Rig.Sim.Fighters[0].State.Stamina = 10.0f;
+		TestTrue(TEXT("a tired fighter breathes hard"), W::IsBreathingHard(Rig.Sim, 0));
+		TestFalse(TEXT("a fresh one does not"), W::IsBreathingHard(Rig.Sim, 1));
+		Rig.Sim.Match.State = EOpenStanceMatchState::RoundBreak;
+		TestFalse(TEXT("nor in the break"), W::IsBreathingHard(Rig.Sim, 0));
+	}
+
+	// Crowds cheer, gasp and applaud, but never boo (GDD 1.10): there is no such sound to play.
+	for (int32 Index = 0; Index < static_cast<int32>(EOpenStanceCrowdCue::Count); ++Index)
+	{
+		const FString Name = UOpenStanceAudioSettings::GetCrowdCueName(static_cast<EOpenStanceCrowdCue>(Index));
+		TestFalse(FString::Printf(TEXT("%s is not a jeer"), *Name), Name.Contains(TEXT("Boo")) || Name.Contains(TEXT("Jeer")) || Name.Contains(TEXT("Whistle")));
 	}
 	return true;
 }

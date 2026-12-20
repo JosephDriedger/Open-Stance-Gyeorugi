@@ -2,6 +2,7 @@
 
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Audio/OpenStanceAudioMix.h"
 #include "Combat/OpenStanceArenaMat.h"
 #include "Combat/OpenStanceFighterAnimInstance.h"
 #include "Combat/OpenStanceMatchGear.h"
@@ -2561,10 +2562,11 @@ void UOpenStanceCombatDebugSubsystem::PlayRefereeVoice(const FOpenStanceRefereeC
 		}
 		return;
 	}
-	const UOpenStanceUserSettings* Settings = UOpenStanceUserSettings::Get();
-	// Master scales every group (GDD 7.8), as it does the effects (OpenStanceMatchAudio).
-	const float Volume = Settings ? (Settings->MasterVolume / 100.0f) * (Settings->RefereeVoiceVolume / 100.0f) : 1.0f;
-	UGameplayStatics::PlaySound2D(this, Sound, Volume);
+	// On the Referee Voice slider under Master (GDD 7.8), and in the venue's reverb, as every group but music is.
+	if (FOpenStanceAudioMix::GetVolume(EOpenStanceVolumeGroup::RefereeVoice) > KINDA_SMALL_NUMBER)
+	{
+		FOpenStanceAudioMix::Play2D(this, Sound, EOpenStanceVolumeGroup::RefereeVoice);
+	}
 }
 
 void UOpenStanceCombatDebugSubsystem::UpdateBodies()
