@@ -33,9 +33,9 @@ sys.path.insert(0, "D:/Open-Stance-Gyeorugi/Tools/Unreal")
 import env_common
 
 importlib.reload(env_common)
-from env_common import (ENV, EAL, MESH_SRC, OCTAGON_T, TEX_SRC, M, Placer, actors, crowd_overrides, face_yaw, grey,
-                        import_task, instance, is_locked, levels, light, new_level, post_process, set_light, srgb,
-                        start_marks, vec)
+from env_common import (ARENA_SCREEN_MI, ENV, EAL, MESH_SRC, OCTAGON_T, TEX_SRC, M, Placer, actors, crowd_overrides,
+                        face_yaw, grey, import_task, instance, is_locked, levels, light, new_level, post_process,
+                        set_light, srgb, start_marks, vec, wall_scoreboards)
 
 log = env_common.open_log("build_venues")
 LU = unreal.LightUnits.LUMENS
@@ -723,11 +723,10 @@ def build_national(p):
     coach_corners(p, x=8.4, y=5.6)
     perimeter_boards(p, FLOOR, "MI_AdLed_National")
     broadcast_cameras(p, [(-12.5, -12.5, True), (13.0, 12.5, False)])
-    # centre-hung video cube and wall screens
-    p.prop("SM_VideoCube", 0, 0, 18.0, folder="Screens", overrides={"MI_ScreenEvent": "MI_ScreenEvent_National"}, label="VideoCube")
-    for sy in (-1, 1):
-        p.prop("SM_Scoreboard", 0, sy * (outer + 0.2), 17.0, yaw=0 if sy < 0 else 180, folder="Screens", scale=2.0,
-               label=f"WallScoreboard_{sy}")
+    # centre-hung video cube, and the four live scoreboards on the long walls (GDD 6.3)
+    p.prop("SM_VideoCube", 0, 0, 18.0, folder="Screens", overrides={"MI_ScreenScoreboard": ARENA_SCREEN_MI,
+           "MI_ScreenEvent": "MI_ScreenEvent_National"}, label="VideoCube")
+    wall_scoreboards(p, "L_NationalArena", outer)
     # rig and light: bright, even key over the stage; the bowl falls off into the dark
     truss_grid(p, "Main", 8.0, 15.0)
     spot_grid(p, "Key", (-6, -2, 2, 6), (-6, -2, 2, 6), 15.0 - 0.15, 350000.0)    # ~1500 lux on the mat (Unreal spot lumens are over 4 pi sr)
@@ -763,12 +762,14 @@ def build_continental(p):
     rng.shuffle(codes)
     ring(p, "Flags", [(s, FLOOR + 7.0, FLOOR + 4.0) for s in "NSEW"], "SM_FlagHanging", 2.6, 13.0, 0.0,
          cycle=[{"MI_Flag": f"MI_Flag_{c}"} for c in codes], folder="Flags")
-    p.prop("SM_VideoCube", 0, 0, 20.0, folder="Screens", overrides={"MI_ScreenEvent": "MI_ScreenEvent_Continental"},
+    p.prop("SM_VideoCube", 0, 0, 20.0, folder="Screens", overrides={"MI_ScreenScoreboard": ARENA_SCREEN_MI,
+           "MI_ScreenEvent": "MI_ScreenEvent_Continental"},
            label="VideoCube", scale=1.3)
     for side in "NSEW":
         dx, dy, yaw = SIDES[side]
         p.prop("SM_EventScreen", dx * (outer + 0.25), dy * (outer + 0.25), 19.0, yaw=yaw, folder="Screens",
                overrides={"MI_ScreenEvent": "MI_ScreenEvent_Continental"}, label=f"WallScreen_{side}")
+    wall_scoreboards(p, "L_ContinentalArena", outer)
     truss_grid(p, "Main", 8.0, 16.0)
     spot_grid(p, "Key", (-6, -2, 2, 6), (-6, -2, 2, 6), 16.0 - 0.15, 400000.0)    # ~1500 lux on the mat
     stand_fill(p, FLOOR, outer, 28.0, 5000000.0)                                       # louder, brighter house
@@ -808,12 +809,14 @@ def build_world(p):
                       cast_shadows=False, units=LU, inner_cone_angle=3.0, outer_cone_angle=6.0, volumetric_scattering_intensity=4.0)
     # podium beside the far tables, ready for the medal ceremony
     p.prop("SM_Podium", 13.5, 13.0, 0, yaw=180, folder="Ceremony", label="Podium")
-    p.prop("SM_VideoCube", 0, 0, 21.0, folder="Screens", overrides={"MI_ScreenEvent": "MI_ScreenEvent_World", "MI_StageLed": "MI_StageLedGold"},
+    p.prop("SM_VideoCube", 0, 0, 21.0, folder="Screens", overrides={"MI_ScreenScoreboard": ARENA_SCREEN_MI,
+           "MI_ScreenEvent": "MI_ScreenEvent_World", "MI_StageLed": "MI_StageLedGold"},
            label="VideoCube", scale=1.4)
     for side in "NS":
         dx, dy, yaw = SIDES[side]
         p.prop("SM_EventScreen", 0, dy * (outer + 0.25), 20.0, yaw=yaw, folder="Screens",
                overrides={"MI_ScreenEvent": "MI_ScreenEvent_World"}, label=f"WallScreen_{side}", scale=1.3)
+    wall_scoreboards(p, "L_WorldFinalStage", outer)
 
     # darkened arena: tight white key on the stage, blue and red beams from the rig, the crowd barely lit
     truss_grid(p, "Main", 8.0, 14.0)

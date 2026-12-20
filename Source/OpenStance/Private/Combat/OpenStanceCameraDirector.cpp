@@ -38,13 +38,14 @@ bool FOpenStanceCameraDirector::IsOnScreen(const FOpenStanceCameraFrame& Frame, 
 	return FMath::Abs(Right / Forward) <= TanH * Margin && FMath::Abs(Up / Forward) <= TanV * Margin;
 }
 
-bool FOpenStanceCameraDirector::FramesBoth(const FOpenStanceCameraFrame& Frame, const FOpenStanceMatchSim& Sim) const
+bool FOpenStanceCameraDirector::FramesBoth(const FOpenStanceCameraFrame& Frame, const FOpenStanceMatchSim& Sim, float Margin) const
 {
+	const float Within = Margin < 0.0f ? Tuning.FrameMargin : Margin;
 	for (const FOpenStanceFighterSim& F : Sim.Fighters)
 	{
 		const FVector Feet = Floor(F);
 		const FVector Head = Feet + FVector(0.0, 0.0, F.State.CombatState == EOpenStanceCombatState::KnockedDown ? 30.0f : F.Motion.HeightCm);
-		if (!IsOnScreen(Frame, Feet, Tuning.FrameMargin, Tuning.AspectRatio) || !IsOnScreen(Frame, Head, Tuning.FrameMargin, Tuning.AspectRatio))
+		if (!IsOnScreen(Frame, Feet, Within, Tuning.AspectRatio) || !IsOnScreen(Frame, Head, Within, Tuning.AspectRatio))
 		{
 			return false;
 		}
@@ -60,7 +61,8 @@ void FOpenStanceCameraDirector::Reset(const FOpenStanceMatchSim& Sim)
 	Last = FOpenStanceCameraFrame();
 }
 
-FOpenStanceCameraFrame FOpenStanceCameraDirector::FramePreset(const FOpenStanceCameraPreset& Preset, const FOpenStanceMatchSim& Sim, int32 PlayerIndex) const
+FOpenStanceCameraFrame FOpenStanceCameraDirector::FramePreset(const FOpenStanceCameraPreset& Preset, const FOpenStanceMatchSim& Sim, int32 PlayerIndex,
+	float Margin) const
 {
 	FOpenStanceCameraFrame Frame;
 	// A shot on the midpoint goes on the far side from the referee (RefereeSideOf); a shot behind a fighter follows them.
@@ -73,13 +75,35 @@ FOpenStanceCameraFrame FOpenStanceCameraDirector::FramePreset(const FOpenStanceC
 	// Inside the arena: near the edge the behind camera would back into a wall, so it slides in and re-aims.
 	const FVector Clamped(FMath::Clamp(Frame.Position.X, -Tuning.ArenaHalfCm, Tuning.ArenaHalfCm),
 		FMath::Clamp(Frame.Position.Y, -Tuning.ArenaHalfCm, Tuning.ArenaHalfCm), Frame.Position.Z);
+	const FVector Mid = (Floor(Player) + Floor(Opponent)) * 0.5 + FVector(0.0, 0.0, Preset.LookHeightCm);
 	if (!Clamped.Equals(Frame.Position))
 	{
-		const FVector Mid = (Floor(Player) + Floor(Opponent)) * 0.5 + FVector(0.0, 0.0, Preset.LookHeightCm);
 		Frame.Position = Clamped;
 		Frame.Rotation = (Mid - Frame.Position).Rotation();
 	}
+
+	// Fit: if a fighter would leave the picture, crane up and widen a little at a time, aimed between them (GDD 13: both
+	// fighters always in frame), so the camera never needs to leave the arena to keep them. Every shot fits, the side
+	// cuts too: a spinning head kick that knocks a fighter down near the edge otherwise drops them below the picture.
+	for (int32 Step = 0; Step < Tuning.FitSteps && !FramesBoth(Frame, Sim, Margin); ++Step)
+	{
+		Frame.Position.Z += Tuning.FitRaiseCm;
+		Frame.FieldOfViewDeg = FMath::Min(Frame.FieldOfViewDeg + Tuning.FitWidenDeg, Tuning.MaxFieldOfViewDeg);
+		Frame.Rotation = (Mid - Frame.Position).Rotation();
+	}
 	return Frame;
+}
+
+FOpenStanceCameraFrame FOpenStanceCameraDirector::FrameSide(const TCHAR* PresetName, const FOpenStanceMatchSim& Sim, int32 PlayerIndex) const
+{
+	// The broadcast views look down at the floor when a fighter is down, as the combat camera does, and refit only when a
+	// fighter would leave the picture, so their framing stays as authored otherwise.
+	FOpenStanceCameraPreset Preset = PresetOr(PresetName);
+	if (IsDown(Sim.Fighters[0]) || IsDown(Sim.Fighters[1]))
+	{
+		Preset.LookHeightCm = FMath::Min(Preset.LookHeightCm, Tuning.DownLookHeightCm);
+	}
+	return FramePreset(Preset, Sim, PlayerIndex, Tuning.SideFrameMargin);
 }
 
 FOpenStanceCameraFrame FOpenStanceCameraDirector::FrameCombat(const FOpenStanceMatchSim& Sim, int32 PlayerIndex) const
@@ -101,17 +125,8 @@ FOpenStanceCameraFrame FOpenStanceCameraDirector::FrameCombat(const FOpenStanceM
 	{
 		Preset.LookHeightCm = FMath::Min(Preset.LookHeightCm, Tuning.DownLookHeightCm);
 	}
+	// FramePreset fits the shot so both fighters stay in frame.
 	FOpenStanceCameraFrame Frame = FramePreset(Preset, Sim, PlayerIndex);
-
-	// Fit: if a fighter would leave the picture, crane up and widen a little at a time, aimed between them (GDD 13: both
-	// fighters always in frame), so the camera never needs to leave the arena to keep them.
-	const FVector Look = (Floor(Player) + Floor(Opponent)) * 0.5 + FVector(0.0, 0.0, Preset.LookHeightCm);
-	for (int32 Step = 0; Step < Tuning.FitSteps && !FramesBoth(Frame, Sim); ++Step)
-	{
-		Frame.Position.Z += Tuning.FitRaiseCm;
-		Frame.FieldOfViewDeg = FMath::Min(Frame.FieldOfViewDeg + Tuning.FitWidenDeg, Tuning.MaxFieldOfViewDeg);
-		Frame.Rotation = (Look - Frame.Position).Rotation();
-	}
 	Frame.Shot = EOpenStanceShot::Combat;
 	return Frame;
 }
@@ -170,10 +185,10 @@ FOpenStanceCameraFrame FOpenStanceCameraDirector::Update(float DeltaSeconds, con
 	case EOpenStanceShot::Ceremony:
 	case EOpenStanceShot::SpinCut:
 	case EOpenStanceShot::Results:
-		Frame = FramePreset(PresetOr(TEXT("SideBroadcast")), Sim, PlayerIndex);
+		Frame = FrameSide(TEXT("SideBroadcast"), Sim, PlayerIndex);
 		break;
 	case EOpenStanceShot::Break:
-		Frame = FramePreset(PresetOr(TEXT("SideHigh")), Sim, PlayerIndex);
+		Frame = FrameSide(TEXT("SideHigh"), Sim, PlayerIndex);
 		break;
 	default:
 		Frame = FrameCombat(Sim, PlayerIndex);

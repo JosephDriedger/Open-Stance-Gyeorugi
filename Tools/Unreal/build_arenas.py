@@ -27,7 +27,8 @@ sys.path.insert(0, "D:/Open-Stance-Gyeorugi/Tools/Unreal")
 import env_common
 
 importlib.reload(env_common)
-from env_common import (ENV, EAL, MEL, MESH_SRC, OCTAGON_T, TEX_SRC, M, Placer, actors, asset_file, crowd_overrides,
+from env_common import (ARENA_SCREEN, ARENA_SCREEN_INTENSITY, ARENA_SCREEN_MI, ENV, EAL, MEL, MESH_SRC, OCTAGON_T,
+                        SCREEN_INTENSITY, TEX_SRC, M, Placer, actors, asset_file, crowd_overrides,
                         expr, finish_material, grey, import_task, instance, is_locked, levels, light, new_level,
                         new_material, post_process, set_light, srgb, start_marks, vec)
 
@@ -240,7 +241,8 @@ def build_materials(tex):
     mi["MI_LightLens"] = instance("MI_LightLens", emissive, {"Intensity": 60.0}, {"Color": unreal.LinearColor(1.0, 0.95, 0.85, 1)})
     mi["MI_LightPanel"] = instance("MI_LightPanel", emissive, {"Intensity": 12.0}, {"Color": unreal.LinearColor(1.0, 0.97, 0.92, 1)})
     mi["MI_ScreenDark"] = instance("MI_ScreenDark", emissive, {"Intensity": 0.6}, {"Color": unreal.LinearColor(0.05, 0.08, 0.14, 1)})
-    mi["MI_ScreenScoreboard"] = instance("MI_ScreenScoreboard", emissive, {"Intensity": 3.0}, None, {"Texture": tex["T_Scoreboard"]})
+    mi["MI_ScreenScoreboard"] = instance("MI_ScreenScoreboard", emissive, {"Intensity": SCREEN_INTENSITY}, None, {"Texture": tex["T_Scoreboard"]})
+    mi[ARENA_SCREEN_MI] = instance(ARENA_SCREEN_MI, emissive, {"Intensity": ARENA_SCREEN_INTENSITY}, None, {"Texture": tex["T_Scoreboard"]})
     mi["MI_ScreenExit"] = instance("MI_ScreenExit", emissive, {"Intensity": 4.0}, None, {"Texture": tex["T_ExitSign"]})
     mi["MI_Canvas"] = instance("MI_Canvas", textured, {"Roughness": 0.8}, None, {"Texture": tex["T_Taegukgi"]})
     mi["MI_Canvas_Kicker"] = instance("MI_Canvas_Kicker", textured, {"Roughness": 0.8}, None, {"Texture": tex["T_BannerKicker"]})
@@ -360,8 +362,10 @@ def build_arena(p):
     # scoreboards: two per long side, high on the north and south walls
     wall_y = FLOOR + 1 + rows * step_d
     for sx in (-14, 14):
-        p.prop("SM_Scoreboard", sx, wall_y - 0.4, 12.5, yaw=180, folder="Scoreboards", scale=1.6, label=f"Scoreboard_N_{sx}")
-        p.prop("SM_Scoreboard", sx, -(wall_y - 0.4), 12.5, yaw=0, folder="Scoreboards", scale=1.6, label=f"Scoreboard_S_{sx}")
+        p.prop("SM_Scoreboard", sx, wall_y - 0.4, 12.5, yaw=180, folder="Scoreboards", scale=1.6, label=f"Scoreboard_N_{sx}",
+               overrides=ARENA_SCREEN)
+        p.prop("SM_Scoreboard", sx, -(wall_y - 0.4), 12.5, yaw=0, folder="Scoreboards", scale=1.6, label=f"Scoreboard_S_{sx}",
+               overrides=ARENA_SCREEN)
 
     # officials: recorder/judge tables on the far side and on both near diagonals
     def table_group(label, cx, cy, n_tables, monitors=True):

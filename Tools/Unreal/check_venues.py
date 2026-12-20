@@ -50,13 +50,15 @@ CLEAR_H = 400.0
 FIRST_SETTLE_S, SETTLE_S = 90.0, 20.0   # wall clock after a load: shaders, meshes and textures compile and stream
 SPAWN_TIMEOUT_S = 120.0
 SAMPLE_S, SAMPLE_DT = 70.0, 0.25
-SHOT_TIMES = (0.0, 12.0, 24.0, 36.0, 48.0, 60.0, 69.0)
+SHOT_TIMES = (0.0, 12.0, 24.0, 36.0, 48.0, 56.0, 60.0, 69.0)   # 56 s: the fighters reach the camera's corner
 W, H = 1280, 720
 TOP_PX = 1024          # the overhead shot is square, so the whole 12 m square fits
 ASPECT = 16.0 / 9.0
 MAT_MESHES = ("SM_MatOctagon", "SM_MatSquareBorder")
 DRESSING = ("SM_Scoreboard", "SM_ScoreboardPortable", "SM_ScoreboardGymWall", "SM_JudgeTable", "SM_ChairStackBlue",
             "SM_ChairStackRed")
+SCREEN_MI = "MI_ScreenScoreboard"   # UOpenStanceArenaScoreboards::ScreenMaterialName: any material starting so
+BOARD_FOV = 40.0
 VIS = unreal.TraceTypeQuery.TRACE_TYPE_QUERY1
 SOLID = [unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY1, unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY2]   # WorldStatic, WorldDynamic
 FEET = ("ball_l", "ball_r", "foot_l", "foot_r")
@@ -309,6 +311,21 @@ def static_checks(world, lvl):
     for m in DRESSING:
         group = by_mesh.get(m, [])
         r["dressing"][m] = [[r1((a.get_actor_location().x - cx) / 100), r1((a.get_actor_location().y - cy) / 100)] for a in group]
+    # live scoreboards (UOpenStanceArenaScoreboards): every MI_ScreenScoreboard slot shows the match if the mat nearest it
+    # is the match's; a screen over the octagon is a centre-hung video cube, not one of GDD 6.3's four
+    mats = [(a.get_actor_bounds(False)[0].x, a.get_actor_bounds(False)[0].y) for a in octagons] or [(cx, cy)]
+    r["scoreboards"] = []
+    for a in everything:
+        for comp in a.get_components_by_class(unreal.StaticMeshComponent):
+            if not any(comp.get_material(i) and comp.get_material(i).get_name().startswith(SCREEN_MI) for i in range(comp.get_num_materials())):
+                continue
+            loc = comp.get_world_location()
+            near = min(mats, key=lambda m: (m[0] - loc.x) ** 2 + (m[1] - loc.y) ** 2)
+            bo, be = a.get_actor_bounds(False)
+            r["scoreboards"].append({"label": label(a), "x": r1(loc.x - cx), "y": r1(loc.y - cy), "z": r1(bo.z),
+                                     "centre": [r1(bo.x), r1(bo.y), r1(bo.z)], "half": [r1(be.x), r1(be.y), r1(be.z)],
+                                     "live": math.hypot(near[0] - cx, near[1] - cy) < 1.0,
+                                     "over_mat": math.hypot(loc.x - cx, loc.y - cy) < APOTHEM})
     r["_mat"] = (cx, cy, top)
     r["_venue_labels"] = {label(a) for a in everything}
     return r
@@ -350,6 +367,17 @@ def in_frame(cam_loc, rot, fov, p):
     return abs(d.dot(rt) / z) <= t and abs(d.dot(up) / z) <= t / ASPECT
 
 
+def frame_share(cam_loc, rot, fov, p):
+    d = p - cam_loc
+    f, rt, up = (unreal.MathLibrary.get_forward_vector(rot), unreal.MathLibrary.get_right_vector(rot),
+                 unreal.MathLibrary.get_up_vector(rot))
+    z = d.dot(f)
+    if z <= 1:
+        return None
+    t = math.tan(math.radians(fov) / 2)
+    return [round(d.dot(rt) / z / t, 2), round(d.dot(up) / z / (t / ASPECT), 2)]
+
+
 def sample(world, mat, venue_labels, t):
     cx, cy, top = mat
     b = bodies(world)
@@ -381,8 +409,8 @@ def sample(world, mat, venue_labels, t):
         # inside geometry: anything solid within 10 cm of the lens
         inside = [label(a) for a in overlaps(world, loc, V(10, 10, 10), ignore) if solid(a) and label(a) in venue_labels]
         cs["in_geometry"] = inside
-        blocked, out_of_frame = [], 0
-        for c in b["fighters"]:
+        blocked, out_of_frame, missed = [], 0, []
+        for i, c in enumerate(fighters):
             for name in ("head", "pelvis"):
                 p = bone(c, name)
                 h = trace(world, loc, p, ignore)
@@ -390,8 +418,12 @@ def sample(world, mat, venue_labels, t):
                     blocked.append(f"{name}:{label(h[1])}")
                 if not in_frame(loc, rot, fov, p):
                     out_of_frame += 1
+                    # where it is on the picture: x, y as a share of the half-width and half-height (beyond 1 is out)
+                    missed.append({"fighter": i, "bone": name, "at": [r1(p.x - cx), r1(p.y - cy), r1(p.z - top)],
+                                   "screen": frame_share(loc, rot, fov, p)})
         cs["blocked"] = blocked
         cs["out_of_frame"] = out_of_frame
+        cs["out_of_frame_points"] = missed
         s["camera"] = cs
     return s
 
@@ -479,6 +511,13 @@ def write_report(results):
                      ", ".join(f"{m['side']} {m['label']} at ({m['x']}, {m['y']}) bottom {m['bottom_dz']:+} cm {m['collision']}"
                                for m in here)))
         lines.append("- Dressing: " + ", ".join(f"{k} x{len(v)}" for k, v in r["dressing"].items() if v))
+        boards = r.get("scoreboards", [])
+        around = [b for b in boards if b["live"] and not b["over_mat"]]
+        lines.append(f"- Live scoreboards: {len(around)} around the mat "
+                     f"({sum(1 for b in around if b['y'] > 0)} north, {sum(1 for b in around if b['y'] <= 0)} south), "
+                     f"{sum(1 for b in boards if b['live'] and b['over_mat'])} over it, "
+                     f"{sum(1 for b in boards if not b['live'])} on other courts left printed"
+                     + (f"; shots of {', '.join(r['board_shots'].values())}" if r.get("board_shots") else ""))
         if s:
             lines.append(f"- Start: fighters {s.get('start_error_cm')} cm from the marks, gap {s.get('start_gap_cm')} cm, "
                          f"facing each other {s.get('start_facing_dot')} (1 = straight at), feet z {s.get('start_feet_z')}")
@@ -547,7 +586,7 @@ class Checker:
         # No post-process settings of their own: a scene capture blends the level's post-process volumes for where it
         # stands, as the game camera does. (Copying the first volume once picked a stale one: the arena came out white.)
         world = editor.get_editor_world()
-        for name, (w, h) in (("VC_Game", (W, H)), ("VC_Top", (TOP_PX, TOP_PX))):
+        for name, (w, h) in (("VC_Game", (W, H)), ("VC_Top", (TOP_PX, TOP_PX)), ("VC_Board", (W, H)), ("VC_Other", (W, H))):
             rt = unreal.RenderingLibrary.create_render_target2d(world, w, h, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
             cam = actors.spawn_actor_from_class(unreal.SceneCapture2D, V(0, 0, 300), unreal.Rotator(0, 0, 0))
             cam.set_actor_label(name)
@@ -572,6 +611,32 @@ class Checker:
         # image right = +X, image down = +Y (Unreal's top view); venue_check_sheets.py projects with these
         self.r["top_view"] = {"h": r1(h), "fov": r1(fov), "px": TOP_PX}
 
+    def place_boards(self, world):
+        # in front of a board, square on: a live one around the mat on the south side, the side the match camera faces,
+        # and (provincial hall) the nearest board of another court, which keeps its printed face
+        cx, cy, _ = self.r["_mat"]
+        boards = [b for b in self.r.get("scoreboards", []) if not b["over_mat"]]
+        live = sorted((b for b in boards if b["live"]), key=lambda b: (b["y"], abs(b["x"])))
+        other = sorted((b for b in boards if not b["live"]), key=lambda b: math.hypot(b["x"], b["y"]))
+        self.r["board_shots"] = {}
+        for name, pick in (("VC_Board", live[:1]), ("VC_Other", other[:1])):
+            cam = self.capture_actor(world, name)
+            if not cam or not pick:
+                continue
+            b = pick[0]
+            bx, by, bz = b["centre"]
+            dx, dy = cx - bx, cy - by
+            n = math.hypot(dx, dy) or 1.0
+            width = max(b["half"][0], b["half"][1])
+            dist = width / math.tan(math.radians(BOARD_FOV / 2)) / 0.6       # the board about 60% of the frame's width
+            # aim at the screen: the whole board on a wall, the top of a portable board's stand
+            bz = bz + b["half"][2] - min(b["half"][2], 0.45 * width)
+            px, py = bx + dx / n * dist, by + dy / n * dist
+            yaw = math.degrees(math.atan2(by - py, bx - px))
+            cam.set_actor_location_and_rotation(V(px, py, bz), unreal.Rotator(0, 0, yaw), False, False)
+            cam.capture_component2d.set_editor_property("fov_angle", BOARD_FOV)
+            self.r["board_shots"][name] = b["label"]
+
     def follow(self, world):
         cam = game_camera(world)
         cap = self.capture_actor(world, "VC_Game")
@@ -579,16 +644,17 @@ class Checker:
             cap.set_actor_location_and_rotation(cam.get_actor_location(), cam.get_actor_rotation(), False, False)
             cap.capture_component2d.set_editor_property("fov_angle", cam.camera_component.field_of_view)
             cap.capture_component2d.capture_scene()
-        top = self.capture_actor(world, "VC_Top")
-        if top:
-            top.capture_component2d.capture_scene()
+        for name in ("VC_Top", "VC_Board", "VC_Other"):
+            other = self.capture_actor(world, name)
+            if other and (name == "VC_Top" or name in self.r.get("board_shots", {})):
+                other.capture_component2d.capture_scene()
 
     def shoot(self, world, tag):
         folder = f"{OUT}/{self.r['level']}"
         os.makedirs(folder, exist_ok=True)
-        for name, kind in (("VC_Game", "game"), ("VC_Top", "top")):
+        for name, kind in (("VC_Game", "game"), ("VC_Top", "top"), ("VC_Board", "board"), ("VC_Other", "other")):
             cap = self.capture_actor(world, name)
-            if cap:
+            if cap and (name in ("VC_Game", "VC_Top") or name in self.r.get("board_shots", {})):
                 unreal.RenderingLibrary.export_render_target(world, cap.capture_component2d.get_editor_property("texture_target"),
                                                              folder, f"{tag}_{kind}.png")
         self.r.setdefault("shots", []).append(tag)
@@ -631,6 +697,7 @@ class Checker:
         elif self.state == "spawn":
             if world and len(bodies(world)["fighters"]) >= 2 and game_camera(world):
                 self.place_top(world)
+                self.place_boards(world)
                 self.state, self.until = "start", now + 1.5
             elif now - self.t0 > SPAWN_TIMEOUT_S:
                 self.r["error"] = "no fighters in Simulate"

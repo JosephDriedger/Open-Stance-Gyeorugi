@@ -61,6 +61,21 @@ namespace OpenStanceMenuContent
 	/** The level a venue name opens, such as L_SchoolGym; an unknown name opens the Competition Arena. */
 	OPENSTANCE_API FString GetArenaMap(const FString& ArenaName);
 
+	/** Career's tiers, from the club sparring night (1) to the world series final (6); tier 7 is the [Future] world games. */
+	inline constexpr int32 CareerTierCount = 6;
+
+	/**
+	 * The venue a Career event of this tier is held in (GDD 6.2): Club Dojang for tier 1 up to World-Final Stage for
+	 * tier 6, and the planned World Games Stadium for tier 7. Empty for any other tier.
+	 */
+	OPENSTANCE_API FString GetCareerVenue(int32 Tier);
+
+	/**
+	 * The level a Career event of this tier opens: its venue's, or the Competition Arena when that venue is not built
+	 * into this game (tier 7's stadium, a level left out of the cook) or the tier is not a Career tier (GDD 6.2).
+	 */
+	OPENSTANCE_API FString GetCareerVenueMap(int32 Tier);
+
 	// Setup, referee setup and information pages
 
 	struct FChoiceRow

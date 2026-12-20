@@ -46,8 +46,8 @@ namespace
 			Sim.Fighters[1].Motion.Position = Opponent;
 		}
 
-		/** Both fighters' feet and heads on screen. */
-		bool BothInFrame(const FOpenStanceCameraFrame& Frame, FString& Why) const
+		/** Both fighters' feet and heads on screen, within Margin of the half-width and height. */
+		bool BothInFrame(const FOpenStanceCameraFrame& Frame, FString& Why, float Margin = 0.92f) const
 		{
 			for (int32 Index = 0; Index < 2; ++Index)
 			{
@@ -55,7 +55,7 @@ namespace
 				const FVector Feet(F.Motion.Position.X, F.Motion.Position.Y, 0.0);
 				const bool bDown = F.State.CombatState == EOpenStanceCombatState::KnockedDown;
 				const FVector Head = Feet + FVector(0.0, 0.0, bDown ? 30.0f : F.Motion.HeightCm);
-				if (!OnScreen(Frame, Feet) || !OnScreen(Frame, Head))
+				if (!OnScreen(Frame, Feet, Margin) || !OnScreen(Frame, Head, Margin))
 				{
 					Why = FString::Printf(TEXT("%s out of frame at (%.0f, %.0f)"), Index == 0 ? TEXT("player") : TEXT("opponent"), F.Motion.Position.X, F.Motion.Position.Y);
 					return false;
@@ -135,6 +135,49 @@ bool FOpenStanceCameraFramingTest::RunTest(const FString& Parameters)
 	// Playing as Hong works the same from the other side.
 	Rig.Sim.Fighters[1].State.CombatState = EOpenStanceCombatState::IdleMovement;
 	TestTrue(*FString::Printf(TEXT("as Hong, both in frame (%s)"), *Why), Rig.BothInFrame(Rig.Director.FrameCombat(Rig.Sim, 1), Why));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenStanceCameraCutFramingTest, "OpenStance.Camera.CutsKeepBothInFrame", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FOpenStanceCameraCutFramingTest::RunTest(const FString& Parameters)
+{
+	// The side cut after a spinning score fits the shot like the combat camera: a spinning head kick that knocks a
+	// fighter down near the edge used to leave them on the floor below the picture (issue #20 venue check: the
+	// SideBroadcast camera pinned at the arena's edge, 1.35 m up with a 40 degree lens).
+	const FVector2D Placements[][2] =
+	{
+		{ FVector2D(195.0, 198.0), FVector2D(372.0, 105.0) },   // the venue check's knockdown, in the camera's corner
+		{ FVector2D(250.0, 220.0), FVector2D(370.0, 110.0) },
+		{ FVector2D(-300.0, -250.0), FVector2D(-150.0, -330.0) },
+		{ FVector2D(0.0, 350.0), FVector2D(150.0, 360.0) },
+		{ FVector2D(300.0, -300.0), FVector2D(380.0, -150.0) },
+		{ FVector2D(-100.0, 0.0), FVector2D(100.0, 0.0) },
+	};
+	for (int32 Down = 0; Down < 2; ++Down)
+	{
+		for (const FVector2D* Pair : Placements)
+		{
+			FCameraRig Rig;
+			Rig.Place(Pair[0], Pair[1]);
+			Rig.Sim.Fighters[Down].State.CombatState = EOpenStanceCombatState::KnockedDown;
+			Rig.Director.Update(0.1f, Rig.Sim, 0, false);
+			Rig.Spin();
+			FString Why;
+			const FOpenStanceCameraFrame Cut = Rig.Director.Update(0.1f, Rig.Sim, 0, false);
+			TestEqual(TEXT("the spinning score cuts to the side view"), Cut.Shot, EOpenStanceShot::SpinCut);
+			TestTrue(*FString::Printf(TEXT("fighter %d down at %s / %s: both in the cut (%s)"), Down, *Pair[0].ToString(), *Pair[1].ToString(), *Why),
+				Rig.BothInFrame(Cut, Why, 1.0f));
+			TestTrue(TEXT("the cut stays inside the arena"),
+				FMath::Abs(Cut.Position.X) <= 580.0 + KINDA_SMALL_NUMBER && FMath::Abs(Cut.Position.Y) <= 580.0 + KINDA_SMALL_NUMBER);
+		}
+	}
+
+	// Standing fighters in the middle keep the plain broadcast view: nothing to fit.
+	FCameraRig Rig;
+	Rig.Director.Update(0.1f, Rig.Sim, 0, false);
+	Rig.Spin();
+	TestEqual(TEXT("a centred side cut keeps the preset's lens"), Rig.Director.Update(0.1f, Rig.Sim, 0, false).FieldOfViewDeg,
+		OpenStanceCameraPresets::Find(TEXT("SideBroadcast"))->FieldOfViewDeg);
 	return true;
 }
 

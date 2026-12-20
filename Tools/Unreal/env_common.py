@@ -212,6 +212,40 @@ def start_marks(p, cx, cy, top, folder, prefix="StartMark"):
     return marks
 
 
+# ------------------------------------------------------------------ live scoreboards
+# GDD 6.3: four scoreboards around the mat, two on each side, as in the competition arena (build_arenas.py). The arena
+# venues hang theirs high on the north and south walls, clear of the top row and beside the wall screens; per level the
+# boards' x (metres from the centre line), the height of their base and their scale. UOpenStanceArenaScoreboards puts the
+# live score on every MI_ScreenScoreboard slot (OpenStance.Venues.MatchScoreboards counts them).
+# The arenas lock their exposure for broadcast light (EV100 10.6-10.8, post_process in build_arenas.py and
+# build_venues.py), where MI_ScreenScoreboard's glow, set for the dojangs' and halls' auto exposure, reads black. Their
+# boards and video cubes use MI_ScreenScoreboard_Arena, as bright as the arenas' LED boards; the live driver takes any
+# material whose name starts MI_ScreenScoreboard.
+SCREEN_MI, ARENA_SCREEN_MI = "MI_ScreenScoreboard", "MI_ScreenScoreboard_Arena"
+SCREEN_INTENSITY = 6.0          # 3 read dim against the club dojang's lit white walls
+ARENA_SCREEN_INTENSITY = 1000.0
+ARENA_SCREEN = {SCREEN_MI: ARENA_SCREEN_MI}
+ARENA_LEVELS = ("L_CompetitionArena", "L_NationalArena", "L_ContinentalArena", "L_WorldFinalStage")
+
+WALL_SCOREBOARDS = {
+    "L_NationalArena": ((-14.0, 14.0), 17.0, 2.0),      # stands top out at 14.6 m; the video cube hangs at the centre
+    "L_ContinentalArena": ((-16.0, 16.0), 19.0, 2.0),   # stands 17.1 m; event screens span x +-4.2 m at 19-23.4 m
+    "L_WorldFinalStage": ((-18.0, 18.0), 20.0, 2.0),    # stands 17.1 m; event screens span x +-5.5 m at 20-25.7 m
+}
+
+
+def wall_scoreboards(p, level, outer, folder="Screens"):
+    """The four live scoreboards of a venue in WALL_SCOREBOARDS on its north and south walls; outer is the bowl's outer
+    distance (metres), the wall's inner face being outer + 0.6. Mounted like the national arena's first wall boards."""
+    xs, z, scale = WALL_SCOREBOARDS[level]
+    boards = []
+    for sy, side in ((-1, "S"), (1, "N")):
+        for x in xs:
+            boards.append(p.prop("SM_Scoreboard", x, sy * (outer + 0.2), z, yaw=0 if sy < 0 else 180, folder=folder,
+                                 scale=scale, label=f"WallScoreboard_{side}_{x:g}", overrides=ARENA_SCREEN))
+    return boards
+
+
 def light(cls, label, x, y, z, pitch=0.0, yaw=0.0, folder="Lighting"):
     a = actors.spawn_actor_from_class(cls, vec(x, y, z), unreal.Rotator(0, pitch, yaw))
     a.set_actor_label(label)

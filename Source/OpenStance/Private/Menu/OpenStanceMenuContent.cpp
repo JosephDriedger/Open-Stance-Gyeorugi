@@ -1,6 +1,7 @@
 #include "Menu/OpenStanceMenuContent.h"
 
 #include "Menu/OpenStanceMenuTheme.h"
+#include "Misc/PackageName.h"
 
 using namespace OpenStanceMenu;
 
@@ -204,20 +205,41 @@ namespace OpenStanceMenuContent
 		{
 			const TCHAR* Name;
 			const TCHAR* Map;
+			/** The Career tier held here, 0 for none. */
+			int32 Tier;
 		};
 
 		/** GDD 6.2, in setup order: the default Competition Arena, the Training Dojang, then Career tiers 1 to 6. */
 		const FVenue Venues[] =
 		{
-			{ TEXT("Competition Arena"), TEXT("L_CompetitionArena") },
-			{ TEXT("Training Dojang"), TEXT("L_TrainingDojang") },
-			{ TEXT("Club Dojang"), TEXT("L_ClubDojang") },
-			{ TEXT("School Gym"), TEXT("L_SchoolGym") },
-			{ TEXT("Provincial Hall"), TEXT("L_ProvincialHall") },
-			{ TEXT("National Arena"), TEXT("L_NationalArena") },
-			{ TEXT("Continental Arena"), TEXT("L_ContinentalArena") },
-			{ TEXT("World-Final Stage"), TEXT("L_WorldFinalStage") },
+			{ TEXT("Competition Arena"), TEXT("L_CompetitionArena"), 0 },
+			{ TEXT("Training Dojang"), TEXT("L_TrainingDojang"), 0 },
+			{ TEXT("Club Dojang"), TEXT("L_ClubDojang"), 1 },
+			{ TEXT("School Gym"), TEXT("L_SchoolGym"), 2 },
+			{ TEXT("Provincial Hall"), TEXT("L_ProvincialHall"), 3 },
+			{ TEXT("National Arena"), TEXT("L_NationalArena"), 4 },
+			{ TEXT("Continental Arena"), TEXT("L_ContinentalArena"), 5 },
+			{ TEXT("World-Final Stage"), TEXT("L_WorldFinalStage"), 6 },
 		};
+
+		/** Career tier 7 [Future], the quadrennial world games: planned, not built (GDD 6.2). */
+		const FVenue FutureVenue = { TEXT("World Games Stadium"), TEXT("L_WorldGamesStadium"), CareerTierCount + 1 };
+
+		const FVenue* FindTierVenue(int32 Tier)
+		{
+			if (Tier == FutureVenue.Tier)
+			{
+				return &FutureVenue;
+			}
+			for (const FVenue& Venue : Venues)
+			{
+				if (Tier > 0 && Venue.Tier == Tier)
+				{
+					return &Venue;
+				}
+			}
+			return nullptr;
+		}
 	}
 
 	TArray<FString> GetArenaNames(bool bIncludeTraining, bool bIncludeFuture)
@@ -232,9 +254,27 @@ namespace OpenStanceMenuContent
 		}
 		if (bIncludeFuture)
 		{
-			Names.Add(TEXT("World Games Stadium [Future]"));
+			Names.Add(FString(FutureVenue.Name) + TEXT(" [Future]"));
 		}
 		return Names;
+	}
+
+	FString GetCareerVenue(int32 Tier)
+	{
+		const FVenue* Venue = FindTierVenue(Tier);
+		return Venue ? FString(Venue->Name) : FString();
+	}
+
+	FString GetCareerVenueMap(int32 Tier)
+	{
+		// "Any Career event whose own venue is not built yet" plays in the Competition Arena (GDD 6.2). The package check
+		// also covers a cooked build that left a venue's level out.
+		const FVenue* Venue = FindTierVenue(Tier);
+		if (Venue && FPackageName::DoesPackageExist(FString(TEXT("/Game/Maps/")) + Venue->Map))
+		{
+			return Venue->Map;
+		}
+		return TEXT("L_CompetitionArena");
 	}
 
 	FString GetArenaMap(const FString& ArenaName)

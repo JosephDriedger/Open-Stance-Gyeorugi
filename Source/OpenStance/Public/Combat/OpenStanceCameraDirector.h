@@ -53,6 +53,9 @@ struct OPENSTANCE_API FOpenStanceCameraTuning
 	/** The share of the frame's half-width and half-height a fighter must stay inside. */
 	float FrameMargin = 0.9f;
 
+	/** The side views (ceremony, spin cut, break, results) keep their framing unless a fighter would leave the picture. */
+	float SideFrameMargin = 1.0f;
+
 	/** The view's width over its height: 16:9 full screen, 8:9 for each half of a side-by-side split screen. */
 	float AspectRatio = 16.0f / 9.0f;
 };
@@ -101,11 +104,18 @@ public:
 	/** True if a point is inside the frame's picture (AspectRatio wide over high), within Margin of its half-width and height. */
 	static bool IsOnScreen(const FOpenStanceCameraFrame& Frame, const FVector& Point, float Margin, float AspectRatio = 16.0f / 9.0f);
 
-	/** True if both fighters' feet and heads are on screen (a fighter on the floor counts at 30 cm). */
-	bool FramesBoth(const FOpenStanceCameraFrame& Frame, const FOpenStanceMatchSim& Sim) const;
+	/**
+	 * True if both fighters' feet and heads are on screen (a fighter on the floor counts at 30 cm), within Margin of the
+	 * frame's half-width and height (Tuning.FrameMargin when negative).
+	 */
+	bool FramesBoth(const FOpenStanceCameraFrame& Frame, const FOpenStanceMatchSim& Sim, float Margin = -1.0f) const;
 
-	/** A preset placed on the fighters, kept inside the arena. */
-	FOpenStanceCameraFrame FramePreset(const FOpenStanceCameraPreset& Preset, const FOpenStanceMatchSim& Sim, int32 PlayerIndex) const;
+	/** A preset placed on the fighters, kept inside the arena and fitted so both fighters stay within Margin of the frame. */
+	FOpenStanceCameraFrame FramePreset(const FOpenStanceCameraPreset& Preset, const FOpenStanceMatchSim& Sim, int32 PlayerIndex,
+		float Margin = -1.0f) const;
+
+	/** A broadcast side view (SideBroadcast, SideHigh), aimed low while a fighter is down, fitted like every shot. */
+	FOpenStanceCameraFrame FrameSide(const TCHAR* PresetName, const FOpenStanceMatchSim& Sim, int32 PlayerIndex) const;
 
 private:
 	EOpenStanceShot Shot = EOpenStanceShot::Combat;

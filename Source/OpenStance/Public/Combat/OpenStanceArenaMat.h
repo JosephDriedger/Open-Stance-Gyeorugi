@@ -32,4 +32,7 @@ namespace OpenStanceArenaMat
 	 * Near), else the box around the actors tagged RingTag. False if the level has neither.
 	 */
 	OPENSTANCE_API bool Find(UWorld* World, const FVector& Near, FVector& OutCentre);
+
+	/** The centre of every octagon in the level, at its top: one per court in a hall with several mats. */
+	OPENSTANCE_API TArray<FVector> FindOctagons(UWorld* World);
 }

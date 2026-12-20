@@ -1,5 +1,6 @@
 #include "Combat/OpenStanceArenaScoreboards.h"
 
+#include "Combat/OpenStanceArenaMat.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/CanvasRenderTarget2D.h"
@@ -8,6 +9,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Menu/OpenStanceMatchModel.h"
 #include "Menu/OpenStanceMenuSubsystem.h"
@@ -89,6 +91,23 @@ bool FOpenStanceScoreboardFace::operator==(const FOpenStanceScoreboardFace& Othe
 		&& HongRoundWins == Other.HongRoundWins && Status == Other.Status && Clock == Other.Clock;
 }
 
+bool UOpenStanceArenaScoreboards::IsMatchScreen(const FVector& Screen, const FVector& MatchMat, TConstArrayView<FVector> Mats)
+{
+	if (Mats.Num() < 2)
+	{
+		return true;
+	}
+	const FVector* Nearest = nullptr;
+	for (const FVector& Mat : Mats)
+	{
+		if (!Nearest || FVector::DistSquared2D(Mat, Screen) < FVector::DistSquared2D(*Nearest, Screen))
+		{
+			Nearest = &Mat;
+		}
+	}
+	return FVector::Dist2D(*Nearest, MatchMat) < 1.0;
+}
+
 bool UOpenStanceArenaScoreboards::ShouldCreateSubsystem(UObject* Outer) const
 {
 	const UWorld* World = Cast<UWorld>(Outer);
@@ -103,16 +122,33 @@ void UOpenStanceArenaScoreboards::OnWorldBeginPlay(UWorld& InWorld)
 		return;
 	}
 
+	// The match's mat: the one nearest the player's start, as the match places itself (FindArenaOrigin).
+	const TArray<FVector> Mats = OpenStanceArenaMat::FindOctagons(&InWorld);
+	FVector Start = FVector::ZeroVector;
+	if (TActorIterator<APlayerStart> PlayerStart(&InWorld); PlayerStart)
+	{
+		Start = PlayerStart->GetActorLocation();
+	}
+	FVector MatchMat = Start;
+	OpenStanceArenaMat::Find(&InWorld, Start, MatchMat);
+
+	int32 OtherCourts = 0;
 	for (TActorIterator<AActor> It(&InWorld); It; ++It)
 	{
 		TInlineComponentArray<UStaticMeshComponent*> Meshes(*It);
 		for (UStaticMeshComponent* Mesh : Meshes)
 		{
+			bool bOtherCourt = false;
 			for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
 			{
 				UMaterialInterface* Material = Mesh->GetMaterial(Slot);
-				if (!Material || Material->GetName() != ScreenMaterialName)
+				if (!Material || !Material->GetName().StartsWith(ScreenMaterialName))
 				{
+					continue;
+				}
+				if (!IsMatchScreen(Mesh->GetComponentLocation(), MatchMat, Mats))
+				{
+					bOtherCourt = true;
 					continue;
 				}
 				if (!Target)
@@ -128,9 +164,11 @@ void UOpenStanceArenaScoreboards::OnWorldBeginPlay(UWorld& InWorld)
 				Screen->SetTextureParameterValue(TEXT("Texture"), Target);
 				Screens.Add(Screen);
 			}
+			OtherCourts += bOtherCourt ? 1 : 0;
 		}
 	}
-	UE_LOG(LogTemp, Log, TEXT("OpenStance: %d arena scoreboard screen(s) live in %s"), Screens.Num(), *InWorld.GetMapName());
+	UE_LOG(LogTemp, Log, TEXT("OpenStance: %d arena scoreboard screen(s) live in %s, %d on other courts left as they are"),
+		Screens.Num(), *InWorld.GetMapName(), OtherCourts);
 }
 
 UOpenStanceMatchModel* UOpenStanceArenaScoreboards::FindModel() const

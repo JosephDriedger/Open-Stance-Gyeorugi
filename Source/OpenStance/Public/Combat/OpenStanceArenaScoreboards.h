@@ -33,9 +33,11 @@ struct OPENSTANCE_API FOpenStanceScoreboardFace
 };
 
 /**
- * Drives the venues' physical scoreboards from the live match (GDD 6.2, 13): every mesh slot that uses the shared
- * MI_ScreenScoreboard screen material (SM_Scoreboard, SM_ScoreboardPortable, SM_ScoreboardGymWall) gets one dynamic
- * material showing a canvas render target, redrawn only when what it shows changes. The menu level is left alone.
+ * Drives the venues' physical scoreboards from the live match (GDD 6.2, 13): every mesh slot that uses a
+ * MI_ScreenScoreboard screen material (SM_Scoreboard, SM_ScoreboardPortable, SM_VideoCube's score face) gets one dynamic
+ * material showing a canvas render target, redrawn only when what it shows changes. In a hall with several mats only
+ * the boards of the match's own mat show it (IsMatchScreen); the other courts' boards keep their printed face. The menu
+ * level is left alone.
  */
 UCLASS()
 class OPENSTANCE_API UOpenStanceArenaScoreboards : public UTickableWorldSubsystem
@@ -43,8 +45,17 @@ class OPENSTANCE_API UOpenStanceArenaScoreboards : public UTickableWorldSubsyste
 	GENERATED_BODY()
 
 public:
-	/** The screen material's name in the venue builders (Tools/Unreal/build_arenas.py). */
+	/**
+	 * The screen material's name in the venue builders (Tools/Unreal/build_arenas.py): any material whose name starts
+	 * with it is a live screen, so the arenas' brighter MI_ScreenScoreboard_Arena is one too.
+	 */
 	static const TCHAR* ScreenMaterialName;
+
+	/**
+	 * Whether a scoreboard at Screen shows the match played on MatchMat: the mat nearest the board, of every mat in the
+	 * level (Mats), is the match's. True in a venue with one mat or none found.
+	 */
+	static bool IsMatchScreen(const FVector& Screen, const FVector& MatchMat, TConstArrayView<FVector> Mats);
 
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
