@@ -331,6 +331,23 @@ struct OPENSTANCE_API FOpenStanceFighterSim
  * combat state machine and hit registration of each fighter, the score, and the match state. The greybox proof, the
  * automation tests and the debug overlay all run on this; gameplay owns these numbers and the HUD only reads them.
  */
+/**
+ * Watches what each fighter's Skill Stick recognizer sees, step by step, without changing it: the input drill
+ * (os.InputDrill) records practitioners' takes through it (FOpenStanceInputTake).
+ */
+class OPENSTANCE_API IOpenStanceInputTap
+{
+public:
+	virtual ~IOpenStanceInputTap() = default;
+
+	/**
+	 * One fighter's step, called just after the recognizer ran: the frame and the stance it read, its clock before the step,
+	 * and the events it reported.
+	 */
+	virtual void OnFighterInput(int32 Fighter, float DeltaSeconds, const FOpenStanceInputFrame& Frame, const FOpenStanceFighterState& State,
+		double RecognizerClockBefore, const TArray<FOpenStanceInputEvent>& Events) = 0;
+};
+
 class OPENSTANCE_API FOpenStanceMatchSim
 {
 public:
@@ -441,6 +458,9 @@ public:
 
 	/** Development cheat: stamina never drains (os.InfiniteStamina). */
 	bool bInfiniteStamina = false;
+
+	/** Sees every fighter's Skill Stick input as it is read (the input drill). Not owned; a copy of the sim keeps the pointer, so clear it on copies. */
+	IOpenStanceInputTap* InputTap = nullptr;
 
 	double Time = 0.0;
 

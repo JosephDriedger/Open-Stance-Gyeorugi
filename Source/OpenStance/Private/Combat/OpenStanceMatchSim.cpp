@@ -1027,7 +1027,12 @@ void FOpenStanceMatchSim::StepFighter(int32 Index, float DeltaSeconds, const FOp
 	Frame.bY = Controls.bY;
 
 	TArray<FOpenStanceInputEvent> Input;
+	const double RecognizerClock = F.Recognizer.GetClock();
 	F.Recognizer.Update(DeltaSeconds, Frame, F.State, Input);
+	if (InputTap)
+	{
+		InputTap->OnFighterInput(Index, DeltaSeconds, Frame, F.State, RecognizerClock, Input);
+	}
 	for (const FOpenStanceInputEvent& Event : Input)
 	{
 		F.RecentInput.Add(Event);

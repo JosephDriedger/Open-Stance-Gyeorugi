@@ -206,6 +206,13 @@ public:
 
 	bool IsGestureInProgress() const { return bInGesture; }
 
+	/**
+	 * Seconds the recognizer has run. A recorded take keeps the clock it started at, and its replay starts a fresh
+	 * recognizer there, so window and grace comparisons round exactly as they did live (FOpenStanceInputTake).
+	 */
+	double GetClock() const { return Clock; }
+	void SetClock(double Seconds) { Clock = Seconds; }
+
 	/** The direction a stick position points at, or Neutral inside the dead zone. */
 	static EOpenStanceStickDir ToDirection(const FVector2D& Stick, float Engage);
 
