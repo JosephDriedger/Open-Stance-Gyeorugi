@@ -6,7 +6,7 @@ Issue #28. The game keeps one profile and up to three Career slots, each in its 
 
 | File | Class | Holds |
 | --- | --- | --- |
-| `OpenStance_Profile.sav` | `UOpenStanceProfileSave` | First-launch onboarding, Training lessons finished and best drill grades, achievement unlocks and counters, the last Career slot played |
+| `OpenStance_Profile.sav` | `UOpenStanceProfileSave` | First-launch onboarding, Training lessons finished and best drill grades, achievement unlocks and counters, the last Career slot played, the Tournament under way (Docs/Tournament.md) |
 | `OpenStance_Career1.sav` to `OpenStance_Career3.sav` | `UOpenStanceCareerSave` | One Career each: the created fighter, its progression and the Career state |
 | `<file>_Backup.sav` | as its main file | The save before the latest one (see Damaged files) |
 
@@ -58,7 +58,7 @@ Reading a file follows these steps (`FOpenStanceSaveStore::Decode`):
 4. Refuse a newer schema.
 5. Load the object.
 6. Migrate it one schema step at a time (`UOpenStanceVersionedSave::Migrate`).
-7. Sanitize it: clamp every value into range, rebuild the level from the XP, and return earned points over an attribute's room to the unspent pool.
+7. Sanitize it: clamp every value into range, rebuild the level from the XP, and return earned points over an attribute's room to the unspent pool. A Tournament bracket that does not hold together is dropped (`OpenStanceTournament::Sanitize`).
 
 ## Damaged files
 
@@ -101,7 +101,7 @@ Settings still save as soon as they change, as GDD 7.8 asks. The accessibility o
 
 ## Tests
 
-`OpenStance.Save.*` writes behind a test prefix (`FOpenStanceSaveStore::SetSlotPrefix`) and deletes its files afterwards, so a player's saves are never touched.
+`OpenStance.Save.*` and `OpenStance.Tournament.Flow`/`TwoPlayers` write behind a test prefix (`FOpenStanceSaveStore::SetSlotPrefix`) and delete their files afterwards, so a player's saves are never touched.
 
 | Test | Covers |
 | --- | --- |

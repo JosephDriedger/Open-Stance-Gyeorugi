@@ -12,6 +12,7 @@ class UOpenStanceMatchModel;
 class UOpenStanceScreen;
 class UOpenStanceSaveSubsystem;
 class UOpenStanceUserSettings;
+struct FOpenStanceTournamentState;
 
 /** One button in a dialog or the pause menu. OnPressed runs after the dialog has closed. */
 struct FOpenStanceDialogButton
@@ -97,6 +98,39 @@ public:
 
 	/** Leaves the match for the Career hub (Results' Continue after a Career bout). */
 	void ReturnToCareer();
+
+	/**
+	 * Tournament (GDD 3.1, issue #25). Opens the Versus screen for a mode's match: every pad in the middle, nothing picked
+	 * yet. The main menu's Play tiles start Sparring, Tournament, Referee and Spectator Mode this way.
+	 */
+	void OpenVersus(EOpenStanceMatchMode Mode);
+
+	/**
+	 * Draws a new bracket from the Versus screen: player 1 and, if they took a side, player 2 enter with the fighters they
+	 * picked; AI fighters fill the bracket size chosen in Match Settings; the ruleset, AI level and arena hold for every
+	 * match. The AI pairings of the first round play out, the bracket is saved in the profile and the bracket screen shows
+	 * the first pairing with a player in it. A seed of INDEX_NONE draws at random. False if it could not start.
+	 */
+	bool StartTournament(int32 Seed = INDEX_NONE);
+
+	/** The tournament under way (kept in the profile save), or null. A finished one stays until the player leaves it. */
+	const FOpenStanceTournamentState* GetTournament() const;
+
+	/** The next pairing with a local player in it: its fighters take their sides and the match starts. False if none waits. */
+	bool StartNextTournamentMatch();
+
+	/** Back to the bracket of the tournament under way, from the main menu or the pause menu (the bout stays unplayed). */
+	void ResumeTournament();
+
+	/** Gives up the tournament under way (and its unplayed matches); the profile saves. */
+	void AbandonTournament();
+
+	/** The main menu's Tournament tile while one is under way: resume it, or give it up for a new one. */
+	FOpenStanceDialogRequest MakeTournamentRequest();
+
+	/** How long the last AI pairings took to play out, and how many there were. */
+	double GetLastAIBoutSeconds() const { return LastAIBoutSeconds; }
+	int32 GetLastAIBoutCount() const { return LastAIBoutCount; }
 
 	/** Shows the open Career's hub as the Career Slots screen opens it: Back goes to the slots, then the main menu. */
 	void EnterCareerHub();
@@ -190,8 +224,20 @@ public:
 	void SetSavesForCapture(UOpenStanceSaveSubsystem* Saves) { CaptureSaves = Saves; }
 
 private:
-	/** A match finished: a Career bout's XP goes to the open Career, which saves (GDD 5.1, 7.8). */
+	/** A match finished: a Career bout's XP goes to the open Career, which saves (GDD 5.1, 7.8); a Tournament bout's result goes on the bracket. */
 	void HandleMatchFinished();
+
+	/** The tournament in the profile, to change (null when there is none). */
+	FOpenStanceTournamentState* GetTournamentToChange() const;
+
+	/** Plays out the AI pairings the bracket allows (OpenStanceAIBout) and saves the profile. */
+	void PlayTournamentAIBouts();
+
+	/** The player bout just finished goes on the bracket; the AI pairings it unblocks play out. */
+	void RecordTournamentBout();
+
+	double LastAIBoutSeconds = 0.0;
+	int32 LastAIBoutCount = 0;
 
 	OpenStanceProgression::FMatchXP LastCareerBoutXP;
 	int32 LastCareerBoutLevels = 0;

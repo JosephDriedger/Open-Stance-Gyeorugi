@@ -49,7 +49,7 @@ namespace OpenStanceVersus
 	/** Referee and Spectator Mode: the controller in the middle officiates or watches, the ones on the sides fight. */
 	OPENSTANCE_API bool IsOfficialMode(const FOpenStanceMenuSession& Session);
 
-	/** How many pads the mode uses: 3 for Referee and Spectator, 2 for Sparring, 1 for Tournament. */
+	/** How many pads the mode uses: 3 for Referee and Spectator, 2 for Sparring and Tournament. */
 	OPENSTANCE_API int32 GetPadLimit(const FOpenStanceMenuSession& Session);
 
 	/** Player 1 always; the others once their pad is connected or pressed, where the mode has room for them. */
@@ -67,8 +67,17 @@ namespace OpenStanceVersus
 	/** Referee and Spectator Mode: the one controller left in the middle, or INDEX_NONE while there are none or several. */
 	OPENSTANCE_API int32 GetOfficial(const FOpenStanceMenuSession& Session);
 
-	/** True once a second controller holds a side (Sparring only): the match is then 1P vs 2P. */
+	/**
+	 * True once a second controller holds a side: in Sparring the match is then 1P vs 2P; in Tournament both players enter
+	 * the bracket.
+	 */
 	OPENSTANCE_API bool IsTwoPlayer(const FOpenStanceMenuSession& Session);
+
+	/**
+	 * Tournament: the side nobody holds once player 1 has taken one stands for the rest of the bracket (the AI field),
+	 * not one opponent, so it has no fighter to pick and stays unlit.
+	 */
+	OPENSTANCE_API bool IsFieldSide(const FOpenStanceMenuSession& Session, EOpenStanceSide Side);
 
 	/** Sparring or Tournament with player 1 on a side and nobody on the other: the AI plays it. */
 	OPENSTANCE_API bool HasAIOpponent(const FOpenStanceMenuSession& Session);
@@ -96,8 +105,9 @@ namespace OpenStanceVersus
 
 	/**
 	 * A. Any pad here goes on from Select Sides once CanLeaveSides. Alone, player 1 then picks their fighter and the
-	 * opponent's; the official picks Chung then Hong; in 1P vs 2P both pick their own at once and each locks in, and
-	 * Ready follows when both have. Returns false if nothing happened.
+	 * opponent's (in Tournament only their own: the bracket supplies the opponents); the official picks Chung then Hong;
+	 * in 1P vs 2P both pick their own at once and each locks in, and Ready follows when both have. Returns false if
+	 * nothing happened.
 	 */
 	OPENSTANCE_API bool Advance(FOpenStanceMenuSession& Session, int32 Player);
 
@@ -122,7 +132,7 @@ namespace OpenStanceVersus
 	 */
 	OPENSTANCE_API bool SetCategory(FOpenStanceMenuSession& Session, EOpenStanceSex Sex);
 
-	/** True when the side's panel is lit: a controller sits on it, or the sides are settled. */
+	/** True when the side's panel is lit: a controller sits on it, or the sides are settled (never a Tournament's AI field). */
 	OPENSTANCE_API bool IsSideLit(const FOpenStanceMenuSession& Session, EOpenStanceSide Side);
 }
 
@@ -135,7 +145,7 @@ namespace OpenStanceVersus
  *    - Sparring: if P2 takes a side the match is 1P vs 2P; otherwise the AI plays the side player 1 does not take.
  *    - Referee and Spectator Mode: the pad left in the middle is the referee or spectator (any pad, not only the
  *      first); pads on the sides play those fighters, and a side with no pad is played by the AI.
- *    - Tournament: player 1 alone.
+ *    - Tournament: player 1, and player 2 if they take the other side; both enter the bracket and the AI fills it.
  * 2. Fighters: up and down change fighter, LB and RB the roster (men or women), X picks at random, A locks in.
  *    Alone, you pick yours and then the opponent's; the official picks Chung then Hong; with two players each picks
  *    their own at the same time.

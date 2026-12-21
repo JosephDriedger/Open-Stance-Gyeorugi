@@ -64,12 +64,12 @@ bool FOpenStanceVersusFlowTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and on to Select Sides"), Session.VersusStage, EOpenStanceVersusStage::Sides);
 	TestEqual(TEXT("where player 1's B leaves the screen"), Retreat(Session, 0), EBackResult::LeaveScreen);
 
-	// A second controller does nothing until it is here (plugged in or pressed), and only in Sparring.
+	// A second controller does nothing until it is here (plugged in or pressed); Sparring and Tournament have room for two.
 	MoveController(Session, 1, 1);
 	TestFalse(TEXT("an absent pad cannot take a side"), Session.bPlayerTwoSideChosen);
 	Session.Mode = EOpenStanceMatchMode::Tournament;
-	SetPlayerHere(Session, 1, true);
-	TestFalse(TEXT("Tournament has no player 2"), Session.bPlayerTwoHere);
+	SetPlayerHere(Session, 2, true);
+	TestFalse(TEXT("Tournament has no third pad"), Session.bPlayerThreeHere);
 	Session.Mode = EOpenStanceMatchMode::Sparring;
 	SetPlayerHere(Session, 1, true);
 	TestTrue(TEXT("Sparring shows P2 in the middle"), Session.bPlayerTwoHere);
@@ -143,7 +143,7 @@ bool FOpenStanceVersusFlowTest::RunTest(const FString& Parameters)
 	const TArray<int32> Women = OpenStanceMenuContent::GetRosterIndices(EOpenStanceSex::Female);
 	TestTrue(TEXT("both sides from the women's roster"), Women.Contains(Session.ChungFighter) && Women.Contains(Session.HongFighter));
 
-	// Sparring has room for two pads; a third is ignored. Tournament has room for one.
+	// Sparring has room for two pads; a third is ignored.
 	FOpenStanceMenuSession Spar;
 	SetPlayerHere(Spar, 2, true);
 	TestFalse(TEXT("no third pad in Sparring"), IsPlayerHere(Spar, 2));

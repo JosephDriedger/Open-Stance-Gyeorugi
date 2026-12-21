@@ -2,6 +2,7 @@
 
 #include "Kismet/GameplayStatics.h"
 #include "Menu/OpenStanceCreatedFighter.h"
+#include "Menu/OpenStanceMenuContent.h"
 #include "Misc/Crc.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
@@ -97,6 +98,8 @@ void UOpenStanceProfileSave::Sanitize()
 	{
 		LastCareerSlot = INDEX_NONE;
 	}
+	// A bracket that does not hold together (fighters off the roster, pairings that do not follow the results) is dropped.
+	OpenStanceTournament::Sanitize(Tournament, OpenStanceMenuContent::GetRoster().Num());
 }
 
 void UOpenStanceCareerSave::StartNew(const FString& Name, const FOpenStanceFighterAppearance& Look)

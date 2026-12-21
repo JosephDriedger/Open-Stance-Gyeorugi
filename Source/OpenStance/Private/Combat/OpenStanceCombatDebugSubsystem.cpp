@@ -41,6 +41,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Kismet/GameplayStatics.h"
 #include "Menu/OpenStanceMatchModel.h"
@@ -426,6 +427,16 @@ void UOpenStanceCombatDebugSubsystem::Deinitialize()
 		IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().Remove(DeviceConnectionHandle);
 		DeviceConnectionHandle.Reset();
 	}
+	// Leaving an arena where player 1's local player read another controller (the official's, or player 2's in their own
+	// Tournament pairing): the menu in the next level is controller 0's again.
+	if (const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		ULocalPlayer* First = GameInstance->GetFirstGamePlayer();
+		if (bGreybox && First && First->GetControllerId() != 0)
+		{
+			First->SetControllerId(0);
+		}
+	}
 	DestroyBodies();
 	UDebugDrawService::Unregister(DebugDrawHandle);
 	Super::Deinitialize();
@@ -599,6 +610,17 @@ void UOpenStanceCombatDebugSubsystem::SetGreyboxActive(bool bActive)
 			}
 			GetFighterPad(0, true);
 			GetFighterPad(1, true);
+		}
+		else if (ModeMenu && !bTwoPlayers)
+		{
+			// A Tournament pairing player 2 fights alone against the AI: the first local player reads player 2's controller
+			// (RemoveFighterPads gives the menu back controller 0).
+			const int32 SoloPad = ModeMenu->BuildMatchSetup().PlayerPad;
+			ULocalPlayer* First = World->GetFirstLocalPlayerFromController();
+			if (SoloPad > 0 && First && First->GetControllerId() != SoloPad)
+			{
+				First->SetControllerId(SoloPad);
+			}
 		}
 		Sim.bRefereeCalls = bRefereeMode;
 	}
@@ -4096,6 +4118,11 @@ FOpenStanceFighterControls UOpenStanceCombatDebugSubsystem::PollController() con
 bool UOpenStanceCombatDebugSubsystem::IsTwoPlayerMatch() const
 {
 	const UOpenStanceMenuSubsystem* Menu = GetMenu();
+	if (Menu && Menu->GetSession().Mode == EOpenStanceMatchMode::Tournament)
+	{
+		// A Tournament pairing between the two local players in the bracket (GDD 3.1)
+		return Menu->BuildMatchSetup().bTwoPlayers;
+	}
 	return Menu && Menu->GetSession().Mode == EOpenStanceMatchMode::Sparring
 		&& Menu->GetChoiceIndex(EOpenStanceMenuScreen::Sparring, TEXT("Players"), 0) == 1;
 }

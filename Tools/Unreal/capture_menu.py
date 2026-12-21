@@ -39,14 +39,20 @@ SHOTS = [
     ("04j_versus_referee_sides", SCREEN.VERSUS, "mode=referee;versus=side;p1=middle;p2=chung;p3=hong"),
     ("04k_versus_referee_p2", SCREEN.VERSUS, "mode=referee;versus=side;p1=chung;p2=middle"),
     ("04l_versus_spectator_ready", SCREEN.VERSUS, "mode=spectator;versus=ready;p1=middle;p2=hong"),
+    # Tournament on the Versus screen: alone you pick only your fighter (the other side is the AI field); two players both enter
+    ("04o_versus_tournament_pick", SCREEN.VERSUS, "mode=tournament;versus=pick"),
+    ("04p_versus_tournament_ready", SCREEN.VERSUS, "mode=tournament;versus=ready"),
+    ("04q_versus_tournament_2p_ready", SCREEN.VERSUS, "mode=tournament;versus=ready;p2=hong;ready=12"),
     ("05_select", SCREEN.FIGHTER_SELECT, ""),
     ("05b_select_women", SCREEN.FIGHTER_SELECT, "category=women"),
     ("05c_select_medium", SCREEN.FIGHTER_SELECT, "category=men;chung=12;hong=14"),
     ("05d_select_medium_women", SCREEN.FIGHTER_SELECT, "category=women;chung=12;hong=13"),
     ("06_match", SCREEN.MATCH, "sample=hud"),
     ("07_pause", SCREEN.MATCH, "sample=hud;dialog=pause"),
+    ("07b_quit_tournament", SCREEN.MATCH, "tournament=8;match=next;sample=hud;dialog=quit_match"),
     ("08_results", SCREEN.RESULTS, "sample=results"),
     ("08b_results_career", SCREEN.RESULTS, "saves=sample;sample=career"),
+    ("08c_results_tournament", SCREEN.RESULTS, "mode=tournament;sample=results"),
     ("09_training", SCREEN.TRAINING, ""),
     # Career: the hub and the slots with two sample Careers (saves= writes them behind a capture prefix, then removes them)
     ("10_career", SCREEN.CAREER, "saves=sample"),
@@ -64,7 +70,16 @@ SHOTS = [
     ("12b_options_video", SCREEN.OPTIONS, "options_tab=1"),
     ("12c_options_controls", SCREEN.OPTIONS, "options_tab=2"),
     ("12d_options_accessibility", SCREEN.OPTIONS, "options_tab=3"),
-    ("13_bracket", SCREEN.BRACKET, ""),
+    # Tournament brackets (a seeded draw in the capture's own saves): the first round, further on, both halves of a 32
+    # bracket, two players meeting in the final, a champion, a player knocked out, and the main menu's resume offer
+    ("13_bracket", SCREEN.BRACKET, "tournament=8"),
+    ("13b_bracket_16", SCREEN.BRACKET, "tournament=16;progress=1"),
+    ("13c_bracket_32", SCREEN.BRACKET, "tournament=32;progress=2"),
+    ("13d_bracket_32_bottom", SCREEN.BRACKET, "tournament=32;progress=2;half=1"),
+    ("13e_bracket_2p_final", SCREEN.BRACKET, "tournament=8;players=2;progress=4"),
+    ("13f_bracket_champion", SCREEN.BRACKET, "tournament=16;progress=champion"),
+    ("13g_bracket_out", SCREEN.BRACKET, "tournament=16;progress=out"),
+    ("13h_tournament_resume", SCREEN.MAIN, "tournament=16;progress=1;dialog=tournament"),
 ] + [("14_controls_%d" % tab, SCREEN.CONTROLS, "controls_tab=%d" % tab) for tab in range(7)] + [
     ("21_team", SCREEN.TEAM, ""),
     ("22_challenges", SCREEN.CHALLENGES, ""),

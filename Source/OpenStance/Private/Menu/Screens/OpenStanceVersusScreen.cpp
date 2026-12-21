@@ -167,8 +167,9 @@ namespace OpenStanceVersus
 
 	int32 GetPadLimit(const FOpenStanceMenuSession& Session)
 	{
-		// The official and both fighters; two fighters in Sparring; Tournament is one player against the bracket
-		return IsOfficialMode(Session) ? 3 : Session.Mode == EOpenStanceMatchMode::Sparring ? 2 : 1;
+		// The official and both fighters; two fighters in Sparring; one or two players entering a Tournament bracket
+		return IsOfficialMode(Session) ? 3
+			: Session.Mode == EOpenStanceMatchMode::Sparring || Session.Mode == EOpenStanceMatchMode::Tournament ? 2 : 1;
 	}
 
 	bool IsPlayerHere(const FOpenStanceMenuSession& Session, int32 Player)
@@ -227,7 +228,13 @@ namespace OpenStanceVersus
 
 	bool IsTwoPlayer(const FOpenStanceMenuSession& Session)
 	{
-		return Session.Mode == EOpenStanceMatchMode::Sparring && GetHeldSide(Session, 1).IsSet();
+		return (Session.Mode == EOpenStanceMatchMode::Sparring || Session.Mode == EOpenStanceMatchMode::Tournament) && GetHeldSide(Session, 1).IsSet();
+	}
+
+	/** A Tournament's side nobody holds: the AI field, not one opponent, so there is no fighter to pick for it. */
+	bool IsFieldSide(const FOpenStanceMenuSession& Session, EOpenStanceSide Side)
+	{
+		return Session.Mode == EOpenStanceMatchMode::Tournament && Session.bSideChosen && GetSideHolder(Session, Side) == INDEX_NONE;
 	}
 
 	bool HasAIOpponent(const FOpenStanceMenuSession& Session)
@@ -358,9 +365,10 @@ namespace OpenStanceVersus
 		case EOpenStanceVersusStage::PickYours:
 			if (!IsTwoPlayer(Session))
 			{
-				// Alone (or the official): this fighter, then the other side's
+				// Alone (or the official): this fighter, then the other side's; a Tournament's opponents come from the bracket
 				Session.bPlayerOneReady = true;
-				Session.VersusStage = EOpenStanceVersusStage::PickOpponent;
+				Session.VersusStage = Session.Mode == EOpenStanceMatchMode::Tournament ? EOpenStanceVersusStage::Ready : EOpenStanceVersusStage::PickOpponent;
+				Session.VersusMenuIndex = 0;
 				return true;
 			}
 			if (ReadyFlag(Session, Player))
@@ -430,6 +438,11 @@ namespace OpenStanceVersus
 				Session.VersusStage = EOpenStanceVersusStage::PickYours;
 				ReadyFlag(Session, Player) = false;
 			}
+			else if (Session.Mode == EOpenStanceMatchMode::Tournament)
+			{
+				Session.bPlayerOneReady = false;
+				Session.VersusStage = EOpenStanceVersusStage::PickYours;
+			}
 			else
 			{
 				Session.VersusStage = EOpenStanceVersusStage::PickOpponent;
@@ -489,7 +502,8 @@ namespace OpenStanceVersus
 			return;
 		}
 		int32& Picked = FighterOf(Session, Side);
-		const int32 Taken = FighterOf(Session, OtherSide(Side));
+		// The AI field's side holds no pick of its own
+		const int32 Taken = IsFieldSide(Session, OtherSide(Side)) ? INDEX_NONE : FighterOf(Session, OtherSide(Side));
 		int32 Position = FMath::Max(Indices.IndexOfByKey(Picked), 0);
 		do
 		{
@@ -502,7 +516,10 @@ namespace OpenStanceVersus
 	void RandomFighter(FOpenStanceMenuSession& Session, EOpenStanceSide Side)
 	{
 		TArray<int32> Indices = OpenStanceMenuContent::GetRosterIndices(Session.Category);
-		Indices.Remove(FighterOf(Session, OtherSide(Side)));
+		if (!IsFieldSide(Session, OtherSide(Side)))
+		{
+			Indices.Remove(FighterOf(Session, OtherSide(Side)));
+		}
 		if (!Indices.IsEmpty())
 		{
 			FighterOf(Session, Side) = Indices[FMath::RandRange(0, Indices.Num() - 1)];
@@ -526,6 +543,10 @@ namespace OpenStanceVersus
 
 	bool IsSideLit(const FOpenStanceMenuSession& Session, EOpenStanceSide Side)
 	{
+		if (IsFieldSide(Session, Side))
+		{
+			return false;
+		}
 		return Session.VersusStage != EOpenStanceVersusStage::Sides || GetSideHolder(Session, Side) != INDEX_NONE;
 	}
 }
@@ -667,6 +688,15 @@ FOpenStanceFighterProfile UOpenStanceVersusScreen::GetFighter(EOpenStanceSide Si
 {
 	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
 	const UOpenStanceMenuSubsystem* Menu = GetMenu();
+	if (Menu && OpenStanceVersus::IsFieldSide(Menu->GetSession(), Side))
+	{
+		// The rest of the bracket: AI fighters from the roster, at the setup's level
+		FOpenStanceFighterProfile Field;
+		const int32 Size = FCString::Atoi(*Menu->BuildMatchSetup().Choices.FindRef(TEXT("BracketSize")));
+		Field.Name = TEXT("The Field");
+		Field.CountryName = FString::Printf(TEXT("%d AI Fighters"), FMath::Max(Size, 8) - 1);
+		return Field;
+	}
 	const int32 Index = Menu ? (Side == EOpenStanceSide::Chung ? Menu->GetSession().ChungFighter : Menu->GetSession().HongFighter) : 0;
 	return Roster.IsValidIndex(Index) ? Roster[Index] : FOpenStanceFighterProfile();
 }
@@ -733,7 +763,11 @@ TArray<TPair<FString, FString>> UOpenStanceVersusScreen::GetSettingsSummary() co
 
 	if (SettingsScreen == EOpenStanceMenuScreen::Tournament)
 	{
+		// The players enter; the AI fills the rest of the bracket
+		const int32 Players = IsTwoPlayer() ? 2 : 1;
 		Summary.Add({ TEXT("Bracket"), Value(TEXT("BracketSize")) + TEXT(" Fighters") });
+		Summary.Add({ TEXT("Players"), FString::Printf(TEXT("%s + %d AI"), Players == 2 ? TEXT("1P, 2P") : TEXT("1P"),
+			FCString::Atoi(*Value(TEXT("BracketSize"))) - Players) });
 	}
 	else
 	{
@@ -744,7 +778,7 @@ TArray<TPair<FString, FString>> UOpenStanceVersusScreen::GetSettingsSummary() co
 	{
 		Summary.Add({ TEXT("Rounds"), FString::Printf(TEXT("%s · %s"), *Value(TEXT("Rounds")), *Value(TEXT("RoundLength"))) });
 	}
-	if (!IsTwoPlayer())
+	if (!IsTwoPlayer() || SettingsScreen == EOpenStanceMenuScreen::Tournament)
 	{
 		Summary.Add({ TEXT("AI"), Value(TEXT("Difficulty")) });
 	}
@@ -763,7 +797,15 @@ void UOpenStanceVersusScreen::ActivateReadyItem()
 	switch (static_cast<OpenStanceVersus::EReadyItem>(Menu->GetSession().VersusMenuIndex))
 	{
 	case OpenStanceVersus::EReadyItem::StartMatch:
-		Menu->StartMatch();
+		if (Menu->GetSession().Mode == EOpenStanceMatchMode::Tournament)
+		{
+			// The bracket is drawn from these picks; its first pairing starts from the bracket view
+			Menu->StartTournament();
+		}
+		else
+		{
+			Menu->StartMatch();
+		}
 		break;
 	case OpenStanceVersus::EReadyItem::MatchSettings:
 		Menu->ShowScreen(GetSettingsScreen());
@@ -1012,6 +1054,12 @@ TSharedRef<SWidget> UOpenStanceVersusScreen::BuildSideBlock(EOpenStanceSide Side
 			{
 				const UOpenStanceVersusScreen* Screen = WeakThis.Get();
 				const FString Role = Screen ? Screen->GetRole(Side) : FString();
+				// A Tournament's colours come from each pairing in the bracket, not from the panel
+				const UOpenStanceMenuSubsystem* Menu = Screen ? Screen->GetMenu() : nullptr;
+				if (Menu && Menu->GetSession().Mode == EOpenStanceMatchMode::Tournament)
+				{
+					return Role.IsEmpty() ? FString(TEXT("Entrant")) : Role;
+				}
 				const FString Base = bChung ? TEXT("Chung") : TEXT("Hong");
 				return Role.IsEmpty() ? Base : FString::Printf(TEXT("%s · %s"), *Base, *Role);
 			}, { EFont::Display, 1.35f, 0.18f, true }, InkText)
@@ -1020,8 +1068,14 @@ TSharedRef<SWidget> UOpenStanceVersusScreen::BuildSideBlock(EOpenStanceSide Side
 		.Fill(Hex(0x05070b, 0.6f))
 		.Padding(FMargin(U(0.9f), U(0.15f)))
 		[
-			MakeLiveText([Fighter]()
+			MakeLiveText([Fighter, WeakThis, Side]()
 			{
+				const UOpenStanceVersusScreen* Screen = WeakThis.Get();
+				const UOpenStanceMenuSubsystem* Menu = Screen ? Screen->GetMenu() : nullptr;
+				if (Menu && OpenStanceVersus::IsFieldSide(Menu->GetSession(), Side))
+				{
+					return FString::Printf(TEXT("Equal Terms  |  AI %s"), *Menu->BuildMatchSetup().Choices.FindRef(TEXT("Difficulty")));
+				}
 				const FOpenStanceFighterProfile Profile = Fighter();
 				return FString::Printf(TEXT("%s  |  %s  |  %s  |  OVR %d"), *Profile.CountryCode,
 					*OpenStanceMenuContent::GetBodyTypeName(Profile.BodyType), *OpenStanceMenuContent::GetStyleName(Profile.Style), Profile.Overall);
@@ -1306,16 +1360,18 @@ TSharedRef<SWidget> UOpenStanceVersusScreen::BuildReadyMenu()
 		return Screen && Screen->GetMenu() && Screen->GetMenu()->GetSession().VersusMenuIndex == Index;
 	};
 
+	const bool bTournament = GetMenu() && GetMenu()->GetSession().Mode == EOpenStanceMatchMode::Tournament;
 	TSharedRef<SVerticalBox> Items = SNew(SVerticalBox);
 	for (int32 Index = 0; Index < static_cast<int32>(OpenStanceVersus::EReadyItem::Count); ++Index)
 	{
+		const TCHAR* Label = bTournament && Index == static_cast<int32>(OpenStanceVersus::EReadyItem::StartMatch) ? TEXT("Start Tournament") : ReadyLabels[Index];
 		Items->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, Index == 0 ? 0.0f : U(0.3f), 0.0f, 0.0f)
 		[
 			SNew(SOpenStanceFrame)
 			.Fill_Lambda([IsSelected, Index]() { return IsSelected(Index) ? Palette::Bone : FLinearColor::Transparent; })
 			.Padding(FMargin(U(1.2f), U(0.1f)))
 			[
-				MakeText(ReadyLabels[Index], { EFont::Display, 3.6f, 0.01f, true },
+				MakeText(Label, { EFont::Display, 3.6f, 0.01f, true },
 					TAttribute<FSlateColor>::CreateLambda([IsSelected, Index]() { return FSlateColor(IsSelected(Index) ? InkText : Palette::Bone); }))
 			]
 		];

@@ -5,6 +5,7 @@
 #include "Career/OpenStanceProgression.h"
 #include "Combat/OpenStanceCombatTypes.h"
 #include "Menu/OpenStanceMenuTypes.h"
+#include "Menu/OpenStanceTournament.h"
 #include "OpenStanceSaveData.generated.h"
 
 /**
@@ -319,6 +320,13 @@ public:
 	/** The single created fighter of builds before the slots ("CareerFighter") was moved into a Career slot. */
 	UPROPERTY()
 	bool bLegacyFighterImported = false;
+
+	/**
+	 * The local Tournament under way, if any (issue #25): its bracket, results and setup, kept so the player can leave it
+	 * and come back. Saves from before it load with none.
+	 */
+	UPROPERTY()
+	FOpenStanceTournamentState Tournament;
 
 	virtual int32 GetCurrentSchema() const override { return CurrentSchema; }
 	virtual uint32 GetKind() const override { return Kind; }

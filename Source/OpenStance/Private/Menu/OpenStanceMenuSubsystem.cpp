@@ -1,6 +1,8 @@
 #include "Menu/OpenStanceMenuSubsystem.h"
 
+#include "Async/ParallelFor.h"
 #include "Blueprint/UserWidget.h"
+#include "Combat/OpenStanceAIBout.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Framework/Application/SlateApplication.h"
@@ -9,9 +11,11 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "Menu/OpenStanceMatchModel.h"
 #include "Menu/OpenStanceCreatedFighter.h"
 #include "Menu/OpenStanceMenuContent.h"
+#include "Menu/OpenStanceTournament.h"
 #include "Menu/OpenStanceUserSettings.h"
 #include "Menu/Screens/OpenStanceBracketScreen.h"
 #include "Menu/Screens/OpenStanceCareerScreen.h"
@@ -148,6 +152,11 @@ bool UOpenStanceMenuSubsystem::StartCareerBout(int32 Tier, const FString& EventN
 
 void UOpenStanceMenuSubsystem::HandleMatchFinished()
 {
+	if (Session.Mode == EOpenStanceMatchMode::Tournament)
+	{
+		RecordTournamentBout();
+		return;
+	}
 	if (Session.Mode != EOpenStanceMatchMode::Career || Session.CareerBoutTier <= 0 || Session.CreatedFighterSide < 0 || !MatchModel)
 	{
 		return;
@@ -172,6 +181,241 @@ void UOpenStanceMenuSubsystem::HandleMatchFinished()
 	LastCareerBoutLevels = Saves->AddCareerXP(LastCareerBoutXP.Total());
 	UE_LOG(LogOpenStanceMenu, Log, TEXT("Career bout over: %s %s, +%d XP (%d levels)"), *Session.CareerName,
 		MatchModel->GetWinner() == Side ? TEXT("won") : TEXT("lost"), LastCareerBoutXP.Total(), LastCareerBoutLevels);
+}
+
+void UOpenStanceMenuSubsystem::OpenVersus(EOpenStanceMatchMode Mode)
+{
+	// Every pad starts in the middle; in Referee and Spectator Mode the one that stays there officiates
+	Session.Mode = Mode;
+	Session.VersusStage = EOpenStanceVersusStage::Sides;
+	Session.bSideChosen = false;
+	Session.bPlayerTwoSideChosen = false;
+	Session.bPlayerThreeSideChosen = false;
+	Session.bPlayerOneReady = false;
+	Session.bPlayerTwoReady = false;
+	Session.VersusMenuIndex = 0;
+	Session.TournamentBout = INDEX_NONE;
+	ShowScreen(EOpenStanceMenuScreen::Versus);
+}
+
+FOpenStanceTournamentState* UOpenStanceMenuSubsystem::GetTournamentToChange() const
+{
+	UOpenStanceSaveSubsystem* Saves = GetSaves();
+	UOpenStanceProfileSave* Profile = Saves ? Saves->GetProfile() : nullptr;
+	return Profile && Profile->Tournament.IsActive() ? &Profile->Tournament : nullptr;
+}
+
+const FOpenStanceTournamentState* UOpenStanceMenuSubsystem::GetTournament() const
+{
+	return GetTournamentToChange();
+}
+
+bool UOpenStanceMenuSubsystem::StartTournament(int32 Seed)
+{
+	UOpenStanceSaveSubsystem* Saves = GetSaves();
+	UOpenStanceProfileSave* Profile = Saves ? Saves->GetProfile() : nullptr;
+	if (!Profile)
+	{
+		UE_LOG(LogOpenStanceMenu, Warning, TEXT("No profile save to keep a tournament in"));
+		return false;
+	}
+	Session.Mode = EOpenStanceMatchMode::Tournament;
+	Session.TournamentBout = INDEX_NONE;
+	Session.CreatedFighterSide = -1;
+	Session.CareerBoutTier = 0;
+
+	// Player 1, and player 2 when they took a side, each with the fighter on their side of the Versus screen.
+	TArray<FOpenStanceTournamentEntrant> Players;
+	for (int32 Player = 0; Player < OpenStanceTournament::MaxPlayers; ++Player)
+	{
+		const TOptional<EOpenStanceSide> Side = OpenStanceVersus::GetHeldSide(Session, Player);
+		if (Player > 0 && !Side.IsSet())
+		{
+			continue;
+		}
+		FOpenStanceTournamentEntrant Entrant;
+		Entrant.Pad = Player;
+		Entrant.Fighter = Side.Get(Session.PlayerSide) == EOpenStanceSide::Chung ? Session.ChungFighter : Session.HongFighter;
+		Players.Add(Entrant);
+	}
+	const TMap<FName, FString> Choices = BuildMatchSetup().Choices;
+	const int32 Size = FCString::Atoi(*Choices.FindRef(TEXT("BracketSize")));
+	const int32 DrawSeed = Seed != INDEX_NONE ? Seed : static_cast<int32>((FPlatformTime::Cycles() ^ static_cast<uint32>(FMath::Rand() << 8)) & 0x7fffffff);
+	FOpenStanceTournamentState Drawn = OpenStanceTournament::Create(Size, Players, Choices, DrawSeed);
+	if (!Drawn.IsActive())
+	{
+		UE_LOG(LogOpenStanceMenu, Warning, TEXT("Could not draw a %d-fighter bracket for %d players"), Size, Players.Num());
+		return false;
+	}
+	Profile->Tournament = MoveTemp(Drawn);
+	Saves->SaveProfile();
+	UE_LOG(LogOpenStanceMenu, Log, TEXT("Tournament drawn: %d fighters, %d players, %s, AI %s, seed %d"), Size, Players.Num(),
+		*Choices.FindRef(TEXT("Ruleset")), *Choices.FindRef(TEXT("Difficulty")), DrawSeed);
+	ResumeTournament();
+	return true;
+}
+
+void UOpenStanceMenuSubsystem::PlayTournamentAIBouts()
+{
+	FOpenStanceTournamentState* State = GetTournamentToChange();
+	if (!State)
+	{
+		return;
+	}
+	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
+	const UDataTable* Table = OpenStanceAIBout::GetMoveTable();
+	const double Start = FPlatformTime::Seconds();
+	LastAIBoutCount = 0;
+	// A round's AI pairings do not depend on each other: each plays on its own simulation, all at once, and the results go
+	// on the bracket together. Then the next round's, as far as the players' own pairings allow.
+	for (TArray<int32> Bouts = OpenStanceTournament::GetAIBoutsToPlay(*State); !Bouts.IsEmpty(); Bouts = OpenStanceTournament::GetAIBoutsToPlay(*State))
+	{
+		TArray<FOpenStanceBoutResult> Results;
+		Results.SetNum(Bouts.Num());
+		const FOpenStanceTournamentState& Bracket = *State;
+		ParallelFor(Bouts.Num(), [&Bracket, &Bouts, &Results, &Roster, Table](int32 Index)
+		{
+			const FOpenStanceTournamentBout& Pairing = Bracket.Bouts[Bouts[Index]];
+			const FOpenStanceAIBoutResult Played = OpenStanceAIBout::Play(Roster[Bracket.Entrants[Pairing.Top].Fighter],
+				Roster[Bracket.Entrants[Pairing.Bottom].Fighter], Bracket.Choices, OpenStanceTournament::GetBoutSeed(Bracket, Bouts[Index]), Table);
+			FOpenStanceBoutResult& Result = Results[Index];
+			Result.bTopWon = Played.Winner == EOpenStanceSide::Chung;
+			Result.TopRounds = Played.RoundWins[0];
+			Result.BottomRounds = Played.RoundWins[1];
+			Result.TopPoints = Played.Points[0];
+			Result.BottomPoints = Played.Points[1];
+		}, EParallelForFlags::Unbalanced);
+		const int32 Before = LastAIBoutCount;
+		for (int32 Index = 0; Index < Bouts.Num(); ++Index)
+		{
+			LastAIBoutCount += OpenStanceTournament::RecordResult(*State, Bouts[Index], Results[Index]) ? 1 : 0;
+		}
+		if (LastAIBoutCount == Before)
+		{
+			break;
+		}
+	}
+	LastAIBoutSeconds = FPlatformTime::Seconds() - Start;
+	if (LastAIBoutCount > 0)
+	{
+		UE_LOG(LogOpenStanceMenu, Log, TEXT("Tournament: %d AI pairings played out in %.0f ms"), LastAIBoutCount, LastAIBoutSeconds * 1000.0);
+		GetSaves()->SaveProfile();
+	}
+}
+
+void UOpenStanceMenuSubsystem::RecordTournamentBout()
+{
+	FOpenStanceTournamentState* State = GetTournamentToChange();
+	if (!State || !MatchModel || !State->Bouts.IsValidIndex(Session.TournamentBout))
+	{
+		return;
+	}
+	FOpenStanceBoutResult Result;
+	Result.bTopWon = MatchModel->GetWinner() == EOpenStanceSide::Chung;
+	Result.TopRounds = MatchModel->GetRoundWins(EOpenStanceSide::Chung);
+	Result.BottomRounds = MatchModel->GetRoundWins(EOpenStanceSide::Hong);
+	Result.TopPoints = MatchModel->GetTotalScore(EOpenStanceSide::Chung);
+	Result.BottomPoints = MatchModel->GetTotalScore(EOpenStanceSide::Hong);
+	if (!OpenStanceTournament::RecordResult(*State, Session.TournamentBout, Result))
+	{
+		return;
+	}
+	// Saved at once, so leaving now keeps the result; the AI pairings it unblocks play when the bracket opens.
+	UE_LOG(LogOpenStanceMenu, Log, TEXT("Tournament bout %d (%s): %s won %d-%d"), Session.TournamentBout,
+		*OpenStanceTournament::GetRoundName(State->Size, OpenStanceTournament::GetRoundOfBout(State->Size, Session.TournamentBout)),
+		*GetSideFighter(MatchModel->GetWinner()).Name, FMath::Max(Result.TopRounds, Result.BottomRounds), FMath::Min(Result.TopRounds, Result.BottomRounds));
+	GetSaves()->SaveProfile();
+}
+
+bool UOpenStanceMenuSubsystem::StartNextTournamentMatch()
+{
+	const FOpenStanceTournamentState* State = GetTournament();
+	const int32 Bout = State ? OpenStanceTournament::GetNextPlayerBout(*State) : INDEX_NONE;
+	if (Bout == INDEX_NONE)
+	{
+		return false;
+	}
+	const FOpenStanceTournamentBout& Pairing = State->Bouts[Bout];
+	const FOpenStanceTournamentEntrant& Top = State->Entrants[Pairing.Top];
+	const FOpenStanceTournamentEntrant& Bottom = State->Entrants[Pairing.Bottom];
+	Session.Mode = EOpenStanceMatchMode::Tournament;
+	Session.TournamentBout = Bout;
+	Session.CreatedFighterSide = -1;
+	Session.CareerBoutTier = 0;
+	// The bracket's top fighter is Chung, the bottom Hong. Player 1 plays their own side, player 2 the other when the two
+	// players meet; a player alone against the AI plays their own on their own controller (BuildMatchSetup's PlayerPad).
+	Session.ChungFighter = Top.Fighter;
+	Session.HongFighter = Bottom.Fighter;
+	const bool bTopIsPlayer = Top.IsPlayer() && Bottom.IsPlayer() ? Top.Pad == 0 : Top.IsPlayer();
+	Session.PlayerSide = bTopIsPlayer ? EOpenStanceSide::Chung : EOpenStanceSide::Hong;
+	Session.bSideChosen = true;
+	const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
+	UE_LOG(LogOpenStanceMenu, Log, TEXT("Tournament bout %d (%s): %s vs %s"), Bout,
+		*OpenStanceTournament::GetRoundName(State->Size, OpenStanceTournament::GetRoundOfBout(State->Size, Bout)), *Roster[Top.Fighter].Name, *Roster[Bottom.Fighter].Name);
+	StartMatch();
+	return true;
+}
+
+void UOpenStanceMenuSubsystem::ResumeTournament()
+{
+	const FOpenStanceTournamentState* State = GetTournament();
+	if (!State)
+	{
+		ReturnToMain();
+		return;
+	}
+	PlayTournamentAIBouts();
+	Session.Mode = EOpenStanceMatchMode::Tournament;
+	// A 32 bracket shows the half with the next player pairing in it
+	const int32 Next = OpenStanceTournament::GetNextPlayerBout(*State);
+	if (Next != INDEX_NONE)
+	{
+		const int32 Round = OpenStanceTournament::GetRoundOfBout(State->Size, Next);
+		const int32 InRound = OpenStanceTournament::GetBoutsInRound(State->Size, Round);
+		Session.BracketHalf = InRound > 1 && Next - OpenStanceTournament::GetFirstBout(State->Size, Round) >= InRound / 2 ? 1 : 0;
+	}
+	BackStack.Reset();
+	BackStack.Add(EOpenStanceMenuScreen::Main);
+	Present(EOpenStanceMenuScreen::Bracket);
+}
+
+void UOpenStanceMenuSubsystem::AbandonTournament()
+{
+	UOpenStanceSaveSubsystem* Saves = GetSaves();
+	UOpenStanceProfileSave* Profile = Saves ? Saves->GetProfile() : nullptr;
+	if (Profile && Profile->Tournament.IsActive())
+	{
+		UE_LOG(LogOpenStanceMenu, Log, TEXT("Leaving the %d-fighter tournament"), Profile->Tournament.Size);
+		Profile->Tournament = FOpenStanceTournamentState();
+		Saves->SaveProfile();
+	}
+	Session.TournamentBout = INDEX_NONE;
+}
+
+FOpenStanceDialogRequest UOpenStanceMenuSubsystem::MakeTournamentRequest()
+{
+	FOpenStanceDialogRequest Request;
+	Request.Title = TEXT("Resume Tournament?");
+	if (const FOpenStanceTournamentState* State = GetTournament())
+	{
+		const int32 Champion = OpenStanceTournament::GetChampion(*State);
+		const TArray<FOpenStanceFighterProfile>& Roster = OpenStanceMenuContent::GetRoster();
+		Request.Message = Champion != INDEX_NONE
+			? FString::Printf(TEXT("%s won the %d-fighter bracket."), *Roster[State->Entrants[Champion].Fighter].Name, State->Size)
+			: FString::Printf(TEXT("A %d-fighter bracket is at the %s. Pick it up where you left it, or give it up and draw a new one."), State->Size,
+				*OpenStanceTournament::GetRoundName(State->Size, OpenStanceTournament::GetCurrentRound(*State)).ToLower());
+	}
+	Request.Buttons =
+	{
+		{ TEXT("Resume"), [this]() { ResumeTournament(); }, false },
+		{ TEXT("New Tournament"), [this]()
+			{
+				AbandonTournament();
+				OpenVersus(EOpenStanceMatchMode::Tournament);
+			}, true },
+		{ TEXT("Cancel"), nullptr, false }
+	};
+	return Request;
 }
 
 void UOpenStanceMenuSubsystem::ReturnToCareer()
@@ -522,10 +766,14 @@ FOpenStanceDialogRequest UOpenStanceMenuSubsystem::MakeQuitMatchRequest()
 	FOpenStanceDialogRequest Request;
 	Request.Title = TEXT("Quit Match?");
 	const bool bCareerBout = Session.Mode == EOpenStanceMatchMode::Career && Session.CareerBoutTier > 0;
-	Request.Message = bCareerBout ? TEXT("The match will not be saved and earns no XP.") : TEXT("The match will not be saved.");
+	const bool bTournamentBout = Session.Mode == EOpenStanceMatchMode::Tournament && Session.TournamentBout != INDEX_NONE && GetTournament();
+	Request.Message = bCareerBout ? TEXT("The match will not be saved and earns no XP.")
+		: bTournamentBout ? TEXT("The match will not be saved. The pairing stays on the bracket to fight again.")
+		: TEXT("The match will not be saved.");
 	Request.Buttons =
 	{
 		bCareerBout ? FOpenStanceDialogButton{ TEXT("Quit to Career"), [this]() { ReturnToCareer(); }, true }
+			: bTournamentBout ? FOpenStanceDialogButton{ TEXT("Quit to Bracket"), [this]() { ResumeTournament(); }, true }
 			: FOpenStanceDialogButton{ TEXT("Quit to Main Menu"), [this]() { ReturnToMain(); }, true },
 		{ TEXT("Cancel"), [this]() { ShowPauseMenu(); }, false }
 	};
@@ -554,6 +802,22 @@ void UOpenStanceMenuSubsystem::ShowQuitMatchDialog()
 	GetMatchModel()->SetPaused(true);
 }
 
+namespace
+{
+	/**
+	 * Trophies (GDD 5.7): match trophies count a match a local player fights against the AI; one between two local
+	 * players, in Sparring or inside a Tournament bracket, counts only for Here Comes a New Challenger.
+	 */
+	FOpenStanceMatchSetup CountTrophies(FOpenStanceMatchSetup Setup)
+	{
+		const bool bFought = Setup.Mode == EOpenStanceMatchMode::Sparring || Setup.Mode == EOpenStanceMatchMode::Tournament
+			|| Setup.Mode == EOpenStanceMatchMode::Career;
+		Setup.bCountsForMatchTrophies = bFought && !Setup.bTwoPlayers;
+		Setup.bCountsForNewChallenger = bFought && Setup.bTwoPlayers;
+		return Setup;
+	}
+}
+
 FOpenStanceMatchSetup UOpenStanceMenuSubsystem::BuildMatchSetup() const
 {
 	FOpenStanceMatchSetup Setup;
@@ -561,6 +825,18 @@ FOpenStanceMatchSetup UOpenStanceMenuSubsystem::BuildMatchSetup() const
 	Setup.PlayerSide = Session.PlayerSide;
 	Setup.Chung = GetSideFighter(EOpenStanceSide::Chung);
 	Setup.Hong = GetSideFighter(EOpenStanceSide::Hong);
+
+	const FOpenStanceTournamentState* Tournament = Session.Mode == EOpenStanceMatchMode::Tournament ? GetTournament() : nullptr;
+	if (Tournament && Tournament->Bouts.IsValidIndex(Session.TournamentBout))
+	{
+		// A Tournament bout: the setup the bracket was drawn with, for every match of it (GDD 3.1).
+		const FOpenStanceTournamentBout& Pairing = Tournament->Bouts[Session.TournamentBout];
+		Setup.Choices = Tournament->Choices;
+		Setup.bTwoPlayers = OpenStanceTournament::IsTwoPlayerBout(*Tournament, Session.TournamentBout);
+		const int32 Entrant = Session.PlayerSide == EOpenStanceSide::Chung ? Pairing.Top : Pairing.Bottom;
+		Setup.PlayerPad = !Setup.bTwoPlayers && Tournament->Entrants.IsValidIndex(Entrant) ? FMath::Max(0, Tournament->Entrants[Entrant].Pad) : 0;
+		return CountTrophies(Setup);
+	}
 
 	if (Session.Mode == EOpenStanceMatchMode::Career && Session.CareerBoutTier > 0)
 	{
@@ -573,7 +849,7 @@ FOpenStanceMatchSetup UOpenStanceMenuSubsystem::BuildMatchSetup() const
 		Setup.Choices.Add(TEXT("PointGap"), TEXT("12"));
 		Setup.Choices.Add(TEXT("Difficulty"), Tier <= 1 ? TEXT("Novice") : Tier == 2 ? TEXT("Normal") : Tier <= 4 ? TEXT("Advanced") : TEXT("Master"));
 		Setup.Choices.Add(TEXT("Arena"), OpenStanceMenuContent::GetCareerVenue(Tier));
-		return Setup;
+		return CountTrophies(Setup);
 	}
 	const EOpenStanceMenuScreen SetupScreen = Session.Mode == EOpenStanceMatchMode::Tournament ? EOpenStanceMenuScreen::Tournament
 		: Session.Mode == EOpenStanceMatchMode::Referee ? EOpenStanceMenuScreen::RefereeSetup
@@ -590,7 +866,8 @@ FOpenStanceMatchSetup UOpenStanceMenuSubsystem::BuildMatchSetup() const
 			}
 		}
 	}
-	return Setup;
+	Setup.bTwoPlayers = Session.Mode == EOpenStanceMatchMode::Sparring && GetChoiceIndex(EOpenStanceMenuScreen::Sparring, TEXT("Players"), 0) == 1;
+	return CountTrophies(Setup);
 }
 
 UOpenStanceMatchModel* UOpenStanceMenuSubsystem::GetMatchModel()

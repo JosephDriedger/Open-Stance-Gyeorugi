@@ -309,6 +309,63 @@ bool UOpenStanceMenuCaptureLibrary::CaptureScreen(EOpenStanceMenuScreen Screen, 
 			: *Value == TEXT("ready") ? EOpenStanceVersusStage::Ready
 			: EOpenStanceVersusStage::Sides;
 	}
+	if (const FString* Value = Options.Find(TEXT("tournament")))
+	{
+		// A bracket drawn from a fixed seed in the capture's own saves, played on with the players winning (or losing) their
+		// pairings; there is no player controller, so the match screen does not come up.
+		if (!Options.Contains(TEXT("saves")))
+		{
+			Menu->SetSavesForCapture(CaptureSaves.Make(TEXT("tournament"), Session.CareerName, Session.CareerAppearance));
+		}
+		const int32 Size = FCString::Atoi(**Value);
+		const TArray<int32> Men = OpenStanceMenuContent::GetRosterIndices(EOpenStanceSex::Male);
+		const TArray<int32> Women = OpenStanceMenuContent::GetRosterIndices(EOpenStanceSex::Female);
+		Session.Mode = EOpenStanceMatchMode::Tournament;
+		Session.bSideChosen = true;
+		Session.PlayerSide = EOpenStanceSide::Chung;
+		Session.ChungFighter = Men[0];
+		if (Options.FindRef(TEXT("players")) == TEXT("2"))
+		{
+			Session.bPlayerTwoHere = true;
+			Session.bPlayerTwoSideChosen = true;
+			Session.PlayerTwoSide = EOpenStanceSide::Hong;
+			Session.HongFighter = Women[0];
+		}
+		Menu->SetChoiceIndex(EOpenStanceMenuScreen::Tournament, TEXT("BracketSize"), Size >= 32 ? 2 : Size >= 16 ? 1 : 0);
+		Menu->StartTournament(25);
+		const FString Progress = Options.FindRef(TEXT("progress"));
+		const bool bOut = Progress == TEXT("out");
+		int32 Wins = bOut ? 0 : Progress == TEXT("champion") ? MAX_int32 : FCString::Atoi(*Progress);
+		while (Menu->GetTournament() && (Wins > 0 || bOut) && Menu->StartNextTournamentMatch())
+		{
+			// The player's side wins two rounds to one, or (out) loses
+			UOpenStanceMatchModel* Model = Menu->GetMatchModel();
+			const EOpenStanceSide Player = Session.PlayerSide;
+			const EOpenStanceSide Winner = bOut ? (Player == EOpenStanceSide::Chung ? EOpenStanceSide::Hong : EOpenStanceSide::Chung) : Player;
+			const EOpenStanceSide Loser = Winner == EOpenStanceSide::Chung ? EOpenStanceSide::Hong : EOpenStanceSide::Chung;
+			Model->AddPoints(Winner, 3, TEXT("Head kick"), true);
+			Model->AddPoints(Winner, 2, TEXT("Roundhouse kick"), false);
+			Model->AddPoints(Loser, 2, TEXT("Roundhouse kick"), false);
+			Model->SetRoundResult(1, Winner, TEXT("Points"));
+			Model->SetRoundResult(2, Loser, TEXT("Points"));
+			Model->SetRoundResult(3, Winner, TEXT("Points"));
+			Model->SetMatchResult(Winner, TEXT("Points"));
+			Menu->ResumeTournament();
+			if (bOut)
+			{
+				break;
+			}
+			--Wins;
+		}
+		if (const FString* Half = Options.Find(TEXT("half")))
+		{
+			Session.BracketHalf = FCString::Atoi(**Half);
+		}
+		if (Options.FindRef(TEXT("match")) == TEXT("next"))
+		{
+			Menu->StartNextTournamentMatch();
+		}
+	}
 	if (const FString* Value = Options.Find(TEXT("sample")))
 	{
 		UOpenStanceMatchModel* Model = Menu->GetMatchModel();
@@ -365,6 +422,7 @@ bool UOpenStanceMenuCaptureLibrary::CaptureScreen(EOpenStanceMenuScreen Screen, 
 	{
 		FOpenStanceDialogRequest Request = *DialogOption == TEXT("quit_game") ? Menu->MakeQuitGameRequest()
 			: *DialogOption == TEXT("quit_match") ? Menu->MakeQuitMatchRequest()
+			: *DialogOption == TEXT("tournament") ? Menu->MakeTournamentRequest()
 			: Menu->MakePauseRequest();
 		Dialog.Reset(Menu->CreateDialogForCapture(World, MoveTemp(Request)));
 		Composite->AddSlot()[Dialog->TakeWidget()];

@@ -157,7 +157,8 @@ TSharedRef<SWidget> UOpenStanceResultsScreen::BuildContent()
 			}
 			else if (bTournament)
 			{
-				Menu->ShowScreen(EOpenStanceMenuScreen::Bracket);
+				// The result is on the bracket already; the AI pairings it unblocks play out as it opens
+				Menu->ResumeTournament();
 			}
 			else
 			{
@@ -213,10 +214,11 @@ TSharedRef<SWidget> UOpenStanceResultsScreen::BuildContent()
 						[
 							Rematch
 						]
-						+ SHorizontalBox::Slot().FillWidth(bCareerBout ? 0.0f : 1.0f).Padding(bCareerBout ? 0.0f : U(0.8f), 0.0f, 0.0f, 0.0f)
+						// A tournament's fighters are fixed for the whole bracket
+						+ SHorizontalBox::Slot().FillWidth(bCareerBout || bTournament ? 0.0f : 1.0f).Padding(bCareerBout || bTournament ? 0.0f : U(0.8f), 0.0f, 0.0f, 0.0f)
 						[
 							SNew(SOpenStanceOption)
-							.Visibility(bCareerBout ? EVisibility::Collapsed : EVisibility::Visible)
+							.Visibility(bCareerBout || bTournament ? EVisibility::Collapsed : EVisibility::Visible)
 							.Label(TEXT("Change Fighters"))
 							.FontSize(1.6f)
 							.OnPressed(FSimpleDelegate::CreateWeakLambda(this, [Menu]()

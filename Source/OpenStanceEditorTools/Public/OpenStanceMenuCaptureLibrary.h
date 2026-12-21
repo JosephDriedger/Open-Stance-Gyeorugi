@@ -30,9 +30,12 @@ public:
 	 * p1, p2 and p3 (middle, chung or hong: where each controller sits on the Versus screen; mode also takes referee
 	 * and spectator), ready (1, 2 or 12: locked-in picks), sample (hud, results, or
 	 * career: a Career bout the created fighter won 2-0, which needs saves=), saves (sample or damaged: sample Careers in
-	 * the slots, slot 1 open), dialog (pause,
-	 * quit_game or quit_match, drawn over the screen; pass Screen None for the dialog alone) and focus (0 to
-	 * draw no item as focused; default 1).
+	 * the slots, slot 1 open), tournament (8, 16 or 32: a seeded bracket in the capture's own saves, player 1 on the
+	 * first men's fighter) with players (2: player 2 enters too, on the first women's fighter), progress (the number of
+	 * the players' pairings they win, champion to win them all, or out to lose the first), half (0 or 1: the half of a 32
+	 * bracket shown) and match (next: the next player pairing has started), dialog (pause, quit_game, quit_match or
+	 * tournament, drawn over the screen; pass Screen None for the dialog alone) and focus (0 to draw no item as focused;
+	 * default 1).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Open Stance|Menu")
 	static bool CaptureScreen(EOpenStanceMenuScreen Screen, const FString& OutputPath, const FString& State, int32 Width = 1920, int32 Height = 1080);

@@ -224,6 +224,31 @@ struct OPENSTANCE_API FOpenStanceMatchSetup
 	/** Setup row values as shown on screen: Players, Ruleset, AI difficulty, Arena, Bracket size. */
 	UPROPERTY(BlueprintReadOnly, Category = "Open Stance|Menu")
 	TMap<FName, FString> Choices;
+
+	/**
+	 * Both fighters are local players: 1P vs 2P in Sparring, a Tournament bout between two players, or Referee and
+	 * Spectator Mode with both fighters on controllers.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Open Stance|Menu")
+	bool bTwoPlayers = false;
+
+	/**
+	 * Trophies (GDD 5.7): match trophies count a match one local player fights against the AI (Sparring, Tournament and
+	 * Career, Equal Terms on or off); a match between two local players, a Tournament bout included, counts only for Here
+	 * Comes a New Challenger; nobody earns match trophies officiating or watching.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Open Stance|Menu")
+	bool bCountsForMatchTrophies = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Open Stance|Menu")
+	bool bCountsForNewChallenger = false;
+
+	/**
+	 * The controller that plays PlayerSide when one local player fights the AI: player 1's (0), or player 2's (1) in their
+	 * own Tournament bout. In a two-player match player 1 is on controller 0 and player 2 on 1.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Open Stance|Menu")
+	int32 PlayerPad = 0;
 };
 
 /** What the menu remembers between screens, like the prototype's state object. Not reflected: it only lives in the menu subsystem. */
@@ -294,4 +319,10 @@ struct FOpenStanceMenuSession
 	/** The Career event the bout being played belongs to: its tier (1-6) and name, for the record (0: not a Career bout). */
 	int32 CareerBoutTier = 0;
 	FString CareerBoutEvent;
+
+	/** The Tournament bout being played (an index into the bracket's bouts), or INDEX_NONE. */
+	int32 TournamentBout = INDEX_NONE;
+
+	/** On the bracket screen: the half of a 32 bracket shown (0 top, 1 bottom); the other sizes show the whole bracket. */
+	int32 BracketHalf = 0;
 };
